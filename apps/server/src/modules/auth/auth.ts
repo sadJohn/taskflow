@@ -1,11 +1,11 @@
 import { schema } from '@repo/db'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { env } from '../config/env.js'
-import { databaseClient } from '../database/database.client.js'
+import { env } from '../../config/env.js'
+import { db } from '../database/database.client.js'
 
 export const auth = betterAuth({
-  database: drizzleAdapter(databaseClient.db, {
+  database: drizzleAdapter(db, {
     provider: 'pg',
     schema,
   }),
