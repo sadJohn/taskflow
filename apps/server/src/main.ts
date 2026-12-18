@@ -1,13 +1,17 @@
 import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
 import { type NestNodeApplication, NodeAdapter } from '@nestjs/platform-node'
+import { toNodeHandler } from 'better-auth/node'
 import { AppModule } from './app.module.js'
 import { REQUEST_ID_HEADER } from './common/middleware/request-id.middleware.js'
 import { env } from './config/env.js'
+import { auth } from './modules/auth/auth.js'
 
 async function bootstrap(): Promise<void> {
   // Nest v12.3+ 推荐 NodeAdapter：直接跑在 node:http 上，请求/响应仍兼容 Express 风格 API
-  const app = await NestFactory.create<NestNodeApplication>(AppModule, new NodeAdapter())
+  const app = await NestFactory.create<NestNodeApplication>(AppModule, new NodeAdapter(), {
+    bodyParser: false,
+  })
 
   app.setGlobalPrefix('api')
   // 跨域来源来自 CORS_ORIGINS；留空时开发放行所有、生产默认关闭
@@ -18,6 +22,8 @@ async function bootstrap(): Promise<void> {
     allowedHeaders: ['Content-Type', 'Authorization', REQUEST_ID_HEADER],
   })
   app.enableShutdownHooks()
+
+  app.use('/api/auth', toNodeHandler(auth))
 
   await app.listen(env.PORT)
 }
