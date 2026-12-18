@@ -16,6 +16,7 @@
     "@nestjs/platform-node": "^12.7.3",
     "@repo/db": "workspace:^",
     "@repo/shared": "workspace:^",
+    "better-auth": "^1.7.30",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "^4.6.7"
