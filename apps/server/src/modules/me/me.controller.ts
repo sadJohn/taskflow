@@ -1,27 +1,13 @@
-import { Controller, Get, HttpStatus, Req } from '@nestjs/common'
-import type { NodeRequest } from '@nestjs/platform-node'
-import { ErrorCode, MessageKey } from '@repo/shared'
-import { fromNodeHeaders } from 'better-auth/node'
-import { BusinessException } from '../../common/exceptions/business.exception.js'
-import { auth } from '../auth/auth.js'
+import { Controller, Get, UseGuards } from '@nestjs/common'
+import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
+import { AuthGuard } from '../../common/guards/auth.guard.js'
+import type { SessionUser } from '../auth/auth.service.js'
 
 @Controller('me')
+@UseGuards(AuthGuard)
 export class MeController {
   @Get()
-  async getMe(@Req() request: NodeRequest) {
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(request.headers),
-    })
-
-    if (!session) {
-      throw new BusinessException(
-        ErrorCode.Unauthorized,
-        MessageKey.Unauthorized,
-        undefined,
-        HttpStatus.UNAUTHORIZED,
-      )
-    }
-
-    return session
+  async getMe(@CurrentUser() user: SessionUser) {
+    return user
   }
 }
