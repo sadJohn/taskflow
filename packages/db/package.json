@@ -21,6 +21,7 @@
     "lint": "biome check src test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:migrate:status": "node src/migration-status.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

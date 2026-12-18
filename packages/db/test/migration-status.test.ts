@@ -1,0 +1,60 @@
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { compareMigrationStatus, getMigrationStatus } from '../src/migration-status.js'
+import { getTestDatabaseUrl } from './helpers/test-env.js'
+
+const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url))
+
+describe('compareMigrationStatus', () => {
+  it('识别待执行、本地缺失与内容漂移', () => {
+    const status = compareMigrationStatus(
+      [
+        { name: 'm1', hash: 'new-hash' },
+        { name: 'm2', hash: 'h2' },
+      ],
+      [
+        { name: 'm1', hash: 'old-hash', appliedAt: null },
+        { name: 'm0', hash: 'h0', appliedAt: null },
+      ],
+    )
+    expect(status.pending).toEqual(['m2'])
+    expect(status.missing).toEqual(['m0'])
+    expect(status.drifted).toEqual(['m1'])
+  })
+})
+
+describe('getMigrationStatus', () => {
+  it('读取测试库状态：本地迁移全部已应用', async () => {
+    const status = await getMigrationStatus(getTestDatabaseUrl(), migrationsFolder)
+    expect(status.local.map((item) => item.name)).toEqual(['20261218152023_easy_hydra'])
+    expect(status.applied.map((item) => item.name)).toEqual(['20261218152023_easy_hydra'])
+    expect(status.pending).toEqual([])
+    expect(status.missing).toEqual([])
+    expect(status.drifted).toEqual([])
+  })
+
+  it('识别新增待执行迁移与已应用迁移内容漂移', async () => {
+    const tempFolder = mkdtempSync(join(tmpdir(), 'taskflow-status-'))
+    try {
+      cpSync(migrationsFolder, tempFolder, { recursive: true })
+      mkdirSync(join(tempFolder, '20990101000000_future'))
+      writeFileSync(join(tempFolder, '20990101000000_future', 'migration.sql'), 'SELECT 1;')
+      const originalSql = readFileSync(
+        join(migrationsFolder, '20261218152023_easy_hydra', 'migration.sql'),
+        'utf8',
+      )
+      writeFileSync(
+        join(tempFolder, '20261218152023_easy_hydra', 'migration.sql'),
+        `${originalSql}\n-- drifted\n`,
+      )
+      const status = await getMigrationStatus(getTestDatabaseUrl(), tempFolder)
+      expect(status.pending).toEqual(['20990101000000_future'])
+      expect(status.drifted).toEqual(['20261218152023_easy_hydra'])
+    } finally {
+      rmSync(tempFolder, { recursive: true, force: true })
+    }
+  })
+})
