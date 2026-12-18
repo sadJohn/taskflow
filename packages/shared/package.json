@@ -15,10 +15,11 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "dev": "tsc -p tsconfig.json --watch",
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "biome check src"
+    "test": "vitest run",
+    "lint": "biome check src test"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -4,7 +4,6 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "types": ["node"],
-    "rootDir": "src",
     "outDir": "dist",
     "paths": {
       "@/*": ["./src/*"]
@@ -15,6 +14,6 @@
     "declaration": false,
     "declarationMap": false
   },
-  "include": ["src"],
+  "include": ["src", "test"],
   "exclude": ["node_modules", "dist"]
 }
