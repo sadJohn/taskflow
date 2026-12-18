@@ -8,10 +8,11 @@ import { RequestIdMiddleware } from './common/middleware/request-id.middleware.j
 import { SecurityHeadersMiddleware } from './common/middleware/security-headers.middleware.js'
 import { ConfigModule } from './config/config.module.js'
 import { DatabaseModule } from './modules/database/database.module.js'
+import { MeController } from './modules/me/me.controller.js'
 
 @Module({
   imports: [ConfigModule, DatabaseModule],
-  controllers: [AppController],
+  controllers: [AppController, MeController],
   providers: [
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
