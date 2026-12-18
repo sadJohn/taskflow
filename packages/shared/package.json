@@ -2,6 +2,7 @@
   "name": "@repo/shared",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -19,6 +20,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "biome check src"
   },
-  "dependencies": {},
-  "devDependencies": {}
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
 }
