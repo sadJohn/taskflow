@@ -45,6 +45,21 @@ describe('AccessLogMiddleware', () => {
     )
   })
 
+  it('请求处理过程中 URL 被改写时仍记录初始路径', () => {
+    const middleware = new AccessLogMiddleware()
+    const req = createRequest()
+    const res = createResponse(200)
+
+    middleware.use(req, res as unknown as NodeResponse, () => {
+      req.url = '/get-session'
+    })
+    res.emit('finish')
+
+    expect(Logger.prototype.log).toHaveBeenCalledWith(
+      expect.stringMatching(/^\[req-1\] GET \/api\/health 200 \d+ms$/),
+    )
+  })
+
   it('4xx 使用 warn、5xx 使用 error', () => {
     const middleware = new AccessLogMiddleware()
     const notFound = createResponse(404)

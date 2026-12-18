@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core'
 import { type NestNodeApplication, NodeAdapter } from '@nestjs/platform-node'
 import { toNodeHandler } from 'better-auth/node'
 import { AppModule } from './app.module.js'
+import { registerGlobalMiddleware } from './common/middleware/register-global-middleware.js'
 import { REQUEST_ID_HEADER } from './common/middleware/request-id.middleware.js'
 import { env } from './config/env.js'
 import { auth } from './modules/auth/auth.js'
@@ -22,6 +23,7 @@ async function bootstrap(): Promise<void> {
     allowedHeaders: ['Content-Type', 'Authorization', REQUEST_ID_HEADER],
   })
   app.enableShutdownHooks()
+  registerGlobalMiddleware(app)
 
   app.use('/api/auth', toNodeHandler(auth))
   app.useBodyParser('json')

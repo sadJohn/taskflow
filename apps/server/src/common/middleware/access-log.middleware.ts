@@ -13,11 +13,14 @@ export class AccessLogMiddleware implements NestMiddleware<NodeRequest, NodeResp
 
   use(req: NodeRequest, res: NodeResponse, next: () => void): void {
     const start = performance.now()
+    // 进入中间件时快照路径：/api/auth 挂载点会让 NodeRouter 在派发时裁掉前缀
+    const method = req.method ?? '-'
+    const url = req.url ?? '-'
 
     res.on('finish', () => {
       const requestId = req.headers[REQUEST_ID_HEADER] ?? '-'
       const duration = Math.round(performance.now() - start)
-      const line = `[${requestId}] ${req.method ?? '-'} ${req.url ?? '-'} ${res.statusCode} ${duration}ms`
+      const line = `[${requestId}] ${method} ${url} ${res.statusCode} ${duration}ms`
 
       if (res.statusCode >= 500) {
         this.logger.error(line)
