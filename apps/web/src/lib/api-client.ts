@@ -1,0 +1,72 @@
+import ky, { isHTTPError, type Options } from 'ky'
+import { getCurrentLanguage, translateKey } from '@/i18n'
+import { ApiError } from './api-error'
+
+/** 后端统一响应包装，与 packages/shared 的 ApiResponse 结构保持一致。 */
+export interface ApiEnvelope<T> {
+  code: string
+  messageKey: string
+  message: string
+  data: T
+  timestamp: number
+}
+
+/** 后端默认端口 3000，全局前缀 /api 在实例上统一拼接。 */
+const DEFAULT_BASE_URL = 'http://localhost:3000'
+const REQUEST_TIMEOUT_MS = 15_000
+const REQUEST_ID_HEADER = 'x-request-id'
+
+export const api = ky.create({
+  baseUrl: import.meta.env.VITE_API_BASE_URL ?? DEFAULT_BASE_URL,
+  prefix: 'api',
+  // Better Auth 会话走 Cookie，跨端口开发时也需要带上凭证
+  credentials: 'include',
+  timeout: REQUEST_TIMEOUT_MS,
+  hooks: {
+    beforeRequest: [
+      ({ request }) => {
+        // 后端按该头翻译 message 与字段级校验错误
+        request.headers.set('Accept-Language', getCurrentLanguage())
+      },
+    ],
+    beforeError: [({ error }) => toApiError(error)],
+  },
+})
+
+/** 把 ky 的 HTTPError 转换为带业务码的 ApiError，网络/超时错误原样抛出。 */
+function toApiError(error: Error): Error {
+  if (!isHTTPError(error)) return error
+
+  const status = error.response.status
+  const body =
+    typeof error.data === 'object' && error.data !== null
+      ? (error.data as Partial<ApiEnvelope<unknown>>)
+      : undefined
+
+  const messageKey = body?.messageKey
+  // 后端已按 Accept-Language 翻译好 message，缺失时才用本地语言包兜底
+  const message =
+    body?.message || (messageKey ? translateKey(messageKey) : '') || fallbackMessage(status)
+
+  return new ApiError({
+    code: body?.code ?? `HTTP_${status}`,
+    messageKey,
+    message,
+    status,
+    data: body?.data,
+    requestId: error.response.headers.get(REQUEST_ID_HEADER) ?? undefined,
+  })
+}
+
+function fallbackMessage(status: number): string {
+  if (status === 401) return translateKey('common.unauthorized')
+  if (status === 403) return translateKey('common.forbidden')
+  if (status === 404) return translateKey('common.not_found')
+  return translateKey('common.internal_error')
+}
+
+/** 发起请求并直接返回 data，调用方无需重复解包响应结构。 */
+export async function request<T>(input: string, options?: Options): Promise<T> {
+  const envelope = await api<ApiEnvelope<T>>(input, options).json()
+  return envelope.data
+}

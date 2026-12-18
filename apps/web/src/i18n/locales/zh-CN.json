@@ -1,0 +1,22 @@
+{
+  "common": {
+    "ok": "操作成功",
+    "internal_error": "服务器内部错误，请稍后重试",
+    "validation_error": "请求参数校验失败",
+    "unauthorized": "未登录或登录已过期",
+    "forbidden": "没有访问权限",
+    "not_found": "请求的资源不存在"
+  },
+  "validation": {
+    "invalid_type": "字段类型不正确",
+    "too_small": "字段值小于允许范围",
+    "too_big": "字段值超出允许范围",
+    "invalid_format": "字段格式不正确",
+    "not_multiple_of": "字段值不符合要求",
+    "unrecognized_keys": "包含不允许的字段",
+    "invalid_union": "字段值不匹配任何允许的选项",
+    "invalid_key": "字段名无效",
+    "invalid_element": "数组元素无效",
+    "custom": "字段校验失败"
+  }
+}
