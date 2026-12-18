@@ -1,3 +1,5 @@
+import './config/load-env.js'
+
 import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common'
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core'
 import { AppController } from './app.controller.js'
@@ -7,9 +9,10 @@ import { AccessLogMiddleware } from './common/middleware/access-log.middleware.j
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware.js'
 import { SecurityHeadersMiddleware } from './common/middleware/security-headers.middleware.js'
 import { ConfigModule } from './config/config.module.js'
+import { DatabaseModule } from './database/database.module.js'
 
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, DatabaseModule],
   controllers: [AppController],
   providers: [
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
