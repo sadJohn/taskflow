@@ -1,19 +1,15 @@
 import { Global, Inject, Logger, Module, type OnModuleDestroy } from '@nestjs/common'
-import { createDatabase } from '@repo/db'
-import { ConfigService } from '../config/config.service.js'
+import { type DatabaseClient, databaseClient } from './database.client.js'
 import { DATABASE, DATABASE_CLIENT } from './database.constants.js'
 
-export type DatabaseClient = ReturnType<typeof createDatabase>
-export type Database = DatabaseClient['db']
+export type { Database, DatabaseClient } from './database.client.js'
 
 @Global()
 @Module({
   providers: [
     {
       provide: DATABASE_CLIENT,
-      useFactory: (configService: ConfigService) =>
-        createDatabase(configService.get('DATABASE_URL')),
-      inject: [ConfigService],
+      useValue: databaseClient,
     },
     {
       provide: DATABASE,
