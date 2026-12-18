@@ -9,6 +9,8 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.url(),
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.url(),
   REDIS_URL: z.string().url().optional(),
   // 允许的跨域来源，逗号分隔；留空时开发环境放行所有、生产环境默认关闭跨域
   CORS_ORIGINS: z
