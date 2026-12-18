@@ -1,0 +1,35 @@
+import { TASK_PRIORITIES, TASK_STATUSES } from '@repo/shared'
+import { sql } from 'drizzle-orm'
+import { check, index, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { user } from './auth.js'
+
+// 枚举值统一取自 @repo/shared，保证前后端校验与数据库约束一致
+export const taskStatusEnum = pgEnum('task_status', TASK_STATUSES)
+export const taskPriorityEnum = pgEnum('task_priority', TASK_PRIORITIES)
+
+export const task = pgTable(
+  'task',
+  {
+    id: text('id').primaryKey(),
+    // 用户删除时级联清理其任务，避免残留无归属数据
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description'),
+    status: taskStatusEnum('status').default('todo').notNull(),
+    priority: taskPriorityEnum('priority').default('medium').notNull(),
+    // 业务表时间统一 timestamptz，避免跨时区存储歧义；API 层统一输出 UTC ISO 字符串
+    dueAt: timestamp('due_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    // 索引按真实查询路径设计：均以 user_id 前缀支撑用户隔离与筛选
+    index('task_user_id_created_at_idx').on(table.userId, table.createdAt),
+    index('task_user_id_status_idx').on(table.userId, table.status),
+    index('task_user_id_priority_idx').on(table.userId, table.priority),
+    // 数据库层兜底空白标题，不能只依赖前端或服务端校验
+    check('task_title_non_empty', sql`char_length(btrim(${table.title})) > 0`),
+  ],
+)

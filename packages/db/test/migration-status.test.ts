@@ -29,8 +29,14 @@ describe('compareMigrationStatus', () => {
 describe('getMigrationStatus', () => {
   it('读取测试库状态：本地迁移全部已应用', async () => {
     const status = await getMigrationStatus(getTestDatabaseUrl(), migrationsFolder)
-    expect(status.local.map((item) => item.name)).toEqual(['20261218152023_easy_hydra'])
-    expect(status.applied.map((item) => item.name)).toEqual(['20261218152023_easy_hydra'])
+    expect(status.local.map((item) => item.name)).toEqual([
+      '20261218152023_easy_hydra',
+      '20261218173934_demonic_thena',
+    ])
+    expect(status.applied.map((item) => item.name)).toEqual([
+      '20261218152023_easy_hydra',
+      '20261218173934_demonic_thena',
+    ])
     expect(status.pending).toEqual([])
     expect(status.missing).toEqual([])
     expect(status.drifted).toEqual([])

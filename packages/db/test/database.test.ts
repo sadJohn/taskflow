@@ -27,7 +27,7 @@ function rowsOf<T>(result: unknown): T[] {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE TABLE "user", "session", "account", "verification" RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE "task", "user", "session", "account", "verification" RESTART IDENTITY CASCADE`,
   )
 })
 
@@ -78,13 +78,13 @@ describe('PostgreSQL 基础能力', () => {
       rowsOf<{ table_name: string }>(tables)
         .map((row) => String(row.table_name))
         .sort(),
-    ).toEqual(['account', 'session', 'user', 'verification'])
+    ).toEqual(['account', 'session', 'task', 'user', 'verification'])
     const tracking = await db.execute(
       sql`SELECT name FROM drizzle.__drizzle_migrations ORDER BY id`,
     )
-    expect(rowsOf<{ name: string }>(tracking).map((row) => String(row.name))).toEqual([
-      '20261218152023_easy_hydra',
-    ])
+    const migrationNames = rowsOf<{ name: string }>(tracking).map((row) => String(row.name))
+    expect(migrationNames).toContain('20261218152023_easy_hydra')
+    expect(migrationNames).toHaveLength(2)
   })
 
   it('重复执行迁移幂等且保留已有数据', async () => {
