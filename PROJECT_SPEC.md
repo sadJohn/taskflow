@@ -510,7 +510,7 @@ Better Auth 负责其自身的认证流程。
 - [x] 验证未登录时的会话状态。
 - [x] 验证会话过期行为。
 - [x] 验证退出登录后的会话失效。
-- [x] 明确 Cookie 与跨域配置（`CORS_ORIGINS` + `trustedOrigins`；Cookie 统一 `httpOnly: true`、`sameSite: 'lax'`、`secure: NODE_ENV === 'production'`）。
+- [x] 明确 Cookie 与跨域配置（`CORS_ORIGINS` 校验并规范化为 origin，同时用于 CORS 与 `trustedOrigins`；Cookie 统一 `httpOnly: true`、`sameSite: 'lax'`、`secure` 跟随 `BETTER_AUTH_URL` 是否 HTTPS）。
 - [x] 检查会话数据中不应暴露的字段（`SessionUser` 仅返回 `id` / `email`）。
 
 ### 验收标准
@@ -1282,8 +1282,8 @@ Outbox 不应成为项目最开始的必选架构。
 ## P9.6 生产安全
 
 - [x] 检查环境变量（zod 启动校验，敏感配置不入库）。
-- [ ] 检查 Cookie 安全属性（随 `trustedOrigins` 一并确认生产配置）。
-- [x] 检查跨域策略（`CORS_ORIGINS` 控制；Better Auth `trustedOrigins` 待补）。
+- [x] 检查 Cookie 安全属性（`httpOnly: true`、`sameSite: 'lax'`，`secure` 跟随 `BETTER_AUTH_URL` 的 HTTPS 协议）。
+- [x] 检查跨域策略（`CORS_ORIGINS` 在环境变量校验阶段规范化去重，同时用于 CORS 与 Better Auth `trustedOrigins`）。
 - [ ] 检查认证接口限流（P6.4）。
 - [x] 检查敏感信息日志（5xx 隐藏堆栈；访问日志不记录 headers / body；认证路由已接入访问日志）。
 - [ ] 检查依赖安全更新。

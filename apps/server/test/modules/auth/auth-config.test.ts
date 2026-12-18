@@ -28,8 +28,8 @@ describe('resolveTrustedOrigins', () => {
 })
 
 describe('resolveDefaultCookieAttributes', () => {
-  it('非生产环境关闭 secure，统一 httpOnly + sameSite=lax', () => {
-    expect(resolveDefaultCookieAttributes(false)).toEqual({
+  it('非 HTTPS 来源关闭 secure，统一 httpOnly + sameSite=lax', () => {
+    expect(resolveDefaultCookieAttributes('http://localhost:3000')).toEqual({
       httpOnly: true,
       sameSite: 'lax',
       secure: false,
@@ -37,8 +37,8 @@ describe('resolveDefaultCookieAttributes', () => {
     })
   })
 
-  it('生产环境开启 secure', () => {
-    expect(resolveDefaultCookieAttributes(true)).toEqual({
+  it('HTTPS 来源开启 secure', () => {
+    expect(resolveDefaultCookieAttributes('https://api.example.com')).toEqual({
       httpOnly: true,
       sameSite: 'lax',
       secure: true,

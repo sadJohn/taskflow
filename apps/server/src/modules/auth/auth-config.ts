@@ -14,12 +14,12 @@ export function resolveTrustedOrigins(baseUrl: string, corsOrigins: readonly str
   return [...new Set(origins)]
 }
 
-/** Cookie 安全属性：始终 httpOnly + sameSite=lax，生产环境启用 secure。 */
-export function resolveDefaultCookieAttributes(isProduction: boolean): AuthCookieAttributes {
+/** Cookie 安全属性：始终 httpOnly + sameSite=lax，secure 跟随 BETTER_AUTH_URL 是否 HTTPS，与 __Secure- 前缀保持一致。 */
+export function resolveDefaultCookieAttributes(baseUrl: string): AuthCookieAttributes {
   return {
     httpOnly: true,
     sameSite: 'lax',
-    secure: isProduction,
+    secure: new URL(baseUrl).protocol === 'https:',
     path: '/',
   }
 }

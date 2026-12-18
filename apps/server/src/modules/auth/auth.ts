@@ -17,6 +17,6 @@ export const auth = betterAuth({
     enabled: true,
   },
   advanced: {
-    defaultCookieAttributes: resolveDefaultCookieAttributes(env.NODE_ENV === 'production'),
+    defaultCookieAttributes: resolveDefaultCookieAttributes(env.BETTER_AUTH_URL),
   },
 })

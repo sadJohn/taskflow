@@ -15,6 +15,8 @@ async function bootstrap(): Promise<void> {
   })
 
   app.setGlobalPrefix('api')
+  // 必须早于 enableCors 注册：CORS 预检 OPTIONS 直接响应，不会继续进入后续中间件
+  registerGlobalMiddleware(app)
   // 跨域来源来自 CORS_ORIGINS；留空时开发放行所有、生产默认关闭
   app.enableCors({
     origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : env.NODE_ENV !== 'production',
@@ -23,7 +25,6 @@ async function bootstrap(): Promise<void> {
     allowedHeaders: ['Content-Type', 'Authorization', REQUEST_ID_HEADER],
   })
   app.enableShutdownHooks()
-  registerGlobalMiddleware(app)
 
   app.use('/api/auth', toNodeHandler(auth))
   app.useBodyParser('json')
