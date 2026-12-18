@@ -24,6 +24,8 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks()
 
   app.use('/api/auth', toNodeHandler(auth))
+  app.useBodyParser('json')
+  app.useBodyParser('urlencoded', { extended: true })
 
   await app.listen(env.PORT)
 }
