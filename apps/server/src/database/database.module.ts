@@ -1,9 +1,7 @@
 import { Global, Inject, Logger, Module, type OnModuleDestroy } from '@nestjs/common'
 import { createDatabase } from '@repo/db'
 import { ConfigService } from '../config/config.service.js'
-import { DATABASE_CLIENT, DATABASE } from './database.constants.js'
-
-
+import { DATABASE, DATABASE_CLIENT } from './database.constants.js'
 
 export type DatabaseClient = ReturnType<typeof createDatabase>
 export type Database = DatabaseClient['db']

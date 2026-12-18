@@ -1,5 +1,3 @@
-import './config/load-env.js'
-
 import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common'
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core'
 import { AppController } from './app.controller.js'
