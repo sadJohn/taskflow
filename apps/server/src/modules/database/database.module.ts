@@ -1,7 +1,11 @@
 import { Logger, Module, type OnModuleDestroy } from '@nestjs/common'
-import { pool } from './database.client.js'
+import { db, pool } from './database.client.js'
+import { DATABASE } from './database.constants.js'
 
-@Module({})
+@Module({
+  providers: [{ provide: DATABASE, useValue: db }],
+  exports: [DATABASE],
+})
 export class DatabaseModule implements OnModuleDestroy {
   private readonly logger = new Logger(DatabaseModule.name)
 

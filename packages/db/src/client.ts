@@ -16,3 +16,5 @@ export function createDatabase(connectionString: string) {
     pool,
   }
 }
+
+export type Database = ReturnType<typeof createDatabase>['db']

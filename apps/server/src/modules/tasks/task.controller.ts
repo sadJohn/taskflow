@@ -1,0 +1,22 @@
+import { Body, Controller, Post, UseGuards } from '@nestjs/common'
+import { type CreateTaskInput, createTaskSchema, type TaskDto } from '@repo/shared'
+import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
+import { AuthGuard } from '../../common/guards/auth.guard.js'
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
+import type { SessionUser } from '../auth/auth.service.js'
+// biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
+import { TaskService } from './task.service.js'
+
+@Controller('tasks')
+@UseGuards(AuthGuard)
+export class TaskController {
+  constructor(private readonly taskService: TaskService) {}
+
+  @Post()
+  async create(
+    @CurrentUser() user: SessionUser,
+    @Body(new ZodValidationPipe(createTaskSchema)) body: CreateTaskInput,
+  ): Promise<TaskDto> {
+    return this.taskService.create(user.id, body)
+  }
+}
