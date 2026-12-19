@@ -9,7 +9,8 @@
     "en-US": "English"
   },
   "nav": {
-    "tasks": "Tasks"
+    "tasks": "Tasks",
+    "projects": "Projects"
   },
   "welcome": {
     "title": "Welcome to TaskFlow",
@@ -106,14 +107,6 @@
       "desc": "Descending",
       "asc": "Ascending"
     },
-    "pagination": {
-      "first": "First",
-      "prev": "Previous",
-      "next": "Next",
-      "last": "Last",
-      "pageInfo": "Page {{page}} of {{totalPages}}",
-      "total": "{{total}} total"
-    },
     "status": {
       "todo": "To do",
       "in_progress": "In progress",
@@ -190,6 +183,69 @@
       "owner_cannot_be_removed": "Project owner cannot be removed"
     }
   },
+  "projects": {
+    "title": "Projects",
+    "description": "Manage your projects",
+    "noDescription": "No description",
+    "loadError": "Failed to load projects",
+    "empty": {
+      "title": "No projects yet",
+      "filtered": "No projects match your filters",
+      "hint": "Click \"New project\" to get started",
+      "reset": "Reset filters"
+    },
+    "status": {
+      "active": "Active",
+      "archived": "Archived"
+    },
+    "role": {
+      "owner": "Owner",
+      "member": "Member"
+    },
+    "filters": {
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "sortBy": "Sort by",
+      "sortOrder": "Sort order",
+      "pageSize": "Items per page",
+      "reset": "Reset"
+    },
+    "sort": {
+      "createdAt": "Created at",
+      "updatedAt": "Updated at"
+    },
+    "sortOrder": {
+      "desc": "Descending",
+      "asc": "Ascending"
+    },
+    "form": {
+      "createTitle": "New project",
+      "editTitle": "Edit project",
+      "name": "Name",
+      "description": "Description",
+      "status": "Status",
+      "namePlaceholder": "Enter project name",
+      "descriptionPlaceholder": "Enter project description (optional)",
+      "submitCreate": "Create",
+      "submitEdit": "Save",
+      "dialogHint": "Fill in the project details and save"
+    },
+    "validation": {
+      "nameRequired": "Please enter a project name",
+      "nameTooLong": "Name must be at most 100 characters",
+      "descriptionTooLong": "Description must be at most 2000 characters"
+    },
+    "toast": {
+      "created": "Project created",
+      "updated": "Project updated",
+      "deleted": "Project deleted"
+    },
+    "delete": {
+      "title": "Delete project",
+      "description": "Are you sure you want to delete \"{{name}}\"? This cannot be undone.",
+      "confirm": "Delete"
+    }
+  },
   "common": {
     "ok": "Operation succeeded",
     "loading": "Loading...",
@@ -201,7 +257,15 @@
     "validation_error": "Request validation failed",
     "unauthorized": "Unauthorized or session expired",
     "forbidden": "You do not have permission to access this resource",
-    "not_found": "The requested resource was not found"
+    "not_found": "The requested resource was not found",
+    "pagination": {
+      "first": "First",
+      "prev": "Previous",
+      "next": "Next",
+      "last": "Last",
+      "pageInfo": "Page {{page}} of {{totalPages}}",
+      "total": "{{total}} total"
+    }
   },
   "validation": {
     "invalid_type": "Invalid type",

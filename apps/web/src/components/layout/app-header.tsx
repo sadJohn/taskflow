@@ -18,9 +18,14 @@ export function AppHeader() {
             {t('app.name')}
           </Link>
           {session.data ? (
-            <Link to="/tasks" className="text-sm text-muted-foreground hover:text-foreground">
-              {t('nav.tasks')}
-            </Link>
+            <>
+              <Link to="/tasks" className="text-sm text-muted-foreground hover:text-foreground">
+                {t('nav.tasks')}
+              </Link>
+              <Link to="/projects" className="text-sm text-muted-foreground hover:text-foreground">
+                {t('nav.projects')}
+              </Link>
+            </>
           ) : null}
         </div>
         <div className="flex items-center gap-2">

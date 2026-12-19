@@ -1,0 +1,43 @@
+import type {
+  CreateProjectInput,
+  Paginated,
+  ProjectDto,
+  ProjectListQuery,
+  UpdateProjectInput,
+} from '@repo/shared'
+import { request } from '@/lib/api-client'
+
+export function toProjectListSearchParams(query: ProjectListQuery): URLSearchParams {
+  const params = new URLSearchParams()
+  params.set('page', String(query.page))
+  params.set('pageSize', String(query.pageSize))
+  if (query.status) params.set('status', query.status)
+  params.set('sortBy', query.sortBy)
+  params.set('sortOrder', query.sortOrder)
+  return params
+}
+
+export function listProjects(query: ProjectListQuery): Promise<Paginated<ProjectDto>> {
+  return request<Paginated<ProjectDto>>('projects', {
+    searchParams: toProjectListSearchParams(query),
+  })
+}
+
+export function createProject(input: CreateProjectInput): Promise<ProjectDto> {
+  return request<ProjectDto>('projects', { method: 'POST', json: input })
+}
+
+export function getProject(id: string): Promise<ProjectDto> {
+  return request<ProjectDto>(`projects/${encodeURIComponent(id)}`)
+}
+
+export function updateProject(id: string, input: UpdateProjectInput): Promise<ProjectDto> {
+  return request<ProjectDto>(`projects/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    json: input,
+  })
+}
+
+export async function removeProject(id: string): Promise<void> {
+  await request<null>(`projects/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}

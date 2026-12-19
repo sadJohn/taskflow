@@ -1,0 +1,166 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { PROJECT_STATUSES, type ProjectDto, type ProjectStatus } from '@repo/shared'
+import { Loader2 } from 'lucide-react'
+import { useEffect } from 'react'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import type { TranslationKey } from '@/i18n'
+import { toastError, toastSuccess } from '@/lib/utils'
+import {
+  emptyProjectFormValues,
+  type ProjectFormValues,
+  projectFormSchema,
+  projectToFormValues,
+  toCreateProjectInput,
+  toUpdateProjectInput,
+} from '../project-form'
+import { useCreateProject, useUpdateProject } from '../project-hooks'
+
+const STATUS_LABEL_KEYS: Record<ProjectStatus, TranslationKey> = {
+  active: 'projects.status.active',
+  archived: 'projects.status.archived',
+}
+
+interface ProjectFormDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  project?: ProjectDto
+  defaultStatus?: ProjectStatus
+}
+
+export function ProjectFormDialog({
+  open,
+  onOpenChange,
+  project,
+  defaultStatus,
+}: ProjectFormDialogProps) {
+  const { t } = useTranslation()
+  const createMutation = useCreateProject()
+  const updateMutation = useUpdateProject()
+  const isEdit = project !== undefined
+
+  const form = useForm<ProjectFormValues>({
+    resolver: zodResolver(projectFormSchema),
+    defaultValues: project
+      ? projectToFormValues(project)
+      : { ...emptyProjectFormValues, status: defaultStatus ?? 'active' },
+  })
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = form
+
+  useEffect(() => {
+    if (open) {
+      reset(
+        project
+          ? projectToFormValues(project)
+          : { ...emptyProjectFormValues, status: defaultStatus ?? 'active' },
+      )
+    }
+  }, [open, project, defaultStatus, reset])
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      if (project) {
+        await updateMutation.mutateAsync({ id: project.id, input: toUpdateProjectInput(values) })
+        toastSuccess('projects.toast.updated')
+      } else {
+        await createMutation.mutateAsync(toCreateProjectInput(values))
+        toastSuccess('projects.toast.created')
+      }
+      onOpenChange(false)
+    } catch (error) {
+      // 失败时保留弹窗以便重试，业务错误按后端 messageKey 本地化展示
+      toastError(error)
+    }
+  })
+
+  const isPending = isSubmitting || createMutation.isPending || updateMutation.isPending
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader className="gap-2">
+          <DialogTitle>
+            {t(isEdit ? 'projects.form.editTitle' : 'projects.form.createTitle')}
+          </DialogTitle>
+          <DialogDescription>{t('projects.form.dialogHint')}</DialogDescription>
+        </DialogHeader>
+
+        <form className="mt-4 grid gap-4" onSubmit={onSubmit} noValidate>
+          <div className="grid gap-2">
+            <Label htmlFor="project-form-name">{t('projects.form.name')}</Label>
+            <Input
+              id="project-form-name"
+              placeholder={t('projects.form.namePlaceholder')}
+              {...register('name')}
+            />
+            {errors.name?.message ? (
+              <p className="text-xs text-destructive" role="alert">
+                {t(errors.name.message as TranslationKey)}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="project-form-description">{t('projects.form.description')}</Label>
+            <Textarea
+              id="project-form-description"
+              placeholder={t('projects.form.descriptionPlaceholder')}
+              rows={4}
+              {...register('description')}
+            />
+            {errors.description?.message ? (
+              <p className="text-xs text-destructive" role="alert">
+                {t(errors.description.message as TranslationKey)}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="project-form-status">{t('projects.form.status')}</Label>
+            <Select id="project-form-status" {...register('status')}>
+              {PROJECT_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {t(STATUS_LABEL_KEYS[status])}
+                </option>
+              ))}
+            </Select>
+            {errors.status?.message ? (
+              <p className="text-xs text-destructive" role="alert">
+                {t(errors.status.message as TranslationKey)}
+              </p>
+            ) : null}
+          </div>
+
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">{t('common.cancel')}</Button>
+            </DialogClose>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              {t(isEdit ? 'projects.form.submitEdit' : 'projects.form.submitCreate')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

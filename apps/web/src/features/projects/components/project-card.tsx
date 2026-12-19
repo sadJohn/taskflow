@@ -1,0 +1,40 @@
+import type { ProjectDto } from '@repo/shared'
+import { CalendarClock } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
+import { formatDateTime } from '@/features/tasks/task-format'
+import { useLanguage } from '@/hooks/use-language'
+
+export function ProjectCard({ project }: { project: ProjectDto }) {
+  const { t } = useTranslation()
+  const { language } = useLanguage()
+
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <a
+          href={`/projects/${project.id}`}
+          className="min-w-0 flex-1 truncate font-medium underline-offset-4 hover:underline"
+        >
+          {project.name}
+        </a>
+        <div className="flex shrink-0 items-center gap-2">
+          <Badge variant={project.status === 'active' ? 'secondary' : 'outline'}>
+            {t(`projects.status.${project.status}`)}
+          </Badge>
+          <Badge variant={project.role === 'owner' ? 'default' : 'secondary'}>
+            {t(`projects.role.${project.role}`)}
+          </Badge>
+        </div>
+      </div>
+      <p className="line-clamp-2 text-sm text-muted-foreground">
+        {project.description ?? t('projects.noDescription')}
+      </p>
+      <span className="inline-flex items-center gap-1 self-end text-xs text-muted-foreground">
+        <CalendarClock className="size-3.5" />
+        {formatDateTime(project.updatedAt, language)}
+      </span>
+    </Card>
+  )
+}
