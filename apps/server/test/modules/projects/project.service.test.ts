@@ -8,6 +8,10 @@ import type {
   UpdateProjectRecord,
 } from '../../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../../src/modules/projects/project.service.js'
+import type {
+  ProjectMemberRepository,
+  ProjectMemberRow,
+} from '../../../src/modules/projects/project-member.repository.js'
 
 const {
   createWithOwnerMock,
@@ -16,6 +20,10 @@ const {
   findRoleMock,
   updateByIdMock,
   deleteByIdMock,
+  listByProjectMock,
+  findUserByEmailMock,
+  addMemberMock,
+  removeMemberMock,
 } = vi.hoisted(() => ({
   createWithOwnerMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
@@ -23,6 +31,10 @@ const {
   findRoleMock: vi.fn(),
   updateByIdMock: vi.fn(),
   deleteByIdMock: vi.fn(),
+  listByProjectMock: vi.fn(),
+  findUserByEmailMock: vi.fn(),
+  addMemberMock: vi.fn(),
+  removeMemberMock: vi.fn(),
 }))
 
 const repository = {
@@ -33,7 +45,13 @@ const repository = {
   updateById: updateByIdMock,
   deleteById: deleteByIdMock,
 } as unknown as ProjectRepository
-const service = new ProjectService(repository)
+const memberRepository = {
+  listByProject: listByProjectMock,
+  findUserByEmail: findUserByEmailMock,
+  addMember: addMemberMock,
+  removeMember: removeMemberMock,
+} as unknown as ProjectMemberRepository
+const service = new ProjectService(repository, memberRepository)
 
 const baseRow: ProjectWithRoleRow = {
   id: 'p1',
@@ -44,6 +62,15 @@ const baseRow: ProjectWithRoleRow = {
   role: 'owner',
   createdAt: new Date('2026-12-19T10:00:00.000Z'),
   updatedAt: new Date('2026-12-19T10:00:00.000Z'),
+}
+
+const memberRow: ProjectMemberRow = {
+  projectId: 'p1',
+  userId: 'u2',
+  email: 'u2@example.com',
+  name: 'User 2',
+  role: 'member',
+  joinedAt: new Date('2026-12-19T11:00:00.000Z'),
 }
 
 describe('ProjectService.create', () => {
@@ -294,5 +321,200 @@ describe('ProjectService.remove', () => {
       messageKey: MessageKey.ProjectNotFound,
       status: HttpStatus.NOT_FOUND,
     })
+  })
+})
+
+describe('ProjectService.listMembers', () => {
+  beforeEach(() => {
+    findRoleMock.mockReset()
+    listByProjectMock.mockReset()
+  })
+
+  it('成员查询项目成员并返回 joinedAt 为 ISO 的 DTO 数组', async () => {
+    findRoleMock.mockResolvedValue('member')
+    listByProjectMock.mockResolvedValue([
+      {
+        ...memberRow,
+        userId: 'u1',
+        email: 'u1@example.com',
+        name: 'User 1',
+        role: 'owner',
+        joinedAt: new Date('2026-12-19T10:00:00.000Z'),
+      },
+      memberRow,
+    ])
+
+    const result = await service.listMembers('u1', 'p1')
+
+    expect(findRoleMock).toHaveBeenCalledWith('p1', 'u1')
+    expect(listByProjectMock).toHaveBeenCalledWith('p1')
+    expect(result).toEqual([
+      {
+        projectId: 'p1',
+        userId: 'u1',
+        email: 'u1@example.com',
+        name: 'User 1',
+        role: 'owner',
+        joinedAt: '2026-12-19T10:00:00.000Z',
+      },
+      {
+        projectId: 'p1',
+        userId: 'u2',
+        email: 'u2@example.com',
+        name: 'User 2',
+        role: 'member',
+        joinedAt: '2026-12-19T11:00:00.000Z',
+      },
+    ])
+  })
+
+  it('非成员查询成员列表抛出 404 且不查询成员', async () => {
+    findRoleMock.mockResolvedValue(null)
+
+    await expect(service.listMembers('u3', 'p1')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(listByProjectMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('ProjectService.addMember', () => {
+  beforeEach(() => {
+    findVisibleByIdMock.mockReset()
+    findUserByEmailMock.mockReset()
+    addMemberMock.mockReset()
+  })
+
+  it('owner 按邮箱添加已存在用户为成员', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findUserByEmailMock.mockResolvedValue({
+      id: 'u2',
+      name: 'User 2',
+      email: 'u2@example.com',
+    })
+    addMemberMock.mockResolvedValue({
+      projectId: 'p1',
+      userId: 'u2',
+      role: 'member',
+      joinedAt: new Date('2026-12-19T11:00:00.000Z'),
+    })
+
+    const dto = await service.addMember('u1', 'p1', { email: 'u2@example.com' })
+
+    expect(findVisibleByIdMock).toHaveBeenCalledWith('p1', 'u1')
+    expect(findUserByEmailMock).toHaveBeenCalledWith('u2@example.com')
+    expect(addMemberMock).toHaveBeenCalledWith('p1', 'u2')
+    expect(dto).toEqual({
+      projectId: 'p1',
+      userId: 'u2',
+      email: 'u2@example.com',
+      name: 'User 2',
+      role: 'member',
+      joinedAt: '2026-12-19T11:00:00.000Z',
+    })
+  })
+
+  it('非 owner 成员添加成员抛出 403 且不查询用户', async () => {
+    findVisibleByIdMock.mockResolvedValue({ ...baseRow, role: 'member' })
+
+    await expect(service.addMember('u2', 'p1', { email: 'u3@example.com' })).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    expect(findUserByEmailMock).not.toHaveBeenCalled()
+    expect(addMemberMock).not.toHaveBeenCalled()
+  })
+
+  it('非成员添加成员抛出 404', async () => {
+    findVisibleByIdMock.mockResolvedValue(null)
+
+    await expect(service.addMember('u3', 'p1', { email: 'u2@example.com' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(findUserByEmailMock).not.toHaveBeenCalled()
+  })
+
+  it('目标邮箱用户不存在抛出 404 ProjectUserNotFound', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findUserByEmailMock.mockResolvedValue(null)
+
+    await expect(
+      service.addMember('u1', 'p1', { email: 'missing@example.com' }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectUserNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(addMemberMock).not.toHaveBeenCalled()
+  })
+
+  it('重复添加成员抛出 409 ProjectMemberExists', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findUserByEmailMock.mockResolvedValue({
+      id: 'u2',
+      name: 'User 2',
+      email: 'u2@example.com',
+    })
+    addMemberMock.mockResolvedValue(null)
+
+    await expect(service.addMember('u1', 'p1', { email: 'u2@example.com' })).rejects.toMatchObject({
+      code: ErrorCode.ProjectMemberExists,
+      messageKey: MessageKey.ProjectMemberExists,
+      status: HttpStatus.CONFLICT,
+    })
+  })
+})
+
+describe('ProjectService.removeMember', () => {
+  beforeEach(() => {
+    findVisibleByIdMock.mockReset()
+    removeMemberMock.mockReset()
+  })
+
+  it('owner 移除普通成员成功', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    removeMemberMock.mockResolvedValue(true)
+
+    await expect(service.removeMember('u1', 'p1', 'u2')).resolves.toBeUndefined()
+    expect(removeMemberMock).toHaveBeenCalledWith('p1', 'u2')
+  })
+
+  it('目标为项目 owner 时抛出 409 ProjectOwnerCannotBeRemoved', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+
+    await expect(service.removeMember('u1', 'p1', 'u1')).rejects.toMatchObject({
+      code: ErrorCode.ProjectOwnerCannotBeRemoved,
+      messageKey: MessageKey.ProjectOwnerCannotBeRemoved,
+      status: HttpStatus.CONFLICT,
+    })
+    expect(removeMemberMock).not.toHaveBeenCalled()
+  })
+
+  it('目标非项目成员时抛出 404 ProjectMemberNotFound', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    removeMemberMock.mockResolvedValue(false)
+
+    await expect(service.removeMember('u1', 'p1', 'u9')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectMemberNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(removeMemberMock).toHaveBeenCalledWith('p1', 'u9')
+  })
+
+  it('非 owner 成员移除成员抛出 403 且不调用删除', async () => {
+    findVisibleByIdMock.mockResolvedValue({ ...baseRow, role: 'member' })
+
+    await expect(service.removeMember('u2', 'p1', 'u1')).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    expect(removeMemberMock).not.toHaveBeenCalled()
   })
 })

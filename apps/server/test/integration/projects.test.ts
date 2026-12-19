@@ -1,12 +1,19 @@
 import { fileURLToPath } from 'node:url'
 import { createDatabase, schema } from '@repo/db'
-import { createProjectSchema, ErrorCode, MessageKey, projectListQuerySchema } from '@repo/shared'
+import {
+  addProjectMemberSchema,
+  createProjectSchema,
+  ErrorCode,
+  MessageKey,
+  projectListQuerySchema,
+} from '@repo/shared'
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { translate } from '../../src/common/i18n/translate.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
+import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
 import {
   dropProjectsTestDatabase,
   loadProjectsTestDatabaseUrl,
@@ -15,7 +22,7 @@ import {
 
 const databaseUrl = loadProjectsTestDatabaseUrl()
 const { db, pool } = createDatabase(databaseUrl)
-const service = new ProjectService(new ProjectRepository(db))
+const service = new ProjectService(new ProjectRepository(db), new ProjectMemberRepository(db))
 
 beforeAll(async () => {
   await recreateProjectsTestDatabase(databaseUrl)
@@ -29,6 +36,7 @@ beforeEach(async () => {
   await db.insert(schema.user).values([
     { id: 'u1', name: 'User 1', email: 'u1@example.com' },
     { id: 'u2', name: 'User 2', email: 'u2@example.com' },
+    { id: 'u3', name: 'User 3', email: 'u3@example.com' },
   ])
 })
 
@@ -258,5 +266,138 @@ describe('ProjectService 更新与删除集成', () => {
     })
     expect(await db.select().from(schema.project)).toHaveLength(0)
     expect(await db.select().from(schema.projectMember)).toHaveLength(0)
+  })
+})
+
+describe('ProjectService 成员管理集成', () => {
+  beforeEach(async () => {
+    await db.insert(schema.project).values({
+      id: 'p1',
+      ownerId: 'u1',
+      name: 'u1 的项目',
+      status: 'active',
+    })
+    await db.insert(schema.projectMember).values({
+      projectId: 'p1',
+      userId: 'u1',
+      role: 'owner',
+    })
+  })
+
+  it('owner 按邮箱（大小写与空格规范化）添加成员，列表返回 owner 在前及完整信息', async () => {
+    const added = await service.addMember(
+      'u1',
+      'p1',
+      addProjectMemberSchema.parse({ email: '  U2@Example.COM ' }),
+    )
+    expect(added).toMatchObject({
+      projectId: 'p1',
+      userId: 'u2',
+      email: 'u2@example.com',
+      name: 'User 2',
+      role: 'member',
+    })
+    expect(added.joinedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+
+    const members = await service.listMembers('u1', 'p1')
+    expect(members.map((member) => member.userId)).toEqual(['u1', 'u2'])
+    expect(members[0]).toMatchObject({
+      projectId: 'p1',
+      userId: 'u1',
+      email: 'u1@example.com',
+      name: 'User 1',
+      role: 'owner',
+    })
+    expect(members[1]).toEqual(added)
+
+    const u2Projects = await service.list('u2', projectListQuerySchema.parse({}))
+    expect(u2Projects.items.map((item) => item.id)).toEqual(['p1'])
+    expect(u2Projects.items[0]?.role).toBe('member')
+  })
+
+  it('重复添加成员返回 409，目标邮箱用户不存在返回 404', async () => {
+    await service.addMember('u1', 'p1', addProjectMemberSchema.parse({ email: 'u2@example.com' }))
+    await expect(
+      service.addMember('u1', 'p1', addProjectMemberSchema.parse({ email: 'u2@example.com' })),
+    ).rejects.toMatchObject({
+      code: ErrorCode.ProjectMemberExists,
+      messageKey: MessageKey.ProjectMemberExists,
+      status: 409,
+    })
+
+    await expect(
+      service.addMember('u1', 'p1', addProjectMemberSchema.parse({ email: 'missing@example.com' })),
+    ).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectUserNotFound,
+      status: 404,
+    })
+  })
+
+  it('非 owner 成员添加 / 移除成员返回 403', async () => {
+    await service.addMember('u1', 'p1', addProjectMemberSchema.parse({ email: 'u2@example.com' }))
+
+    await expect(
+      service.addMember('u2', 'p1', addProjectMemberSchema.parse({ email: 'u3@example.com' })),
+    ).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: 403,
+    })
+    await expect(service.removeMember('u2', 'p1', 'u1')).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: 403,
+    })
+    const members = await db.select().from(schema.projectMember)
+    expect(members.map((member) => member.userId).sort()).toEqual(['u1', 'u2'])
+  })
+
+  it('非成员查询成员列表返回 404', async () => {
+    await expect(service.listMembers('u3', 'p1')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+  })
+
+  it('owner 移除自己返回 409，移除不存在成员返回 404', async () => {
+    await expect(service.removeMember('u1', 'p1', 'u1')).rejects.toMatchObject({
+      code: ErrorCode.ProjectOwnerCannotBeRemoved,
+      messageKey: MessageKey.ProjectOwnerCannotBeRemoved,
+      status: 409,
+    })
+    await expect(service.removeMember('u1', 'p1', 'u3')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectMemberNotFound,
+      status: 404,
+    })
+  })
+
+  it('owner 移除成员后列表仅剩 owner，被移除用户访问项目返回 404', async () => {
+    await service.addMember('u1', 'p1', addProjectMemberSchema.parse({ email: 'u2@example.com' }))
+
+    await expect(service.removeMember('u1', 'p1', 'u2')).resolves.toBeUndefined()
+
+    const members = await service.listMembers('u1', 'p1')
+    expect(members.map((member) => member.userId)).toEqual(['u1'])
+    await expect(service.get('u2', 'p1')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+  })
+
+  it('全局过滤器按语言翻译成员相关错误文案', () => {
+    expect(translate(MessageKey.ProjectUserNotFound, { lang: 'zh-CN' })).toBe('用户不存在')
+    expect(translate(MessageKey.ProjectMemberNotFound, { lang: 'zh-CN' })).toBe('项目成员不存在')
+    expect(translate(MessageKey.ProjectMemberExists, { lang: 'zh-CN' })).toBe('该用户已是项目成员')
+    expect(translate(MessageKey.ProjectOwnerCannotBeRemoved, { lang: 'zh-CN' })).toBe(
+      '项目所有者不能被移除',
+    )
+    expect(translate(MessageKey.ProjectUserNotFound, { lang: 'en-US' })).toBe('User not found')
+    expect(translate(MessageKey.ProjectOwnerCannotBeRemoved, { lang: 'en-US' })).toBe(
+      'Project owner cannot be removed',
+    )
   })
 })

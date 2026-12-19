@@ -1,11 +1,13 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 import {
+  type AddProjectMemberInput,
   type CreateProjectInput,
   ErrorCode,
   MessageKey,
   type Paginated,
   type ProjectDto,
   type ProjectListQuery,
+  type ProjectMemberDto,
   type ProjectRole,
   paginate,
   type UpdateProjectInput,
@@ -15,6 +17,9 @@ import { BusinessException } from '../../common/exceptions/business.exception.js
 import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
 // biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
 import { ProjectRepository } from './project.repository.js'
+import type { ProjectMemberRow } from './project-member.repository.js'
+// biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
+import { ProjectMemberRepository } from './project-member.repository.js'
 
 function toProjectDto(row: ProjectWithRoleRow): ProjectDto {
   return {
@@ -29,6 +34,17 @@ function toProjectDto(row: ProjectWithRoleRow): ProjectDto {
   }
 }
 
+function toMemberDto(row: ProjectMemberRow): ProjectMemberDto {
+  return {
+    projectId: row.projectId,
+    userId: row.userId,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    joinedAt: row.joinedAt.toISOString(),
+  }
+}
+
 function toUpdateRecord(input: UpdateProjectInput): UpdateProjectRecord {
   const patch: UpdateProjectRecord = {}
   if (input.name !== undefined) patch.name = input.name
@@ -39,7 +55,10 @@ function toUpdateRecord(input: UpdateProjectInput): UpdateProjectRecord {
 
 @Injectable()
 export class ProjectService {
-  constructor(private readonly repository: ProjectRepository) {}
+  constructor(
+    private readonly repository: ProjectRepository,
+    private readonly memberRepository: ProjectMemberRepository,
+  ) {}
 
   async create(userId: string, input: CreateProjectInput): Promise<ProjectDto> {
     const row = await this.repository.createWithOwner({
@@ -61,6 +80,24 @@ export class ProjectService {
     return new BusinessException(
       ErrorCode.NotFound,
       MessageKey.ProjectNotFound,
+      undefined,
+      HttpStatus.NOT_FOUND,
+    )
+  }
+
+  private projectUserNotFound(): BusinessException {
+    return new BusinessException(
+      ErrorCode.NotFound,
+      MessageKey.ProjectUserNotFound,
+      undefined,
+      HttpStatus.NOT_FOUND,
+    )
+  }
+
+  private projectMemberNotFound(): BusinessException {
+    return new BusinessException(
+      ErrorCode.NotFound,
+      MessageKey.ProjectMemberNotFound,
       undefined,
       HttpStatus.NOT_FOUND,
     )
@@ -116,6 +153,57 @@ export class ProjectService {
     const deleted = await this.repository.deleteById(id)
     if (!deleted) {
       throw this.projectNotFound()
+    }
+  }
+
+  async listMembers(userId: string, projectId: string): Promise<ProjectMemberDto[]> {
+    await this.assertMember(projectId, userId)
+    const rows = await this.memberRepository.listByProject(projectId)
+    return rows.map(toMemberDto)
+  }
+
+  async addMember(
+    userId: string,
+    projectId: string,
+    input: AddProjectMemberInput,
+  ): Promise<ProjectMemberDto> {
+    await this.requireOwner(projectId, userId)
+    const target = await this.memberRepository.findUserByEmail(input.email)
+    if (!target) {
+      throw this.projectUserNotFound()
+    }
+    const inserted = await this.memberRepository.addMember(projectId, target.id)
+    if (!inserted) {
+      throw new BusinessException(
+        ErrorCode.ProjectMemberExists,
+        MessageKey.ProjectMemberExists,
+        undefined,
+        HttpStatus.CONFLICT,
+      )
+    }
+    return {
+      projectId: inserted.projectId,
+      userId: inserted.userId,
+      email: target.email,
+      name: target.name,
+      role: inserted.role,
+      joinedAt: inserted.joinedAt.toISOString(),
+    }
+  }
+
+  async removeMember(userId: string, projectId: string, targetUserId: string): Promise<void> {
+    const project = await this.requireOwner(projectId, userId)
+    if (targetUserId === project.ownerId) {
+      throw new BusinessException(
+        ErrorCode.ProjectOwnerCannotBeRemoved,
+        MessageKey.ProjectOwnerCannotBeRemoved,
+        undefined,
+        HttpStatus.CONFLICT,
+      )
+    }
+    const removed = await this.memberRepository.removeMember(projectId, targetUserId)
+    if (!removed) {
+      throw this.projectMemberNotFound()
     }
   }
 }

@@ -1,10 +1,13 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import {
+  type AddProjectMemberInput,
+  addProjectMemberSchema,
   type CreateProjectInput,
   createProjectSchema,
   type Paginated,
   type ProjectDto,
   type ProjectListQuery,
+  type ProjectMemberDto,
   projectListQuerySchema,
   type UpdateProjectInput,
   updateProjectSchema,
@@ -54,6 +57,33 @@ export class ProjectController {
   @Delete(':id')
   async remove(@CurrentUser() user: SessionUser, @Param('id') id: string): Promise<null> {
     await this.projectService.remove(user.id, id)
+    return null
+  }
+
+  @Get(':id/members')
+  async listMembers(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+  ): Promise<ProjectMemberDto[]> {
+    return this.projectService.listMembers(user.id, id)
+  }
+
+  @Post(':id/members')
+  async addMember(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(addProjectMemberSchema)) body: AddProjectMemberInput,
+  ): Promise<ProjectMemberDto> {
+    return this.projectService.addMember(user.id, id, body)
+  }
+
+  @Delete(':id/members/:userId')
+  async removeMember(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+  ): Promise<null> {
+    await this.projectService.removeMember(user.id, id, userId)
     return null
   }
 }

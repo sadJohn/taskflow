@@ -1,0 +1,78 @@
+import { Inject, Injectable } from '@nestjs/common'
+import { type Database, schema } from '@repo/db'
+import type { ProjectRole } from '@repo/shared'
+import { and, asc, eq } from 'drizzle-orm'
+import { DATABASE } from '../database/database.constants.js'
+
+export interface ProjectMemberRow {
+  projectId: string
+  userId: string
+  email: string
+  name: string
+  role: ProjectRole
+  joinedAt: Date
+}
+
+export interface ProjectUserRow {
+  id: string
+  name: string
+  email: string
+}
+
+@Injectable()
+export class ProjectMemberRepository {
+  constructor(@Inject(DATABASE) private readonly db: Database) {}
+
+  async listByProject(projectId: string): Promise<ProjectMemberRow[]> {
+    return this.db
+      .select({
+        projectId: schema.projectMember.projectId,
+        userId: schema.projectMember.userId,
+        email: schema.user.email,
+        name: schema.user.name,
+        role: schema.projectMember.role,
+        joinedAt: schema.projectMember.joinedAt,
+      })
+      .from(schema.projectMember)
+      .innerJoin(schema.user, eq(schema.user.id, schema.projectMember.userId))
+      .where(eq(schema.projectMember.projectId, projectId))
+      .orderBy(asc(schema.projectMember.joinedAt), asc(schema.projectMember.userId))
+  }
+
+  async findUserByEmail(email: string): Promise<ProjectUserRow | null> {
+    const [row] = await this.db
+      .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email })
+      .from(schema.user)
+      .where(eq(schema.user.email, email))
+      .limit(1)
+    return row ?? null
+  }
+
+  async addMember(
+    projectId: string,
+    userId: string,
+  ): Promise<{ projectId: string; userId: string; role: ProjectRole; joinedAt: Date } | null> {
+    // 复合主键冲突时静默跳过，天然防止并发重复添加
+    const [row] = await this.db
+      .insert(schema.projectMember)
+      .values({ projectId, userId, role: 'member' })
+      .onConflictDoNothing()
+      .returning({
+        projectId: schema.projectMember.projectId,
+        userId: schema.projectMember.userId,
+        role: schema.projectMember.role,
+        joinedAt: schema.projectMember.joinedAt,
+      })
+    return row ?? null
+  }
+
+  async removeMember(projectId: string, userId: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(schema.projectMember)
+      .where(
+        and(eq(schema.projectMember.projectId, projectId), eq(schema.projectMember.userId, userId)),
+      )
+      .returning({ userId: schema.projectMember.userId })
+    return rows.length > 0
+  }
+}
