@@ -16,6 +16,7 @@ export interface CreateTaskRecord {
   id: string
   userId: string
   projectId: string | null
+  assigneeId: string | null
   title: string
   description: string | null
   status: TaskStatus
@@ -30,6 +31,7 @@ export interface UpdateTaskRecord {
   priority?: TaskPriority
   dueAt?: Date | null
   projectId?: string | null
+  assigneeId?: string | null
 }
 
 const SORT_COLUMNS = {

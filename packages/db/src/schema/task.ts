@@ -18,6 +18,8 @@ export const task = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     // 为空即个人任务，仅创建者可见；非空为项目任务，随项目删除级联清理
     projectId: text('project_id').references(() => project.id, { onDelete: 'cascade' }),
+    // 仅项目任务可设置负责人；用户删除时置空避免阻塞账号删除
+    assigneeId: text('assignee_id').references(() => user.id, { onDelete: 'set null' }),
     title: text('title').notNull(),
     description: text('description'),
     status: taskStatusEnum('status').default('todo').notNull(),

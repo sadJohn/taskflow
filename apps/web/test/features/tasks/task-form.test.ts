@@ -20,6 +20,7 @@ const task: TaskDto = {
   priority: 'high',
   dueAt: '2026-12-19T12:00:00.000Z',
   projectId: null,
+  assigneeId: null,
   createdAt: '2026-12-19T10:00:00.000Z',
   updatedAt: '2026-12-19T10:00:00.000Z',
 }

@@ -107,4 +107,35 @@ describe('task 表约束、索引与级联', () => {
     await db.delete(project).where(eq(project.id, 'p1'))
     expect(await db.select().from(task)).toHaveLength(0)
   })
+
+  it('项目任务可写入负责人，删除负责人用户时 assignee_id 自动置空', async () => {
+    await seedUser('u1')
+    await seedUser('u2')
+    await db.insert(project).values({ id: 'p1', ownerId: 'u1', name: '项目' })
+    const [row] = await db
+      .insert(task)
+      .values({ id: 't1', userId: 'u1', projectId: 'p1', assigneeId: 'u2', title: '项目任务' })
+      .returning()
+    expect(row?.assigneeId).toBe('u2')
+
+    await db.delete(user).where(eq(user.id, 'u2'))
+    const [after] = await db.select().from(task).where(eq(task.id, 't1'))
+    expect(after?.assigneeId).toBeNull()
+  })
+
+  it('删除项目级联删除带负责人的任务', async () => {
+    await seedUser('u1')
+    await seedUser('u2')
+    await db.insert(project).values({ id: 'p1', ownerId: 'u1', name: '项目' })
+    await db.insert(task).values({
+      id: 't1',
+      userId: 'u1',
+      projectId: 'p1',
+      assigneeId: 'u2',
+      title: '项目任务',
+    })
+
+    await db.delete(project).where(eq(project.id, 'p1'))
+    expect(await db.select().from(task)).toHaveLength(0)
+  })
 })

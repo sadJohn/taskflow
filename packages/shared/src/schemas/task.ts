@@ -21,6 +21,7 @@ export const taskSchema = z.object({
   priority: taskPrioritySchema,
   dueAt: z.iso.datetime().nullable(),
   projectId: z.string().nullable(),
+  assigneeId: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 })
@@ -32,6 +33,7 @@ export const createTaskSchema = z.object({
   priority: taskPrioritySchema.default('medium'),
   dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
   projectId: z.string().nullable().optional(),
+  assigneeId: z.string().nullable().optional(),
 })
 
 export const updateTaskSchema = z
@@ -42,6 +44,7 @@ export const updateTaskSchema = z
     priority: taskPrioritySchema.optional(),
     dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
     projectId: z.string().nullable().optional(),
+    assigneeId: z.string().nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0)
 

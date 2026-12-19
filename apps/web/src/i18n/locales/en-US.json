@@ -171,7 +171,9 @@
   "task": {
     "error": {
       "not_found": "Task not found",
-      "invalid_status_transition": "Invalid task status transition"
+      "invalid_status_transition": "Invalid task status transition",
+      "assignee_requires_project": "Only project tasks can have an assignee",
+      "assignee_not_member": "The assignee must be a member of the project"
     }
   },
   "project": {

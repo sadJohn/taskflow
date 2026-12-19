@@ -31,6 +31,13 @@ describe('createTaskSchema', () => {
     expect(createTaskSchema.parse({ title: 'x' })).not.toHaveProperty('projectId')
   })
 
+  it('assigneeId 接受字符串或 null，拒绝数字', () => {
+    expect(createTaskSchema.parse({ title: 'x', assigneeId: 'u2' }).assigneeId).toBe('u2')
+    expect(createTaskSchema.parse({ title: 'x', assigneeId: null }).assigneeId).toBeNull()
+    expect(createTaskSchema.parse({ title: 'x' })).not.toHaveProperty('assigneeId')
+    expect(createTaskSchema.safeParse({ title: 'x', assigneeId: 123 }).success).toBe(false)
+  })
+
   it('剔除未知字段（客户端不能指定 userId / id）', () => {
     const parsed = createTaskSchema.parse({ title: 'x', userId: 'attacker', id: 'forced' })
     expect(parsed).not.toHaveProperty('userId')
@@ -57,6 +64,7 @@ describe('taskSchema', () => {
       priority: 'medium',
       dueAt: null,
       projectId: null,
+      assigneeId: null,
       createdAt: '2026-12-19T12:00:00.000Z',
       updatedAt: '2026-12-19T12:00:00.000Z',
     }
@@ -125,6 +133,9 @@ describe('updateTaskSchema', () => {
     expect(updateTaskSchema.parse({ projectId: null })).toEqual({ projectId: null })
     expect(updateTaskSchema.parse({ projectId: 'p1' })).toEqual({ projectId: 'p1' })
     expect(updateTaskSchema.safeParse({ projectId: 123 }).success).toBe(false)
+    expect(updateTaskSchema.parse({ assigneeId: null })).toEqual({ assigneeId: null })
+    expect(updateTaskSchema.parse({ assigneeId: 'u2' })).toEqual({ assigneeId: 'u2' })
+    expect(updateTaskSchema.safeParse({ assigneeId: 123 }).success).toBe(false)
     expect(updateTaskSchema.safeParse({ title: null }).success).toBe(false)
     expect(updateTaskSchema.safeParse({ status: null }).success).toBe(false)
     expect(updateTaskSchema.safeParse({ priority: null }).success).toBe(false)

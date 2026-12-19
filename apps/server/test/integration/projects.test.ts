@@ -32,7 +32,9 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE TABLE "project_member", "project", "user" RESTART IDENTITY CASCADE`)
+  await db.execute(
+    sql`TRUNCATE TABLE "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
+  )
   await db.insert(schema.user).values([
     { id: 'u1', name: 'User 1', email: 'u1@example.com' },
     { id: 'u2', name: 'User 2', email: 'u2@example.com' },
@@ -399,5 +401,65 @@ describe('ProjectService 成员管理集成', () => {
     expect(translate(MessageKey.ProjectOwnerCannotBeRemoved, { lang: 'en-US' })).toBe(
       'Project owner cannot be removed',
     )
+  })
+})
+
+describe('ProjectService 移除成员与任务负责人联动集成', () => {
+  const oldUpdatedAt = new Date('2026-01-01T00:00:00.000Z')
+
+  beforeEach(async () => {
+    await db.insert(schema.project).values([
+      { id: 'p1', ownerId: 'u1', name: '项目一' },
+      { id: 'p2', ownerId: 'u1', name: '项目二' },
+    ])
+    await db.insert(schema.projectMember).values([
+      { projectId: 'p1', userId: 'u1', role: 'owner' },
+      { projectId: 'p1', userId: 'u2', role: 'member' },
+      { projectId: 'p2', userId: 'u1', role: 'owner' },
+      { projectId: 'p2', userId: 'u2', role: 'member' },
+    ])
+  })
+
+  it('移除成员后其负责的项目任务负责人置空并刷新 updatedAt，不影响其他任务', async () => {
+    await db.insert(schema.task).values([
+      {
+        id: 't1',
+        userId: 'u1',
+        projectId: 'p1',
+        assigneeId: 'u2',
+        title: '被分配任务',
+        createdAt: oldUpdatedAt,
+        updatedAt: oldUpdatedAt,
+      },
+      {
+        id: 't2',
+        userId: 'u2',
+        projectId: 'p1',
+        assigneeId: 'u1',
+        title: '其他负责人任务',
+        createdAt: oldUpdatedAt,
+        updatedAt: oldUpdatedAt,
+      },
+      {
+        id: 't-other',
+        userId: 'u1',
+        projectId: 'p2',
+        assigneeId: 'u2',
+        title: '其他项目任务',
+        createdAt: oldUpdatedAt,
+        updatedAt: oldUpdatedAt,
+      },
+    ])
+
+    await expect(service.removeMember('u1', 'p1', 'u2')).resolves.toBeUndefined()
+
+    const rows = await db.select().from(schema.task)
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    expect(byId.get('t1')?.assigneeId).toBeNull()
+    expect(byId.get('t1')?.updatedAt.getTime()).toBeGreaterThan(oldUpdatedAt.getTime())
+    expect(byId.get('t2')?.assigneeId).toBe('u1')
+    expect(byId.get('t2')?.updatedAt.toISOString()).toBe(oldUpdatedAt.toISOString())
+    expect(byId.get('t-other')?.assigneeId).toBe('u2')
+    expect(byId.get('t-other')?.updatedAt.toISOString()).toBe(oldUpdatedAt.toISOString())
   })
 })

@@ -51,6 +51,7 @@ const baseRow: TaskRow = {
   id: 't1',
   userId: 'u1',
   projectId: null,
+  assigneeId: null,
   title: '写计划',
   description: null,
   status: 'todo',
@@ -64,6 +65,7 @@ describe('TaskService.create', () => {
   beforeEach(() => {
     createMock.mockReset()
     assertMemberMock.mockReset()
+    isMemberMock.mockReset()
   })
 
   it('把认证用户、生成的 id 与转换后的字段传给仓储，并返回 ISO 字符串 DTO', async () => {
@@ -85,6 +87,7 @@ describe('TaskService.create', () => {
       expect.objectContaining({
         userId: 'u1',
         projectId: null,
+        assigneeId: null,
         title: '写计划',
         description: '说明',
         status: 'todo',
@@ -97,6 +100,7 @@ describe('TaskService.create', () => {
     expect(dto).toMatchObject({
       id: record.id,
       projectId: null,
+      assigneeId: null,
       dueAt: '2026-12-19T12:00:00.000Z',
       createdAt: '2026-12-19T10:00:00.000Z',
       updatedAt: '2026-12-19T10:00:00.000Z',
@@ -115,9 +119,19 @@ describe('TaskService.create', () => {
     const dto = await service.create('u1', input)
 
     expect(createMock).toHaveBeenCalledWith(
-      expect.objectContaining({ description: null, dueAt: null, projectId: null }),
+      expect.objectContaining({
+        description: null,
+        dueAt: null,
+        projectId: null,
+        assigneeId: null,
+      }),
     )
-    expect(dto).toMatchObject({ description: null, dueAt: null, projectId: null })
+    expect(dto).toMatchObject({
+      description: null,
+      dueAt: null,
+      projectId: null,
+      assigneeId: null,
+    })
   })
 
   it('创建项目任务前校验成员身份，并把 projectId 写入记录', async () => {
@@ -151,6 +165,61 @@ describe('TaskService.create', () => {
         projectId: 'p1',
       }),
     ).rejects.toThrow('project not found')
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('个人任务带 assigneeId 返回 400 assignee_requires_project 且不写库', async () => {
+    await expect(
+      service.create('u1', {
+        title: '个人任务',
+        status: 'todo',
+        priority: 'medium',
+        assigneeId: 'u2',
+      }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskAssignee,
+      messageKey: MessageKey.TaskAssigneeRequiresProject,
+      status: HttpStatus.BAD_REQUEST,
+    })
+    expect(isMemberMock).not.toHaveBeenCalled()
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('项目任务分配成员写入 assigneeId，非项目成员返回 400 assignee_not_member', async () => {
+    assertMemberMock.mockResolvedValue('owner')
+    isMemberMock.mockResolvedValue(true)
+    createMock.mockImplementation(async (record: CreateTaskRecord) => ({
+      ...baseRow,
+      ...record,
+    }))
+
+    const dto = await service.create('u1', {
+      title: '项目任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: 'p1',
+      assigneeId: 'u2',
+    })
+
+    expect(isMemberMock).toHaveBeenCalledWith('p1', 'u2')
+    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ assigneeId: 'u2' }))
+    expect(dto.assigneeId).toBe('u2')
+
+    createMock.mockClear()
+    isMemberMock.mockResolvedValue(false)
+    await expect(
+      service.create('u1', {
+        title: '项目任务',
+        status: 'todo',
+        priority: 'medium',
+        projectId: 'p1',
+        assigneeId: 'u3',
+      }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskAssignee,
+      messageKey: MessageKey.TaskAssigneeNotMember,
+      status: HttpStatus.BAD_REQUEST,
+    })
     expect(createMock).not.toHaveBeenCalled()
   })
 })
@@ -187,6 +256,7 @@ describe('TaskService.list', () => {
           id: 't2',
           userId: 'u1',
           projectId: null,
+          assigneeId: null,
           title: '任务二',
           description: null,
           status: 'todo',
@@ -199,6 +269,7 @@ describe('TaskService.list', () => {
           id: 't1',
           userId: 'u1',
           projectId: null,
+          assigneeId: null,
           title: '任务一',
           description: null,
           status: 'todo',
@@ -257,6 +328,7 @@ describe('TaskService.get', () => {
       id: 't1',
       userId: 'u1',
       projectId: null,
+      assigneeId: null,
       title: '任务',
       description: null,
       status: 'todo',
@@ -293,6 +365,7 @@ describe('TaskService.update', () => {
     findAccessibleByIdMock.mockReset()
     updateAccessibleMock.mockReset()
     assertMemberMock.mockReset()
+    isMemberMock.mockReset()
   })
 
   it('仅传入出现的字段，转换 dueAt 并返回更新后的 DTO', async () => {
@@ -439,6 +512,85 @@ describe('TaskService.update', () => {
       messageKey: MessageKey.TaskNotFound,
       status: HttpStatus.NOT_FOUND,
     })
+    expect(updateAccessibleMock).not.toHaveBeenCalled()
+  })
+
+  it('项目任务改 assigneeId 时校验目标项目成员；取消分配不调用 isMember', async () => {
+    const projectRow = { ...baseRow, projectId: 'p1', assigneeId: 'u2' }
+    findAccessibleByIdMock.mockResolvedValue(projectRow)
+    updateAccessibleMock.mockImplementation(
+      async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
+        ...projectRow,
+        ...patch,
+      }),
+    )
+    isMemberMock.mockResolvedValue(true)
+
+    const assigned = await service.update('u1', 't1', { assigneeId: 'u3' })
+    expect(isMemberMock).toHaveBeenCalledWith('p1', 'u3')
+    expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', { assigneeId: 'u3' })
+    expect(assigned.assigneeId).toBe('u3')
+
+    updateAccessibleMock.mockClear()
+    isMemberMock.mockClear()
+    const cleared = await service.update('u1', 't1', { assigneeId: null })
+    expect(isMemberMock).not.toHaveBeenCalled()
+    expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', { assigneeId: null })
+    expect(cleared.assigneeId).toBeNull()
+  })
+
+  it('仅改 projectId 时自动清空原负责人且不校验原负责人', async () => {
+    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', assigneeId: 'u2' })
+    assertMemberMock.mockResolvedValue('member')
+    updateAccessibleMock.mockImplementation(
+      async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
+        ...baseRow,
+        ...patch,
+      }),
+    )
+
+    const dto = await service.update('u1', 't1', { projectId: 'p2' })
+
+    expect(assertMemberMock).toHaveBeenCalledWith('p2', 'u1')
+    expect(isMemberMock).not.toHaveBeenCalled()
+    expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', {
+      projectId: 'p2',
+      assigneeId: null,
+    })
+    expect(dto.assigneeId).toBeNull()
+  })
+
+  it('同时改 projectId 与显式 assigneeId 时按目标项目校验并写入', async () => {
+    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', assigneeId: 'u2' })
+    assertMemberMock.mockResolvedValue('member')
+    isMemberMock.mockResolvedValue(true)
+    updateAccessibleMock.mockImplementation(
+      async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
+        ...baseRow,
+        ...patch,
+      }),
+    )
+
+    const dto = await service.update('u1', 't1', { projectId: 'p2', assigneeId: 'u3' })
+
+    expect(assertMemberMock).toHaveBeenCalledWith('p2', 'u1')
+    expect(isMemberMock).toHaveBeenCalledWith('p2', 'u3')
+    expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', {
+      projectId: 'p2',
+      assigneeId: 'u3',
+    })
+    expect(dto.assigneeId).toBe('u3')
+  })
+
+  it('个人任务仅改 assigneeId 返回 400 assignee_requires_project', async () => {
+    findAccessibleByIdMock.mockResolvedValue(baseRow)
+
+    await expect(service.update('u1', 't1', { assigneeId: 'u2' })).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskAssignee,
+      messageKey: MessageKey.TaskAssigneeRequiresProject,
+      status: HttpStatus.BAD_REQUEST,
+    })
+    expect(isMemberMock).not.toHaveBeenCalled()
     expect(updateAccessibleMock).not.toHaveBeenCalled()
   })
 })

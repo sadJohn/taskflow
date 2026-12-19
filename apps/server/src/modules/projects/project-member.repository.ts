@@ -67,12 +67,23 @@ export class ProjectMemberRepository {
   }
 
   async removeMember(projectId: string, userId: string): Promise<boolean> {
-    const rows = await this.db
-      .delete(schema.projectMember)
-      .where(
-        and(eq(schema.projectMember.projectId, projectId), eq(schema.projectMember.userId, userId)),
-      )
-      .returning({ userId: schema.projectMember.userId })
-    return rows.length > 0
+    return this.db.transaction(async (tx) => {
+      const deleted = await tx
+        .delete(schema.projectMember)
+        .where(
+          and(
+            eq(schema.projectMember.projectId, projectId),
+            eq(schema.projectMember.userId, userId),
+          ),
+        )
+        .returning({ userId: schema.projectMember.userId })
+      if (deleted.length === 0) return false
+      // 移出成员时同步取消其在本项目任务中的负责人，同一事务内保证一致性
+      await tx
+        .update(schema.task)
+        .set({ assigneeId: null, updatedAt: new Date() })
+        .where(and(eq(schema.task.projectId, projectId), eq(schema.task.assigneeId, userId)))
+      return true
+    })
   }
 }

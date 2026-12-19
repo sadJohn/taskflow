@@ -1,0 +1,2 @@
+ALTER TABLE "task" ADD COLUMN "assignee_id" text;--> statement-breakpoint
+ALTER TABLE "task" ADD CONSTRAINT "task_assignee_id_user_id_fkey" FOREIGN KEY ("assignee_id") REFERENCES "user"("id") ON DELETE SET NULL;

@@ -11,6 +11,8 @@ export const MessageKey = {
   ServiceUnavailable: 'common.service_unavailable',
   TaskNotFound: 'task.error.not_found',
   InvalidTaskStatusTransition: 'task.error.invalid_status_transition',
+  TaskAssigneeRequiresProject: 'task.error.assignee_requires_project',
+  TaskAssigneeNotMember: 'task.error.assignee_not_member',
   ProjectNotFound: 'project.error.not_found',
   ProjectUserNotFound: 'project.error.user_not_found',
   ProjectMemberNotFound: 'project.error.member_not_found',

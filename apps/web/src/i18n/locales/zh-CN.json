@@ -171,7 +171,9 @@
   "task": {
     "error": {
       "not_found": "任务不存在",
-      "invalid_status_transition": "任务状态流转无效"
+      "invalid_status_transition": "任务状态流转无效",
+      "assignee_requires_project": "只有项目任务可以设置负责人",
+      "assignee_not_member": "负责人必须是项目成员"
     }
   },
   "project": {

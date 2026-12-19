@@ -250,6 +250,7 @@ describe('TaskService.get 集成', () => {
       priority: 'medium',
       dueAt: null,
       projectId: null,
+      assigneeId: null,
       createdAt: '2026-12-19T12:00:00.000Z',
       updatedAt: '2026-12-19T12:00:00.000Z',
     })
@@ -617,5 +618,126 @@ describe('TaskService 项目权限集成', () => {
 
     const rows = await db.select().from(schema.task)
     expect(rows.map((row) => row.id).sort()).toEqual(['t-p2', 't-personal'])
+  })
+})
+
+async function seedAssigneeProjects(): Promise<void> {
+  await db.insert(schema.project).values([
+    { id: 'p1', ownerId: 'u1', name: '项目一' },
+    { id: 'p2', ownerId: 'u1', name: '项目二' },
+  ])
+  await db.insert(schema.projectMember).values([
+    { projectId: 'p1', userId: 'u1', role: 'owner' },
+    { projectId: 'p1', userId: 'u2', role: 'member' },
+    { projectId: 'p2', userId: 'u1', role: 'owner' },
+    { projectId: 'p2', userId: 'u3', role: 'member' },
+  ])
+}
+
+describe('TaskService 任务分配集成', () => {
+  beforeEach(async () => {
+    await seedAssigneeProjects()
+  })
+
+  it('项目成员可被分配，非项目成员与个人任务分配返回 400', async () => {
+    const created = await service.create('u1', {
+      title: '分配任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: 'p1',
+      assigneeId: 'u2',
+    })
+    expect(created).toMatchObject({ projectId: 'p1', assigneeId: 'u2' })
+
+    await expect(
+      service.create('u1', {
+        title: '非成员',
+        status: 'todo',
+        priority: 'medium',
+        projectId: 'p1',
+        assigneeId: 'u3',
+      }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskAssignee,
+      messageKey: MessageKey.TaskAssigneeNotMember,
+      status: 400,
+    })
+
+    await expect(
+      service.create('u1', {
+        title: '个人任务',
+        status: 'todo',
+        priority: 'medium',
+        assigneeId: 'u2',
+      }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskAssignee,
+      messageKey: MessageKey.TaskAssigneeRequiresProject,
+      status: 400,
+    })
+
+    const rows = await db.select().from(schema.task)
+    expect(rows).toHaveLength(1)
+  })
+
+  it('取消分配、跨项目移动自动清空负责人、显式指定目标成员校验通过', async () => {
+    const task = await service.create('u1', {
+      title: '分配任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: 'p1',
+      assigneeId: 'u2',
+    })
+
+    const unassigned = await service.update('u1', task.id, { assigneeId: null })
+    expect(unassigned.assigneeId).toBeNull()
+
+    await service.update('u1', task.id, { assigneeId: 'u2' })
+    const moved = await service.update('u1', task.id, { projectId: 'p2' })
+    expect(moved).toMatchObject({ projectId: 'p2', assigneeId: null })
+
+    await service.update('u1', task.id, { projectId: 'p1', assigneeId: 'u2' })
+    const movedWithAssignee = await service.update('u1', task.id, {
+      projectId: 'p2',
+      assigneeId: 'u3',
+    })
+    expect(movedWithAssignee).toMatchObject({ projectId: 'p2', assigneeId: 'u3' })
+
+    await expect(
+      service.update('u1', task.id, { projectId: 'p1', assigneeId: 'u3' }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskAssignee,
+      messageKey: MessageKey.TaskAssigneeNotMember,
+      status: 400,
+    })
+  })
+
+  it('非成员尝试把任务移动到非成员项目返回 404 项目', async () => {
+    const personal = await service.create('u2', {
+      title: 'u2 个人任务',
+      status: 'todo',
+      priority: 'medium',
+    })
+
+    await expect(service.update('u2', personal.id, { projectId: 'p2' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+  })
+
+  it('按语言翻译任务负责人错误文案', () => {
+    expect(translate(MessageKey.TaskAssigneeRequiresProject, { lang: 'zh-CN' })).toBe(
+      '只有项目任务可以设置负责人',
+    )
+    expect(translate(MessageKey.TaskAssigneeNotMember, { lang: 'zh-CN' })).toBe(
+      '负责人必须是项目成员',
+    )
+    expect(translate(MessageKey.TaskAssigneeRequiresProject, { lang: 'en-US' })).toBe(
+      'Only project tasks can have an assignee',
+    )
+    expect(translate(MessageKey.TaskAssigneeNotMember, { lang: 'en-US' })).toBe(
+      'The assignee must be a member of the project',
+    )
   })
 })
