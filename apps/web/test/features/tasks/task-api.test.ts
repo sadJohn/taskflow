@@ -43,6 +43,18 @@ describe('toTaskListSearchParams', () => {
     expect(params.get('priority')).toBeNull()
     expect(params.get('sortBy')).toBe('dueAt')
     expect(params.get('sortOrder')).toBe('asc')
+    expect(params.get('projectId')).toBeNull()
+  })
+
+  it('提供 projectId 时输出 projectId 参数', () => {
+    const params = toTaskListSearchParams({
+      page: 1,
+      pageSize: 5,
+      projectId: 'p1',
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    })
+    expect(params.get('projectId')).toBe('p1')
   })
 })
 

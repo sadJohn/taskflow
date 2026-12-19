@@ -1,10 +1,13 @@
 import type { ProjectDto } from '@repo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  addProjectMember,
   createProject,
   getProject,
+  listProjectMembers,
   listProjects,
   removeProject,
+  removeProjectMember,
   toProjectListSearchParams,
   updateProject,
 } from '@/features/projects/project-api'
@@ -130,5 +133,52 @@ describe('getProject / removeProject', () => {
     const deleteRequest = readRequest(deleteMock.mock.calls[0])
     expect(deleteRequest.method).toBe('DELETE')
     expect(deleteRequest.url).toBe('http://localhost:3000/api/projects/p1')
+  })
+})
+
+describe('成员接口', () => {
+  const member = {
+    projectId: 'p1',
+    userId: 'u2',
+    email: 'u2@example.com',
+    name: 'User 2',
+    role: 'member' as const,
+    joinedAt: '2026-12-19T10:00:00.000Z',
+  }
+
+  it('listProjectMembers 请求 GET /api/projects/:id/members', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(envelope([member]))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(listProjectMembers('p1')).resolves.toEqual([member])
+    const request = readRequest(fetchMock.mock.calls[0])
+    expect(request.method).toBe('GET')
+    expect(request.url).toBe('http://localhost:3000/api/projects/p1/members')
+  })
+
+  it('addProjectMember 请求 POST /api/projects/:id/members 并发送 JSON', async () => {
+    let body: unknown
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const request = input instanceof Request ? input : new Request(String(input))
+      body = await request.json()
+      return envelope(member)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(addProjectMember('p1', { email: 'u2@example.com' })).resolves.toEqual(member)
+    const request = readRequest(fetchMock.mock.calls[0])
+    expect(request.method).toBe('POST')
+    expect(request.url).toBe('http://localhost:3000/api/projects/p1/members')
+    expect(body).toEqual({ email: 'u2@example.com' })
+  })
+
+  it('removeProjectMember 请求 DELETE /api/projects/:id/members/:userId', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(envelope(null))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(removeProjectMember('p1', 'u2')).resolves.toBeUndefined()
+    const request = readRequest(fetchMock.mock.calls[0])
+    expect(request.method).toBe('DELETE')
+    expect(request.url).toBe('http://localhost:3000/api/projects/p1/members/u2')
   })
 })

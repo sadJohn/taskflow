@@ -1,8 +1,10 @@
 import type {
+  AddProjectMemberInput,
   CreateProjectInput,
   Paginated,
   ProjectDto,
   ProjectListQuery,
+  ProjectMemberDto,
   UpdateProjectInput,
 } from '@repo/shared'
 import { request } from '@/lib/api-client'
@@ -40,4 +42,25 @@ export function updateProject(id: string, input: UpdateProjectInput): Promise<Pr
 
 export async function removeProject(id: string): Promise<void> {
   await request<null>(`projects/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export function listProjectMembers(projectId: string): Promise<ProjectMemberDto[]> {
+  return request<ProjectMemberDto[]>(`projects/${encodeURIComponent(projectId)}/members`)
+}
+
+export function addProjectMember(
+  projectId: string,
+  input: AddProjectMemberInput,
+): Promise<ProjectMemberDto> {
+  return request<ProjectMemberDto>(`projects/${encodeURIComponent(projectId)}/members`, {
+    method: 'POST',
+    json: input,
+  })
+}
+
+export async function removeProjectMember(projectId: string, userId: string): Promise<void> {
+  await request<null>(
+    `projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
+    { method: 'DELETE' },
+  )
 }

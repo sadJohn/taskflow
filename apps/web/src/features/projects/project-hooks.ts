@@ -1,10 +1,19 @@
-import type { CreateProjectInput, ProjectListQuery, UpdateProjectInput } from '@repo/shared'
+import type {
+  AddProjectMemberInput,
+  CreateProjectInput,
+  ProjectListQuery,
+  UpdateProjectInput,
+} from '@repo/shared'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { taskKeys } from '@/features/tasks/task-hooks'
 import {
+  addProjectMember,
   createProject,
   getProject,
+  listProjectMembers,
   listProjects,
   removeProject,
+  removeProjectMember,
   updateProject,
 } from './project-api'
 
@@ -60,5 +69,38 @@ export function useDeleteProject() {
       queryClient.removeQueries({ queryKey: projectKeys.detail(id) })
       return queryClient.invalidateQueries({ queryKey: projectKeys.lists() })
     },
+  })
+}
+
+export function useProjectMembers(projectId: string | null) {
+  return useQuery({
+    queryKey: projectKeys.members(projectId),
+    queryFn: () => listProjectMembers(projectId as string),
+    enabled: projectId !== null,
+  })
+}
+
+export function useAddProjectMember(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AddProjectMemberInput) => addProjectMember(projectId, input),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) }),
+        queryClient.invalidateQueries({ queryKey: projectKeys.detail(projectId) }),
+      ]),
+  })
+}
+
+export function useRemoveProjectMember(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: string) => removeProjectMember(projectId, userId),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) }),
+        // 移除成员会将其在项目内负责的任务负责人置空，任务列表需重新拉取
+        queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+      ]),
   })
 }

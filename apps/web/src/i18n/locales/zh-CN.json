@@ -233,17 +233,40 @@
     "validation": {
       "nameRequired": "请输入项目名称",
       "nameTooLong": "名称不能超过 100 个字符",
-      "descriptionTooLong": "描述不能超过 2000 个字符"
+      "descriptionTooLong": "描述不能超过 2000 个字符",
+      "emailInvalid": "请输入有效的邮箱地址"
     },
     "toast": {
       "created": "项目已创建",
       "updated": "项目已更新",
-      "deleted": "项目已删除"
+      "deleted": "项目已删除",
+      "memberAdded": "成员已添加",
+      "memberRemoved": "成员已移除"
     },
     "delete": {
       "title": "删除项目",
       "description": "确定要删除“{{name}}”吗？此操作无法撤销。",
       "confirm": "确认删除"
+    },
+    "detail": {
+      "back": "返回项目列表",
+      "notFound": "项目不存在或无权访问",
+      "edit": "编辑",
+      "delete": "删除"
+    },
+    "members": {
+      "title": "成员",
+      "addLabel": "添加成员",
+      "emailPlaceholder": "输入成员邮箱",
+      "add": "添加",
+      "remove": "移除",
+      "removeTitle": "移除成员",
+      "removeDescription": "确定要将“{{name}}”（{{email}}）移出项目吗？",
+      "ownerHint": "仅项目所有者可以管理成员"
+    },
+    "tasks": {
+      "title": "项目任务",
+      "empty": "暂无项目任务"
     }
   },
   "common": {

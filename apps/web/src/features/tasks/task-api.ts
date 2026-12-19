@@ -13,6 +13,7 @@ export function toTaskListSearchParams(query: TaskListQuery): URLSearchParams {
   params.set('pageSize', String(query.pageSize))
   if (query.status) params.set('status', query.status)
   if (query.priority) params.set('priority', query.priority)
+  if (query.projectId) params.set('projectId', query.projectId)
 
   const keyword = query.q?.trim()
   if (keyword) params.set('q', keyword)

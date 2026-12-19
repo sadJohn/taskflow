@@ -233,17 +233,40 @@
     "validation": {
       "nameRequired": "Please enter a project name",
       "nameTooLong": "Name must be at most 100 characters",
-      "descriptionTooLong": "Description must be at most 2000 characters"
+      "descriptionTooLong": "Description must be at most 2000 characters",
+      "emailInvalid": "Please enter a valid email address"
     },
     "toast": {
       "created": "Project created",
       "updated": "Project updated",
-      "deleted": "Project deleted"
+      "deleted": "Project deleted",
+      "memberAdded": "Member added",
+      "memberRemoved": "Member removed"
     },
     "delete": {
       "title": "Delete project",
       "description": "Are you sure you want to delete \"{{name}}\"? This cannot be undone.",
       "confirm": "Delete"
+    },
+    "detail": {
+      "back": "Back to projects",
+      "notFound": "Project not found or unavailable",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "members": {
+      "title": "Members",
+      "addLabel": "Add member",
+      "emailPlaceholder": "Enter member email",
+      "add": "Add",
+      "remove": "Remove",
+      "removeTitle": "Remove member",
+      "removeDescription": "Remove \"{{name}}\" ({{email}}) from this project?",
+      "ownerHint": "Only the project owner can manage members"
+    },
+    "tasks": {
+      "title": "Project tasks",
+      "empty": "No tasks in this project yet"
     }
   },
   "common": {
