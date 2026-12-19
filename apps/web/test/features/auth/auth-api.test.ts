@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fetchSession, signIn, signOut } from '@/features/auth/auth-api'
+import { ApiError } from '@/lib/api-error'
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
+function readRequest(call: unknown[] | undefined): Request {
+  if (!call) throw new Error('fetch 未被调用')
+  const [input, init] = call as [RequestInfo | URL, RequestInit | undefined]
+  return input instanceof Request ? input : new Request(String(input), init)
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('auth-api', () => {
+  it('fetchSession 返回用户，空会话视为未登录返回 null', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse({
+        user: { id: 'u1', email: 'a@b.com' },
+        session: { id: 's1' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(fetchSession()).resolves.toEqual({ id: 'u1', email: 'a@b.com' })
+    expect(readRequest(fetchMock.mock.calls[0]).url).toBe(
+      'http://localhost:3000/api/auth/get-session',
+    )
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse(null)))
+    await expect(fetchSession()).resolves.toBeNull()
+  })
+
+  it('signIn / signOut 携带 credentials 与 Accept-Language，非包装错误解析为 ApiError', async () => {
+    let receivedRequest: Request | undefined
+    let receivedBody: unknown
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(String(input), init)
+        receivedRequest = request
+        receivedBody = await request
+          .clone()
+          .json()
+          .catch(() => null)
+        return jsonResponse({ token: 't', user: { id: 'u1' } })
+      })
+    vi.stubGlobal('fetch', fetchMock)
+    await signIn({ email: 'a@b.com', password: 'password123' })
+    expect(receivedRequest?.url).toBe('http://localhost:3000/api/auth/sign-in/email')
+    expect(receivedRequest?.method).toBe('POST')
+    expect(receivedRequest?.credentials).toBe('include')
+    expect(receivedRequest?.headers.get('accept-language')).toBeTruthy()
+    expect(receivedBody).toEqual({
+      email: 'a@b.com',
+      password: 'password123',
+    })
+
+    const failMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(
+          { message: 'Invalid email or password', code: 'INVALID_EMAIL_OR_PASSWORD' },
+          401,
+        ),
+      )
+    vi.stubGlobal('fetch', failMock)
+    const failure = signIn({ email: 'a@b.com', password: 'wrong' })
+    await expect(failure).rejects.toBeInstanceOf(ApiError)
+    await expect(failure).rejects.toMatchObject({
+      status: 401,
+      code: 'INVALID_EMAIL_OR_PASSWORD',
+      messageKey: 'auth.error.invalidCredentials',
+    })
+
+    const outMock = vi.fn().mockResolvedValueOnce(jsonResponse({}, 200))
+    vi.stubGlobal('fetch', outMock)
+    await signOut()
+    expect(readRequest(outMock.mock.calls[0]).url).toBe('http://localhost:3000/api/auth/sign-out')
+  })
+})

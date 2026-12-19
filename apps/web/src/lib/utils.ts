@@ -1,14 +1,90 @@
 import { type ClassValue, clsx } from 'clsx'
+import { toast } from 'sonner'
 import { twMerge } from 'tailwind-merge'
-import { translateKey } from '@/i18n'
+import { type TranslationKey, translateKey } from '@/i18n'
 import { ApiError } from './api-error'
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs))
 }
 
-export function getErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message
-  if (error instanceof Error && error.message) return error.message
-  return translateKey('common.internal_error')
+const DEFAULT_REDIRECT_PATH = '/tasks'
+
+/**
+ * 校验并规范化跳转地址，仅允许站内路径，防止开放重定向。
+ * 外站地址、协议相对地址、路径穿越或包含控制字符的输入统一回退到 fallback。
+ */
+export function getSafeRedirect(
+  value: string | undefined,
+  fallback = DEFAULT_REDIRECT_PATH,
+): string {
+  if (!value) return fallback
+  // 必须是以单个 `/` 开头的站内路径：`//evil.com` 会被浏览器视为协议相对外站地址，
+  // 反斜杠会被 URL 解析器规范化为 `/`，控制字符则可能污染跳转目标。
+  if (
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\') ||
+    hasControlCharacter(value)
+  ) {
+    return fallback
+  }
+
+  // 按原始路径逐段解码后再校验，拦截 `/tasks/../admin`、`/%2e%2e/admin`、
+  // `/%2f%2fevil.com` 等路径穿越或利用编码绕过前缀检查的写法。
+  const pathEnd = value.search(/[?#]/)
+  const rawPath = pathEnd === -1 ? value : value.slice(0, pathEnd)
+  for (const segment of rawPath.split('/')) {
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(segment)
+    } catch {
+      return fallback
+    }
+    if (
+      decoded === '.' ||
+      decoded === '..' ||
+      decoded.includes('/') ||
+      decoded.includes('\\') ||
+      hasControlCharacter(decoded)
+    ) {
+      return fallback
+    }
+  }
+
+  // 再交给浏览器同款 URL 解析器规范化，并确认结果仍位于占位源站内，
+  // 避免不同解析规则差异留下漏网之鱼。
+  try {
+    const origin = 'http://internal.invalid'
+    const url = new URL(value, origin)
+    if (url.origin !== origin) return fallback
+    return `${url.pathname}${url.search}${url.hash}`
+  } catch {
+    return fallback
+  }
+}
+
+/** 检测 `\r`、`\n`、`\0` 等控制字符，避免响应拆分或解析歧义。 */
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code <= 0x1f || code === 0x7f) return true
+  }
+  return false
+}
+
+/** 统一错误 toast：可传入 i18n Key 或错误对象，错误对象优先使用 ApiError.messageKey。 */
+export function toastError(input: unknown): void {
+  const messageKey =
+    typeof input === 'string'
+      ? input
+      : input instanceof ApiError && input.messageKey
+        ? input.messageKey
+        : 'common.internal_error'
+  toast.error(translateKey(messageKey))
+}
+
+/** 统一成功 toast：默认展示 common.ok，可传入指定 i18n Key。 */
+export function toastSuccess(messageKey: TranslationKey = 'common.ok'): void {
+  toast.success(translateKey(messageKey))
 }

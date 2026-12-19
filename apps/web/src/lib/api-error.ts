@@ -28,3 +28,7 @@ export class ApiError extends Error {
     this.requestId = params.requestId
   }
 }
+
+export function isApiErrorStatus(error: unknown, status: number): error is ApiError {
+  return error instanceof ApiError && error.status === status
+}

@@ -11,6 +11,68 @@
   "nav": {
     "tasks": "Tasks"
   },
+  "welcome": {
+    "title": "Welcome to TaskFlow",
+    "subtitle": "A simple, focused task manager to plan progress and track priorities and due dates.",
+    "cta": {
+      "login": "Sign in",
+      "register": "Sign up",
+      "tasks": "Go to tasks"
+    },
+    "features": {
+      "plan": {
+        "title": "Clear planning",
+        "description": "Organize your tasks by status and priority."
+      },
+      "focus": {
+        "title": "Stay focused",
+        "description": "Move smoothly between to-do, in progress, and completed."
+      },
+      "deadline": {
+        "title": "Meet deadlines",
+        "description": "Set due dates and filter, search, or sort quickly."
+      }
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Sign in to manage your tasks",
+      "submit": "Sign in",
+      "noAccount": "Don't have an account?",
+      "goRegister": "Sign up"
+    },
+    "register": {
+      "title": "Sign up",
+      "subtitle": "Create an account to start managing tasks",
+      "submit": "Sign up",
+      "hasAccount": "Already have an account?",
+      "goLogin": "Sign in"
+    },
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "password": "Password"
+    },
+    "validation": {
+      "name": "Please enter your name",
+      "email": "Please enter a valid email",
+      "password": "Please enter your password",
+      "passwordLength": "Password must be 8-128 characters"
+    },
+    "error": {
+      "invalidCredentials": "Invalid email or password",
+      "invalidEmail": "Invalid email address",
+      "emailNotVerified": "Email is not verified. Please verify it first",
+      "emailExists": "Email is already registered",
+      "passwordTooShort": "Password does not meet requirements",
+      "passwordTooLong": "Password is too long",
+      "tooManyRequests": "Too many requests, please try again later",
+      "failed": "Operation failed, please try again later"
+    },
+    "signOut": "Sign out",
+    "signOutSuccess": "Signed out"
+  },
   "common": {
     "ok": "Operation succeeded",
     "loading": "Loading...",

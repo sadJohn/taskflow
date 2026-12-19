@@ -1,4 +1,4 @@
-import type { TFunction } from 'i18next'
+import type { ParseKeys, TFunction } from 'i18next'
 import { i18n } from './config'
 import { DEFAULT_LANGUAGE, isSupportedLanguage, type Language } from './languages'
 
@@ -12,6 +12,9 @@ export {
   SUPPORTED_LANGUAGES,
 } from './languages'
 export { i18n }
+
+/** 语言包（以 zh-CN 为准）中存在的合法 i18n Key 联合类型。 */
+export type TranslationKey = ParseKeys<'translation'>
 
 /** 切换语言，languageChanged 事件会同步持久化并更新 <html lang>。 */
 export function changeLanguage(lng: Language) {

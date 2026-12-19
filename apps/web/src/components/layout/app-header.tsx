@@ -1,27 +1,45 @@
-import { Languages } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
-import { useLanguage } from '@/hooks/use-language'
+import { LanguageSwitch } from '@/components/layout/language-switch'
+import { UserMenu } from '@/components/layout/user-menu'
+import { buttonVariants } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useSession } from '@/features/auth/auth-hooks'
 
 export function AppHeader() {
   const { t } = useTranslation()
-  const { language, changeLanguage } = useLanguage()
+  const session = useSession()
 
   return (
     <header className="border-b bg-background">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <span className="text-base font-semibold">{t('app.name')}</span>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t('language.switch')}
-          title={language === 'zh-CN' ? t('language.en-US') : t('language.zh-CN')}
-          onClick={() => {
-            void changeLanguage(language === 'zh-CN' ? 'en-US' : 'zh-CN')
-          }}
-        >
-          <Languages className="size-4" />
-        </Button>
+        <div className="flex items-center gap-4">
+          <Link to="/" className="text-base font-semibold">
+            {t('app.name')}
+          </Link>
+          {session.data ? (
+            <Link to="/tasks" className="text-sm text-muted-foreground hover:text-foreground">
+              {t('nav.tasks')}
+            </Link>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-2">
+          <LanguageSwitch />
+          {session.isPending ? (
+            <Skeleton className="h-8 w-24" />
+          ) : session.data ? (
+            <UserMenu email={session.data.email} />
+          ) : (
+            <>
+              <Link to="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                {t('auth.login.submit')}
+              </Link>
+              <Link to="/register" className={buttonVariants({ size: 'sm' })}>
+                {t('auth.register.submit')}
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     </header>
   )

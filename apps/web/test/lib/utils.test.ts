@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { toast } from 'sonner'
+import { describe, expect, it, vi } from 'vitest'
 import { translateKey } from '@/i18n'
 import { ApiError } from '@/lib/api-error'
-import { cn, getErrorMessage } from '@/lib/utils'
+import { cn, getSafeRedirect, toastError, toastSuccess } from '@/lib/utils'
 
 describe('cn', () => {
   it('合并 class 并以后传入的 Tailwind 冲突类为准', () => {
@@ -9,12 +10,70 @@ describe('cn', () => {
   })
 })
 
-describe('getErrorMessage', () => {
-  it('优先展示 ApiError 的后端 message，其次 Error.message，未知错误回退通用文案', () => {
-    expect(
-      getErrorMessage(new ApiError({ code: 'NOT_FOUND', status: 404, message: '任务不存在' })),
-    ).toBe('任务不存在')
-    expect(getErrorMessage(new Error('boom'))).toBe('boom')
-    expect(getErrorMessage('unknown')).toBe(translateKey('common.internal_error'))
+describe('getSafeRedirect', () => {
+  it('允许任意站内路径，并拒绝外站、协议相对地址与路径穿越', () => {
+    expect(getSafeRedirect('/tasks')).toBe('/tasks')
+    expect(getSafeRedirect('/settings/profile?tab=security#top')).toBe(
+      '/settings/profile?tab=security#top',
+    )
+    expect(getSafeRedirect('/tasks/abc?page=2')).toBe('/tasks/abc?page=2')
+    expect(getSafeRedirect(undefined)).toBe('/tasks')
+    expect(getSafeRedirect(undefined, '/')).toBe('/')
+
+    expect(getSafeRedirect('https://evil.com')).toBe('/tasks')
+    expect(getSafeRedirect('//evil.com/tasks')).toBe('/tasks')
+    expect(getSafeRedirect('javascript:alert(1)')).toBe('/tasks')
+    expect(getSafeRedirect('tasks')).toBe('/tasks')
+
+    expect(getSafeRedirect('/tasks/../admin')).toBe('/tasks')
+    expect(getSafeRedirect('/../etc/passwd')).toBe('/tasks')
+    expect(getSafeRedirect('/./tasks')).toBe('/tasks')
+    expect(getSafeRedirect('/%2e%2e/admin')).toBe('/tasks')
+    expect(getSafeRedirect('/%2f%2fevil.com')).toBe('/tasks')
+    expect(getSafeRedirect('/\\evil.com')).toBe('/tasks')
+    expect(getSafeRedirect('/tasks\n')).toBe('/tasks')
+  })
+})
+
+describe('toastError', () => {
+  it('支持传入 i18n Key 或错误对象，错误对象优先使用 ApiError.messageKey，其余回退通用 Key', () => {
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    try {
+      toastError('auth.error.invalidCredentials')
+      expect(errorSpy).toHaveBeenLastCalledWith(translateKey('auth.error.invalidCredentials'))
+
+      toastError(
+        new ApiError({
+          code: 'NOT_FOUND',
+          status: 404,
+          message: '任务不存在',
+          messageKey: 'task.error.not_found',
+        }),
+      )
+      expect(errorSpy).toHaveBeenLastCalledWith(translateKey('task.error.not_found'))
+
+      toastError(new ApiError({ code: 'NOT_FOUND', status: 404, message: 'x' }))
+      expect(errorSpy).toHaveBeenLastCalledWith(translateKey('common.internal_error'))
+
+      toastError(new Error('boom'))
+      expect(errorSpy).toHaveBeenLastCalledWith(translateKey('common.internal_error'))
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
+})
+
+describe('toastSuccess', () => {
+  it('默认展示 common.ok，也可传入指定 i18n Key', () => {
+    const successSpy = vi.spyOn(toast, 'success').mockImplementation(() => '')
+    try {
+      toastSuccess()
+      expect(successSpy).toHaveBeenLastCalledWith(translateKey('common.ok'))
+
+      toastSuccess('auth.signOutSuccess')
+      expect(successSpy).toHaveBeenLastCalledWith(translateKey('auth.signOutSuccess'))
+    } finally {
+      successSpy.mockRestore()
+    }
   })
 })
