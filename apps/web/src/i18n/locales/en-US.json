@@ -1,6 +1,23 @@
 {
+  "app": {
+    "name": "TaskFlow"
+  },
+  "language": {
+    "label": "Language",
+    "switch": "Switch language",
+    "zh-CN": "简体中文",
+    "en-US": "English"
+  },
+  "nav": {
+    "tasks": "Tasks"
+  },
   "common": {
     "ok": "Operation succeeded",
+    "loading": "Loading...",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
     "internal_error": "Internal server error, please try again later",
     "validation_error": "Request validation failed",
     "unauthorized": "Unauthorized or session expired",

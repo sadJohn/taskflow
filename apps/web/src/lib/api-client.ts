@@ -1,6 +1,7 @@
 import ky, { isHTTPError, type Options } from 'ky'
 import { getCurrentLanguage, translateKey } from '@/i18n'
 import { ApiError } from './api-error'
+import { env } from './env'
 
 /** 后端统一响应包装，与 packages/shared 的 ApiResponse 结构保持一致。 */
 export interface ApiEnvelope<T> {
@@ -11,13 +12,12 @@ export interface ApiEnvelope<T> {
   timestamp: number
 }
 
-/** 后端默认端口 3000，全局前缀 /api 在实例上统一拼接。 */
-const DEFAULT_BASE_URL = 'http://localhost:3000'
+/** 全局前缀 /api 在实例上统一拼接，后端地址由环境变量校验后注入。 */
 const REQUEST_TIMEOUT_MS = 15_000
 const REQUEST_ID_HEADER = 'x-request-id'
 
 export const api = ky.create({
-  baseUrl: import.meta.env.VITE_API_BASE_URL ?? DEFAULT_BASE_URL,
+  baseUrl: env.apiBaseUrl,
   prefix: 'api',
   // Better Auth 会话走 Cookie，跨端口开发时也需要带上凭证
   credentials: 'include',

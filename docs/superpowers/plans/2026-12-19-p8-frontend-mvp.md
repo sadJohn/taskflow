@@ -58,7 +58,8 @@ apps/web/
 │   │   ├── _auth.tasks.index.tsx        # /tasks 列表页
 │   │   └── _auth.tasks.$taskId.tsx      # /tasks/:taskId 详情页
 │   ├── components/
-│   │   ├── layout/app-shell.tsx         # 顶部导航 / 语言切换 / 用户邮箱 / 退出登录 / 主内容容器
+│   │   ├── layout/app-header.tsx        # 顶部导航 / 语言切换图标 / 用户邮箱 / 退出登录
+│   │   ├── layout/app-shell.tsx         # 页面容器与主内容区
 │   │   └── ui/                          # shadcn 风格基础组件：button/input/textarea/label/select/card/badge/dialog/skeleton
 │   ├── features/
 │   │   ├── auth/
@@ -87,12 +88,11 @@ apps/web/
 │   │   ├── api-client.ts                # 已有，改为读取 env.apiBaseUrl
 │   │   ├── api-error.ts                 # 已有，补 isApiErrorStatus
 │   │   ├── env.ts                       # resolveApiBaseUrl + env
-│   │   ├── error-message.ts             # getErrorMessage
 │   │   ├── query-client.ts              # shouldRetryQuery / createQueryClient / queryClient
-│   │   └── cn.ts                        # clsx + tailwind-merge
+│   │   └── utils.ts                     # cn + getErrorMessage
 │   └── styles/index.css                 # Tailwind v4 入口 + 主题变量
 └── test/
-    ├── lib/                             # env / query-client / error-message / api-error 单测
+    ├── lib/                             # env / query-client / utils / api-error 单测
     ├── i18n/locales.test.ts             # 中英文 Key 一致性
     └── features/{auth,tasks}/           # 表单、错误映射、API 请求单测
 ```
@@ -111,11 +111,11 @@ apps/web/
 - Create: `apps/web/tsconfig.json`
 - Create: `apps/web/src/styles/index.css`
 - Create: `apps/web/src/lib/env.ts`
-- Create: `apps/web/src/lib/cn.ts`
+- Create: `apps/web/src/lib/utils.ts`（`cn` + `getErrorMessage`）
 - Create: `apps/web/src/lib/query-client.ts`
-- Create: `apps/web/src/lib/error-message.ts`
 - Modify: `apps/web/src/lib/api-client.ts:15-35`（baseUrl 改用 `env.apiBaseUrl`）
 - Create: `apps/web/src/components/ui/{button,input,textarea,label,select,card,badge,dialog,skeleton}.tsx`
+- Create: `apps/web/src/components/layout/app-header.tsx`
 - Create: `apps/web/src/components/layout/app-shell.tsx`
 - Create: `apps/web/src/router-context.ts`
 - Create: `apps/web/src/router.tsx`
@@ -125,7 +125,7 @@ apps/web/
 - Modify: `apps/web/src/i18n/locales/zh-CN.json`、`apps/web/src/i18n/locales/en-US.json`
 - Create: `apps/web/test/lib/env.test.ts`
 - Create: `apps/web/test/lib/query-client.test.ts`
-- Create: `apps/web/test/lib/error-message.test.ts`
+- Create: `apps/web/test/lib/utils.test.ts`
 - Create: `apps/web/test/i18n/locales.test.ts`
 
 **Interfaces:**
@@ -136,7 +136,7 @@ apps/web/
   - `shouldRetryQuery(failureCount: number, error: unknown): boolean`；`createQueryClient(): QueryClient`；`queryClient: QueryClient`
   - `getErrorMessage(error: unknown): string`；`cn(...inputs: ClassValue[]): string`
   - UI 组件：`Button`（variants `default | secondary | outline | ghost | destructive`，sizes `default | sm | lg | icon`）、`Input`、`Textarea`、`Label`、`Select`（原生 select 封装）、`Card`/`CardHeader`/`CardTitle`/`CardDescription`/`CardContent`/`CardFooter`、`Badge`（variants `default | secondary | outline | destructive`）、`Dialog` 系列（基于 `@radix-ui/react-dialog`）、`Skeleton`
-  - `AppShell({ children }: { children: ReactNode })`（Task 1 含品牌、语言切换与 `<main>`；Task 2 补导航 / 用户 / 退出）
+  - `AppHeader()`（品牌 + 语言切换图标按钮；Task 2 补导航 / 用户 / 退出）、`AppShell({ children }: { children: ReactNode })`（布局容器 + `AppHeader` + `<main>`）
   - `RouterContext { queryClient: QueryClient }`、`router`、`routeTree.gen.ts`
 
 - [ ] **Step 1: 安装按需依赖并写入工程配置**
@@ -230,17 +230,19 @@ export default defineConfig({
 
 5. 同步补齐 `zh-CN.json` / `en-US.json` 公共 Key（en-US 与 zh-CN 结构完全一致）：
 
-| Key              | zh-CN       | en-US        |
-| ---------------- | ----------- | ------------ |
-| `app.name`       | `TaskFlow`  | `TaskFlow`   |
-| `language.label` | `语言`      | `Language`   |
-| `language.zh-CN` | `简体中文`  | `简体中文`   |
-| `language.en-US` | `English`   | `English`    |
-| `common.loading` | `加载中...` | `Loading...` |
-| `common.retry`   | `重试`      | `Retry`      |
-| `common.cancel`  | `取消`      | `Cancel`     |
-| `common.save`    | `保存`      | `Save`       |
-| `nav.tasks`      | `任务`      | `Tasks`      |
+| Key               | zh-CN       | en-US             |
+| ----------------- | ----------- | ----------------- |
+| `app.name`        | `TaskFlow`  | `TaskFlow`        |
+| `language.label`  | `语言`      | `Language`        |
+| `language.switch` | `切换语言`  | `Switch language` |
+| `language.zh-CN`  | `简体中文`  | `简体中文`        |
+| `language.en-US`  | `English`   | `English`         |
+| `common.loading`  | `加载中...` | `Loading...`      |
+| `common.retry`    | `重试`      | `Retry`           |
+| `common.cancel`   | `取消`      | `Cancel`          |
+| `common.close`    | `关闭`      | `Close`           |
+| `common.save`     | `保存`      | `Save`            |
+| `nav.tasks`       | `任务`      | `Tasks`           |
 
 - [ ] **Step 2: 写失败测试**
 
@@ -284,13 +286,19 @@ describe('shouldRetryQuery', () => {
 })
 ```
 
-`apps/web/test/lib/error-message.test.ts`：
+`apps/web/test/lib/utils.test.ts`：
 
 ```ts
 import { describe, expect, it } from 'vitest'
 import { translateKey } from '@/i18n'
 import { ApiError } from '@/lib/api-error'
-import { getErrorMessage } from '@/lib/error-message'
+import { cn, getErrorMessage } from '@/lib/utils'
+
+describe('cn', () => {
+  it('合并 class 并以后传入的 Tailwind 冲突类为准', () => {
+    expect(cn('p-2', false, 'p-4')).toBe('p-4')
+  })
+})
 
 describe('getErrorMessage', () => {
   it('优先展示 ApiError 的后端 message，其次 Error.message，未知错误回退通用文案', () => {
@@ -327,22 +335,21 @@ describe('locales', () => {
 - [ ] **Step 3: 运行测试确认失败**
 
 Run: `pnpm --filter @repo/web test`
-Expected: FAIL，报找不到 `@/lib/env`、`@/lib/query-client`、`@/lib/error-message`。
+Expected: FAIL，报找不到 `@/lib/env`、`@/lib/query-client`、`@/lib/utils`。
 
 - [ ] **Step 4: 实现基础库与 UI 基础组件、布局、路由骨架**
 
 1. `src/lib/env.ts`：`resolveApiBaseUrl` 用 `z.string().url().parse(raw ?? 'http://localhost:3000')` 校验并去掉末尾 `/`；导出 `env = { apiBaseUrl: resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL) }`，非法配置在模块加载时抛错阻断启动。
-2. `src/lib/cn.ts`：`cn(...inputs: ClassValue[]) => twMerge(clsx(inputs))`。
+2. `src/lib/utils.ts`：`cn(...inputs: ClassValue[]) => twMerge(clsx(inputs))`；`getErrorMessage` 依次取 `ApiError.message`、`Error.message`，否则 `translateKey('common.internal_error')`。
 3. `src/lib/query-client.ts`：`shouldRetryQuery` 对 `ApiError` 且 `400 <= status < 500` 返回 `false`，否则 `failureCount < 2`；`createQueryClient` 默认配置 `queries: { retry: shouldRetryQuery, staleTime: 30_000, refetchOnWindowFocus: false }, mutations: { retry: false }`；导出单例 `queryClient`。
-4. `src/lib/error-message.ts`：`getErrorMessage` 依次取 `ApiError.message`、`Error.message`，否则 `translateKey('common.internal_error')`。
-5. 修改 `src/lib/api-client.ts`：`baseUrl: env.apiBaseUrl`（移除本地 `DEFAULT_BASE_URL` 常量），其余逻辑保持不变。
-6. `components/ui/*` 按 `Interfaces` 中列出的导出与 variant 实现 shadcn 风格组件；所有组件用 `cn` 合并 `className`；`Input` / `Textarea` / `Select` / `Label` 将 `ComponentProps<'input' | 'textarea' | 'select' | 'label'>` 透传到原生元素（含 `ref`，保证 RHF 注册可用）；`Dialog` 基于 `@radix-ui/react-dialog` 提供 `Dialog/DialogTrigger/DialogPortal/DialogOverlay/DialogContent/DialogHeader/DialogFooter/DialogTitle/DialogDescription/DialogClose`，`DialogContent` 内置遮罩、居中卡片与右上角 `X` 关闭按钮（lucide-react）。
-7. `components/layout/app-shell.tsx`（Task 1 版本）：顶部 header 展示 `t('app.name')`、语言切换 `<Select>`（使用 `useLanguage`，选项来自 `SUPPORTED_LANGUAGES`，`aria-label={t('language.label')}`）；`<main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">` 包裹 children；整体 `min-h-screen bg-muted/30`，header 使用 `border-b bg-background`，移动端允许换行。
-8. `src/router-context.ts`：`export interface RouterContext { queryClient: QueryClient }`。
-9. `src/routes/__root.tsx`：`createRootRouteWithContext<RouterContext>()({ component: () => <Outlet />, notFoundComponent })`；`notFoundComponent` 展示 `t('common.not_found')` 与指向 `/` 的 `<Link>`。
-10. `src/routes/index.tsx`（临时）：`createFileRoute('/')({ component: HomePlaceholder })`，用 `AppShell` + `Card` 展示 `t('app.name')`。
-11. `src/router.tsx`：创建 `router = createRouter({ routeTree, context: { queryClient }, defaultPreload: 'intent', scrollRestoration: true })`，并声明 `declare module '@tanstack/react-router' { interface Register { router: typeof router } }`。
-12. `src/main.tsx`：按 `File Structure` 装配 `StrictMode + QueryClientProvider + RouterProvider + Toaster`，导入 `@/i18n` 与 `@/styles/index.css`；找不到 `#root` 时抛错。
+4. 修改 `src/lib/api-client.ts`：`baseUrl: env.apiBaseUrl`（移除本地 `DEFAULT_BASE_URL` 常量），其余逻辑保持不变。
+5. `components/ui/*` 按 `Interfaces` 中列出的导出与 variant 实现 shadcn 风格组件；所有组件用 `cn` 合并 `className`；`Input` / `Textarea` / `Select` / `Label` 将 `ComponentProps<'input' | 'textarea' | 'select' | 'label'>` 透传到原生元素（含 `ref`，保证 RHF 注册可用）；`Dialog` 基于 `@radix-ui/react-dialog` 提供 `Dialog/DialogTrigger/DialogPortal/DialogOverlay/DialogContent/DialogHeader/DialogFooter/DialogTitle/DialogDescription/DialogClose`，`DialogContent` 内置遮罩、居中卡片与右上角 `X` 关闭按钮（lucide-react）。
+6. `components/layout/app-header.tsx`（Task 1 版本）：顶部 header 展示 `t('app.name')` 与语言切换图标按钮（`Languages` 图标，使用 `useLanguage` 在中英文间切换，`aria-label={t('language.switch')}`），`border-b bg-background`，移动端允许换行；`components/layout/app-shell.tsx`：整体 `min-h-screen bg-muted/30`，渲染 `AppHeader` 与 `<main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">` 包裹 children。
+7. `src/router-context.ts`：`export interface RouterContext { queryClient: QueryClient }`。
+8. `src/routes/__root.tsx`：`createRootRouteWithContext<RouterContext>()({ component: () => <Outlet />, notFoundComponent })`；`notFoundComponent` 展示 `t('common.not_found')` 与指向 `/` 的 `<Link>`。
+9. `src/routes/index.tsx`（临时）：`createFileRoute('/')({ component: HomePlaceholder })`，用 `AppShell` + `Card` 展示 `t('app.name')`。
+10. `src/router.tsx`：创建 `router = createRouter({ routeTree, context: { queryClient }, defaultPreload: 'intent', scrollRestoration: true })`，并声明 `declare module '@tanstack/react-router' { interface Register { router: typeof router } }`。
+11. `src/main.tsx`：按 `File Structure` 装配 `StrictMode + QueryClientProvider + RouterProvider + Toaster`，导入 `@/i18n` 与 `@/styles/index.css`；找不到 `#root` 时抛错。
 
 - [ ] **Step 5: 运行测试、生成路由树、构建与类型检查**
 
@@ -374,7 +381,7 @@ git commit -m "feat: 搭建前端工程基础与路由骨架"
 - Create: `apps/web/src/features/auth/auth-errors.ts`
 - Create: `apps/web/src/features/auth/auth-forms.ts`
 - Create: `apps/web/src/features/auth/auth-hooks.ts`
-- Modify: `apps/web/src/components/layout/app-shell.tsx`（补任务导航、用户邮箱、退出登录）
+- Modify: `apps/web/src/components/layout/app-header.tsx`（补任务导航、用户邮箱、退出登录）
 - Create: `apps/web/src/routes/login.tsx`
 - Create: `apps/web/src/routes/register.tsx`
 - Create: `apps/web/src/routes/_auth.tsx`
@@ -388,7 +395,7 @@ git commit -m "feat: 搭建前端工程基础与路由骨架"
 
 **Interfaces:**
 
-- Consumes: `@/lib/api-client`（`api`、`request`）、`ApiError`、`@/components/ui/*`、`@/components/layout/app-shell`、`@/lib/error-message`、`@/i18n`、`sonner`
+- Consumes: `@/lib/api-client`（`api`、`request`）、`ApiError`、`@/components/ui/*`、`@/components/layout/app-header`、`@/lib/utils`（`getErrorMessage`）、`@/i18n`、`sonner`
 - Produces:
   - `SessionUser { id: string; email: string }`
   - `SignInInput { email: string; password: string }`；`SignUpInput { name: string; email: string; password: string }`
@@ -634,7 +641,7 @@ Expected: FAIL，报模块或导出不存在。
    - `useSession()` 返回 `useQuery(sessionQueryOptions)`（`data` 为 `SessionUser | null | undefined`）。
    - `useSignIn` / `useSignUp`：`useMutation`，`onSuccess` 调用 `queryClient.invalidateQueries({ queryKey: sessionQueryKey })` 并返回 Promise。
    - `useSignOut`：`useMutation`，`onSuccess` 执行 `queryClient.setQueryData(sessionQueryKey, null)` 与 `queryClient.removeQueries({ queryKey: ['tasks'] })`。
-2. `src/components/layout/app-shell.tsx` 扩展：header 增加 `<Link to="/tasks">{t('nav.tasks')}</Link>`、当前用户邮箱（`useSession().data?.email`）、语言切换（原有）；右侧增加退出登录按钮（`LogOut` 图标 + `t('auth.signOut')`），点击调用 `useSignOut().mutateAsync()`，成功 `toast.success(t('auth.signOutSuccess'))` 后通过 `useNavigate()` 执行 `navigate({ to: '/login', replace: true })`，失败 `toast.error(getErrorMessage(error))`，pending 时按钮 `disabled`。
+2. `src/components/layout/app-header.tsx` 扩展：增加 `<Link to="/tasks">{t('nav.tasks')}</Link>`、当前用户邮箱（`useSession().data?.email`）、保留语言切换图标；右侧增加退出登录按钮（`LogOut` 图标 + `t('auth.signOut')`），点击调用 `useSignOut().mutateAsync()`，成功 `toast.success(t('auth.signOutSuccess'))` 后通过 `useNavigate()` 执行 `navigate({ to: '/login', replace: true })`，失败 `toast.error(getErrorMessage(error))`，pending 时按钮 `disabled`。
 3. `src/routes/login.tsx`：
    - `validateSearch`: 仅保留 `redirect` 字符串字段；
    - `beforeLoad`: `ensureQueryData(sessionQueryOptions)`，已有会话则 `throw redirect({ to: '/tasks' })`；
@@ -729,7 +736,7 @@ git commit -m "feat: 实现前端身份认证页面与路由守卫"
 
 **Interfaces:**
 
-- Consumes: `@repo/shared`（`TaskDto`、`Paginated`、`TaskListQuery`、`taskListQuerySchema`、`TASK_STATUSES`、`TASK_PRIORITIES`、`TaskStatus`、`TaskPriority`）、`@/lib/api-client`（`request`）、`@/lib/error-message`、Task 1 UI 组件、Task 2 守卫布局
+- Consumes: `@repo/shared`（`TaskDto`、`Paginated`、`TaskListQuery`、`taskListQuerySchema`、`TASK_STATUSES`、`TASK_PRIORITIES`、`TaskStatus`、`TaskPriority`）、`@/lib/api-client`（`request`）、`@/lib/utils`（`getErrorMessage`）、Task 1 UI 组件、Task 2 守卫布局
 - Produces:
   - `DEFAULT_TASK_LIST_QUERY: TaskListQuery`；`parseTaskListSearch(search: Record<string, unknown>): TaskListQuery`
   - `toTaskListSearchParams(query: TaskListQuery): URLSearchParams`；`listTasks(query: TaskListQuery): Promise<Paginated<TaskDto>>`

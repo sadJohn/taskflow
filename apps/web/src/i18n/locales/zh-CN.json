@@ -1,6 +1,23 @@
 {
+  "app": {
+    "name": "TaskFlow"
+  },
+  "language": {
+    "label": "语言",
+    "switch": "切换语言",
+    "zh-CN": "简体中文",
+    "en-US": "English"
+  },
+  "nav": {
+    "tasks": "任务"
+  },
   "common": {
     "ok": "操作成功",
+    "loading": "加载中...",
+    "retry": "重试",
+    "cancel": "取消",
+    "close": "关闭",
+    "save": "保存",
     "internal_error": "服务器内部错误，请稍后重试",
     "validation_error": "请求参数校验失败",
     "unauthorized": "未登录或登录已过期",
