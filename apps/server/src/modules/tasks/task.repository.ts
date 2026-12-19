@@ -106,4 +106,12 @@ export class TaskRepository {
       .returning()
     return row ?? null
   }
+
+  async deleteOwned(id: string, userId: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(schema.task)
+      .where(and(eq(schema.task.id, id), eq(schema.task.userId, userId)))
+      .returning({ id: schema.task.id })
+    return rows.length > 0
+  }
 }

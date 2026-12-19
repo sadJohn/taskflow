@@ -16,17 +16,20 @@ import type {
 } from '../../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../../src/modules/tasks/task.service.js'
 
-const { createMock, listByOwnerMock, findOwnedByIdMock, updateOwnedMock } = vi.hoisted(() => ({
-  createMock: vi.fn(),
-  listByOwnerMock: vi.fn(),
-  findOwnedByIdMock: vi.fn(),
-  updateOwnedMock: vi.fn(),
-}))
+const { createMock, listByOwnerMock, findOwnedByIdMock, updateOwnedMock, deleteOwnedMock } =
+  vi.hoisted(() => ({
+    createMock: vi.fn(),
+    listByOwnerMock: vi.fn(),
+    findOwnedByIdMock: vi.fn(),
+    updateOwnedMock: vi.fn(),
+    deleteOwnedMock: vi.fn(),
+  }))
 const repository = {
   create: createMock,
   listByOwner: listByOwnerMock,
   findOwnedById: findOwnedByIdMock,
   updateOwned: updateOwnedMock,
+  deleteOwned: deleteOwnedMock,
 } as unknown as TaskRepository
 const service = new TaskService(repository)
 
@@ -238,6 +241,29 @@ describe('TaskService.update', () => {
     updateOwnedMock.mockResolvedValue(null)
 
     await expect(service.update('u2', 't1', { title: 'hack' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+  })
+})
+
+describe('TaskService.remove', () => {
+  beforeEach(() => {
+    deleteOwnedMock.mockReset()
+  })
+
+  it('删除自己的任务成功', async () => {
+    deleteOwnedMock.mockResolvedValue(true)
+
+    await expect(service.remove('u1', 't1')).resolves.toBeUndefined()
+    expect(deleteOwnedMock).toHaveBeenCalledWith('t1', 'u1')
+  })
+
+  it('任务不存在或非本人任务时删除返回 404', async () => {
+    deleteOwnedMock.mockResolvedValue(false)
+
+    await expect(service.remove('u1', 't1')).rejects.toMatchObject({
       code: ErrorCode.NotFound,
       messageKey: MessageKey.TaskNotFound,
       status: HttpStatus.NOT_FOUND,

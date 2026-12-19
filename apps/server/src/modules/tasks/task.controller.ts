@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import {
   type CreateTaskInput,
   createTaskSchema,
@@ -49,5 +49,11 @@ export class TaskController {
     @Body(new ZodValidationPipe(updateTaskSchema)) body: UpdateTaskInput,
   ): Promise<TaskDto> {
     return this.taskService.update(user.id, id, body)
+  }
+
+  @Delete(':id')
+  async remove(@CurrentUser() user: SessionUser, @Param('id') id: string): Promise<null> {
+    await this.taskService.remove(user.id, id)
+    return null
   }
 }

@@ -85,4 +85,11 @@ export class TaskService {
     }
     return toTaskDto(row)
   }
+
+  async remove(userId: string, id: string): Promise<void> {
+    const deleted = await this.repository.deleteOwned(id, userId)
+    if (!deleted) {
+      throw this.taskNotFound()
+    }
+  }
 }

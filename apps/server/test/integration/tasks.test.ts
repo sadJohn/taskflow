@@ -340,3 +340,45 @@ describe('TaskService.update 集成', () => {
     })
   })
 })
+
+describe('TaskService.remove 集成', () => {
+  beforeEach(async () => {
+    await db.insert(schema.task).values([
+      { id: 't1', userId: 'u1', title: '任务一' },
+      { id: 't2', userId: 'u1', title: '任务二' },
+    ])
+  })
+
+  it('删除自己的任务后记录消失，详情查询返回 404', async () => {
+    await expect(service.remove('u1', 't1')).resolves.toBeUndefined()
+
+    const rows = await db.select().from(schema.task)
+    expect(rows.map((row) => row.id)).toEqual(['t2'])
+    await expect(service.get('u1', 't1')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: 404,
+    })
+  })
+
+  it('重复删除返回 404', async () => {
+    await service.remove('u1', 't1')
+
+    await expect(service.remove('u1', 't1')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: 404,
+    })
+  })
+
+  it('删除其他用户的任务返回 404 且任务仍存在', async () => {
+    await expect(service.remove('u2', 't2')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: 404,
+    })
+
+    const rows = await db.select().from(schema.task)
+    expect(rows.map((row) => row.id).sort()).toEqual(['t1', 't2'])
+  })
+})
