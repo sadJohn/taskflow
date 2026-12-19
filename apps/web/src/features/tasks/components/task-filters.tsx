@@ -1,0 +1,215 @@
+import {
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  type TaskListQuery,
+  type TaskPriority,
+  type TaskStatus,
+} from '@repo/shared'
+import { Loader2, RotateCcw, Search } from 'lucide-react'
+import { type SubmitEvent, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
+import type { TranslationKey } from '@/i18n'
+import { DEFAULT_TASK_LIST_QUERY } from '../task-query'
+
+type TaskSortBy = TaskListQuery['sortBy']
+type TaskSortOrder = TaskListQuery['sortOrder']
+
+const SORT_BY_OPTIONS: TaskSortBy[] = ['createdAt', 'updatedAt', 'dueAt']
+const SORT_ORDER_OPTIONS: TaskSortOrder[] = ['desc', 'asc']
+const PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const
+
+const STATUS_LABEL_KEYS: Record<TaskStatus, TranslationKey> = {
+  todo: 'tasks.status.todo',
+  in_progress: 'tasks.status.in_progress',
+  completed: 'tasks.status.completed',
+}
+
+const PRIORITY_LABEL_KEYS: Record<TaskPriority, TranslationKey> = {
+  low: 'tasks.priority.low',
+  medium: 'tasks.priority.medium',
+  high: 'tasks.priority.high',
+  urgent: 'tasks.priority.urgent',
+}
+
+const SORT_BY_LABEL_KEYS: Record<TaskSortBy, TranslationKey> = {
+  createdAt: 'tasks.sort.createdAt',
+  updatedAt: 'tasks.sort.updatedAt',
+  dueAt: 'tasks.sort.dueAt',
+}
+
+const SORT_ORDER_LABEL_KEYS: Record<TaskSortOrder, TranslationKey> = {
+  desc: 'tasks.sortOrder.desc',
+  asc: 'tasks.sortOrder.asc',
+}
+
+interface TaskFiltersProps {
+  query: TaskListQuery
+  onChange: (patch: Partial<TaskListQuery>) => void
+  isFetching?: boolean
+}
+
+export function TaskFilters({ query, onChange, isFetching = false }: TaskFiltersProps) {
+  const { t } = useTranslation()
+  const [qInput, setQInput] = useState(query.q ?? '')
+
+  useEffect(() => {
+    setQInput(query.q ?? '')
+  }, [query.q])
+
+  const handleSearchSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    onChange({ q: qInput.trim() || undefined, page: 1 })
+  }
+
+  const handleStatusChange = (value: string) => {
+    const status = TASK_STATUSES.find((item) => item === value)
+    onChange({ status, page: 1 })
+  }
+
+  const handlePriorityChange = (value: string) => {
+    const priority = TASK_PRIORITIES.find((item) => item === value)
+    onChange({ priority, page: 1 })
+  }
+
+  const handleSortByChange = (value: string) => {
+    const sortBy = SORT_BY_OPTIONS.find((item) => item === value)
+    if (sortBy) onChange({ sortBy, page: 1 })
+  }
+
+  const handleSortOrderChange = (value: string) => {
+    const sortOrder = SORT_ORDER_OPTIONS.find((item) => item === value)
+    if (sortOrder) onChange({ sortOrder, page: 1 })
+  }
+
+  const handlePageSizeChange = (value: string) => {
+    const pageSize = PAGE_SIZE_OPTIONS.find((item) => String(item) === value)
+    if (pageSize) onChange({ pageSize, page: 1 })
+  }
+
+  const handleReset = () => {
+    setQInput('')
+    onChange({
+      ...DEFAULT_TASK_LIST_QUERY,
+      status: undefined,
+      priority: undefined,
+      q: undefined,
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <form onSubmit={handleSearchSubmit} className="grid min-w-0 gap-1.5 sm:flex-1 sm:basis-56">
+        <Label htmlFor="task-search">{t('tasks.search.placeholder')}</Label>
+        <div className="flex gap-2">
+          <Input
+            id="task-search"
+            value={qInput}
+            onChange={(event) => setQInput(event.target.value)}
+            placeholder={t('tasks.search.placeholder')}
+            aria-label={t('tasks.search.placeholder')}
+            className="min-w-0"
+          />
+          <Button type="submit" className="shrink-0" disabled={isFetching} aria-busy={isFetching}>
+            {isFetching ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Search className="size-4" />
+            )}
+            {t('tasks.search.submit')}
+          </Button>
+        </div>
+      </form>
+
+      <div className="grid gap-1.5 sm:w-36">
+        <Label htmlFor="task-status-filter">{t('tasks.filters.status')}</Label>
+        <Select
+          id="task-status-filter"
+          aria-label={t('tasks.filters.status')}
+          value={query.status ?? ''}
+          onChange={(event) => handleStatusChange(event.target.value)}
+        >
+          <option value="">{t('tasks.filters.allStatuses')}</option>
+          {TASK_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {t(STATUS_LABEL_KEYS[status])}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="grid gap-1.5 sm:w-36">
+        <Label htmlFor="task-priority-filter">{t('tasks.filters.priority')}</Label>
+        <Select
+          id="task-priority-filter"
+          aria-label={t('tasks.filters.priority')}
+          value={query.priority ?? ''}
+          onChange={(event) => handlePriorityChange(event.target.value)}
+        >
+          <option value="">{t('tasks.filters.allPriorities')}</option>
+          {TASK_PRIORITIES.map((priority) => (
+            <option key={priority} value={priority}>
+              {t(PRIORITY_LABEL_KEYS[priority])}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="grid gap-1.5 sm:w-36">
+        <Label htmlFor="task-sort-by-filter">{t('tasks.filters.sortBy')}</Label>
+        <Select
+          id="task-sort-by-filter"
+          aria-label={t('tasks.filters.sortBy')}
+          value={query.sortBy}
+          onChange={(event) => handleSortByChange(event.target.value)}
+        >
+          {SORT_BY_OPTIONS.map((sortBy) => (
+            <option key={sortBy} value={sortBy}>
+              {t(SORT_BY_LABEL_KEYS[sortBy])}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="grid gap-1.5 sm:w-32">
+        <Label htmlFor="task-sort-order-filter">{t('tasks.filters.sortOrder')}</Label>
+        <Select
+          id="task-sort-order-filter"
+          aria-label={t('tasks.filters.sortOrder')}
+          value={query.sortOrder}
+          onChange={(event) => handleSortOrderChange(event.target.value)}
+        >
+          {SORT_ORDER_OPTIONS.map((sortOrder) => (
+            <option key={sortOrder} value={sortOrder}>
+              {t(SORT_ORDER_LABEL_KEYS[sortOrder])}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="grid gap-1.5 sm:w-28">
+        <Label htmlFor="task-page-size-filter">{t('tasks.filters.pageSize')}</Label>
+        <Select
+          id="task-page-size-filter"
+          aria-label={t('tasks.filters.pageSize')}
+          value={String(query.pageSize)}
+          onChange={(event) => handlePageSizeChange(event.target.value)}
+        >
+          {PAGE_SIZE_OPTIONS.map((pageSize) => (
+            <option key={pageSize} value={pageSize}>
+              {pageSize}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <Button type="button" variant="ghost" onClick={handleReset}>
+        <RotateCcw className="size-4" />
+        {t('tasks.filters.reset')}
+      </Button>
+    </div>
+  )
+}

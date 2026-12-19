@@ -73,6 +73,63 @@
     "signOut": "Sign out",
     "signOutSuccess": "Signed out"
   },
+  "tasks": {
+    "title": "Tasks",
+    "description": "Manage your tasks",
+    "loadError": "Failed to load tasks",
+    "empty": {
+      "title": "No tasks yet",
+      "filtered": "No tasks match your filters",
+      "hint": "Click \"New task\" to get started",
+      "reset": "Reset filters"
+    },
+    "search": {
+      "placeholder": "Search title or description",
+      "submit": "Search"
+    },
+    "filters": {
+      "status": "Status",
+      "priority": "Priority",
+      "sortBy": "Sort by",
+      "sortOrder": "Sort order",
+      "allStatuses": "All statuses",
+      "allPriorities": "All priorities",
+      "reset": "Reset",
+      "pageSize": "Items per page"
+    },
+    "sort": {
+      "createdAt": "Created at",
+      "updatedAt": "Updated at",
+      "dueAt": "Due date"
+    },
+    "sortOrder": {
+      "desc": "Descending",
+      "asc": "Ascending"
+    },
+    "pagination": {
+      "first": "First",
+      "prev": "Previous",
+      "next": "Next",
+      "last": "Last",
+      "pageInfo": "Page {{page}} of {{totalPages}}",
+      "total": "{{total}} total"
+    },
+    "status": {
+      "todo": "To do",
+      "in_progress": "In progress",
+      "completed": "Completed"
+    },
+    "priority": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "dueDate": {
+      "label": "Due date",
+      "none": "No due date"
+    }
+  },
   "common": {
     "ok": "Operation succeeded",
     "loading": "Loading...",
