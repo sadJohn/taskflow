@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createTaskSchema, taskSchema } from '../../src/schemas/task.js'
+import { createTaskSchema, taskListQuerySchema, taskSchema } from '../../src/schemas/task.js'
 
 describe('createTaskSchema', () => {
   it('仅传 title 时补齐默认值并裁剪标题两端空白', () => {
@@ -50,5 +50,46 @@ describe('taskSchema', () => {
     }
     expect(taskSchema.parse(dto)).toEqual(dto)
     expect(taskSchema.safeParse({ ...dto, dueAt: 'not-a-date' }).success).toBe(false)
+  })
+})
+
+describe('taskListQuerySchema', () => {
+  it('空查询使用默认分页、默认排序 createdAt desc', () => {
+    expect(taskListQuerySchema.parse({})).toEqual({
+      page: 1,
+      pageSize: 20,
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    })
+  })
+
+  it('强制转换分页数字并解析筛选条件', () => {
+    expect(
+      taskListQuerySchema.parse({
+        page: '2',
+        pageSize: '10',
+        status: 'in_progress',
+        priority: 'high',
+        q: '  关键词  ',
+        sortBy: 'dueAt',
+        sortOrder: 'asc',
+      }),
+    ).toEqual({
+      page: 2,
+      pageSize: 10,
+      status: 'in_progress',
+      priority: 'high',
+      q: '关键词',
+      sortBy: 'dueAt',
+      sortOrder: 'asc',
+    })
+  })
+
+  it('拒绝非法状态、优先级、排序字段、排序方向与超长关键词', () => {
+    expect(taskListQuerySchema.safeParse({ status: 'done' }).success).toBe(false)
+    expect(taskListQuerySchema.safeParse({ priority: 'p0' }).success).toBe(false)
+    expect(taskListQuerySchema.safeParse({ sortBy: 'title' }).success).toBe(false)
+    expect(taskListQuerySchema.safeParse({ sortOrder: 'up' }).success).toBe(false)
+    expect(taskListQuerySchema.safeParse({ q: 'a'.repeat(101) }).success).toBe(false)
   })
 })

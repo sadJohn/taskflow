@@ -1,4 +1,4 @@
-import type { CreateTaskInput, TaskDto } from '@repo/shared'
+import type { CreateTaskInput, TaskDto, TaskListQuery } from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CreateTaskRecord,
@@ -7,8 +7,14 @@ import type {
 } from '../../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../../src/modules/tasks/task.service.js'
 
-const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }))
-const repository = { create: createMock } as unknown as TaskRepository
+const { createMock, listByOwnerMock } = vi.hoisted(() => ({
+  createMock: vi.fn(),
+  listByOwnerMock: vi.fn(),
+}))
+const repository = {
+  create: createMock,
+  listByOwner: listByOwnerMock,
+} as unknown as TaskRepository
 const service = new TaskService(repository)
 
 const baseRow: TaskRow = {
@@ -77,5 +83,61 @@ describe('TaskService.create', () => {
       expect.objectContaining({ description: null, dueAt: null }),
     )
     expect(dto).toMatchObject({ description: null, dueAt: null })
+  })
+})
+
+describe('TaskService.list', () => {
+  beforeEach(() => {
+    listByOwnerMock.mockReset()
+  })
+
+  it('把 userId 与查询条件传给仓储并组装分页 DTO', async () => {
+    listByOwnerMock.mockResolvedValue({
+      items: [
+        { ...baseRow, id: 't2', title: '任务二' },
+        { ...baseRow, id: 't1', title: '任务一', dueAt: new Date('2026-12-20T00:00:00.000Z') },
+      ],
+      total: 3,
+    })
+    const query: TaskListQuery = {
+      page: 2,
+      pageSize: 2,
+      status: 'todo',
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    }
+
+    const result = await service.list('u1', query)
+
+    expect(listByOwnerMock).toHaveBeenCalledWith('u1', query)
+    expect(result).toEqual({
+      items: [
+        {
+          id: 't2',
+          userId: 'u1',
+          title: '任务二',
+          description: null,
+          status: 'todo',
+          priority: 'high',
+          dueAt: null,
+          createdAt: '2026-12-19T10:00:00.000Z',
+          updatedAt: '2026-12-19T10:00:00.000Z',
+        },
+        {
+          id: 't1',
+          userId: 'u1',
+          title: '任务一',
+          description: null,
+          status: 'todo',
+          priority: 'high',
+          dueAt: '2026-12-20T00:00:00.000Z',
+          createdAt: '2026-12-19T10:00:00.000Z',
+          updatedAt: '2026-12-19T10:00:00.000Z',
+        },
+      ],
+      total: 3,
+      page: 2,
+      pageSize: 2,
+    })
   })
 })

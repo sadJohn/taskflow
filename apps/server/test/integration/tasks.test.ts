@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { createDatabase, schema } from '@repo/db'
-import { createTaskSchema } from '@repo/shared'
+import { createTaskSchema, taskListQuerySchema } from '@repo/shared'
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -80,5 +80,135 @@ describe('TaskService 集成', () => {
 
     const rows = await db.select().from(schema.task)
     expect(rows.map((row) => row.userId).sort()).toEqual(['u1', 'u2'])
+  })
+})
+
+async function seedListTasks(): Promise<void> {
+  const at = (minutes: number) => new Date(Date.UTC(2026, 11, 19, 10, minutes))
+  await db.insert(schema.task).values([
+    {
+      id: 't1',
+      userId: 'u1',
+      title: '任务一',
+      status: 'todo',
+      priority: 'low',
+      dueAt: null,
+      createdAt: at(0),
+      updatedAt: at(0),
+    },
+    {
+      id: 't2',
+      userId: 'u1',
+      title: '100% done',
+      status: 'in_progress',
+      priority: 'high',
+      dueAt: new Date('2026-12-21T00:00:00.000Z'),
+      createdAt: at(1),
+      updatedAt: at(1),
+    },
+    {
+      id: 't3',
+      userId: 'u1',
+      title: '任务三',
+      description: 'Search Term inside',
+      status: 'completed',
+      priority: 'urgent',
+      dueAt: new Date('2026-12-20T00:00:00.000Z'),
+      createdAt: at(2),
+      updatedAt: at(2),
+    },
+    {
+      id: 't4',
+      userId: 'u2',
+      title: '他人的任务',
+      status: 'todo',
+      priority: 'medium',
+      createdAt: at(3),
+      updatedAt: at(3),
+    },
+  ])
+}
+
+describe('TaskService.list 集成', () => {
+  beforeEach(async () => {
+    await seedListTasks()
+  })
+
+  it('默认按 createdAt desc 返回当前用户任务并支持分页', async () => {
+    const firstPage = await service.list('u1', taskListQuerySchema.parse({}))
+    expect(firstPage.items.map((item) => item.id)).toEqual(['t3', 't2', 't1'])
+    expect(firstPage.total).toBe(3)
+    expect(firstPage.page).toBe(1)
+    expect(firstPage.pageSize).toBe(20)
+
+    const secondPage = await service.list(
+      'u1',
+      taskListQuerySchema.parse({ page: '2', pageSize: '2' }),
+    )
+    expect(secondPage.items.map((item) => item.id)).toEqual(['t1'])
+    expect(secondPage.total).toBe(3)
+    expect(secondPage.page).toBe(2)
+    expect(secondPage.pageSize).toBe(2)
+  })
+
+  it('按 status 与 priority 筛选并同步 total', async () => {
+    const byStatus = await service.list('u1', taskListQuerySchema.parse({ status: 'in_progress' }))
+    expect(byStatus.items.map((item) => item.id)).toEqual(['t2'])
+    expect(byStatus.total).toBe(1)
+
+    const byPriority = await service.list('u1', taskListQuerySchema.parse({ priority: 'urgent' }))
+    expect(byPriority.items.map((item) => item.id)).toEqual(['t3'])
+    expect(byPriority.total).toBe(1)
+  })
+
+  it('关键词大小写不敏感匹配描述，且 % 与 _ 按字面量匹配', async () => {
+    const byDescription = await service.list('u1', taskListQuerySchema.parse({ q: 'search term' }))
+    expect(byDescription.items.map((item) => item.id)).toEqual(['t3'])
+
+    const byPercent = await service.list('u1', taskListQuerySchema.parse({ q: '100%' }))
+    expect(byPercent.items.map((item) => item.id)).toEqual(['t2'])
+
+    const onlyPercent = await service.list('u1', taskListQuerySchema.parse({ q: '%' }))
+    expect(onlyPercent.items.map((item) => item.id)).toEqual(['t2'])
+  })
+
+  it('按 dueAt desc 排序时 dueAt 为空的任务排在最后', async () => {
+    const result = await service.list(
+      'u1',
+      taskListQuerySchema.parse({ sortBy: 'dueAt', sortOrder: 'desc' }),
+    )
+    expect(result.items.map((item) => item.id)).toEqual(['t2', 't3', 't1'])
+  })
+
+  it('createdAt 相同时按 id asc 稳定排序', async () => {
+    const sameTime = new Date('2026-12-18T00:00:00.000Z')
+    await db.insert(schema.task).values([
+      {
+        id: 't-b',
+        userId: 'u1',
+        title: 'B',
+        createdAt: sameTime,
+        updatedAt: sameTime,
+      },
+      {
+        id: 't-a',
+        userId: 'u1',
+        title: 'A',
+        createdAt: sameTime,
+        updatedAt: sameTime,
+      },
+    ])
+
+    const result = await service.list(
+      'u1',
+      taskListQuerySchema.parse({ sortBy: 'createdAt', sortOrder: 'asc' }),
+    )
+    expect(result.items.map((item) => item.id)).toEqual(['t-a', 't-b', 't1', 't2', 't3'])
+  })
+
+  it('查询其他用户只返回其自己的任务', async () => {
+    const result = await service.list('u2', taskListQuerySchema.parse({}))
+    expect(result.items.map((item) => item.id)).toEqual(['t4'])
+    expect(result.total).toBe(1)
   })
 })

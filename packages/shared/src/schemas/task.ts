@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paginationQuerySchema, sortOrderSchema } from './pagination.js'
 
 export const TASK_STATUSES = ['todo', 'in_progress', 'completed'] as const
 export const taskStatusSchema = z.enum(TASK_STATUSES)
@@ -31,5 +32,14 @@ export const createTaskSchema = z.object({
   dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
 })
 
+export const taskListQuerySchema = paginationQuerySchema.extend({
+  status: taskStatusSchema.optional(),
+  priority: taskPrioritySchema.optional(),
+  q: z.string().trim().max(100).optional(),
+  sortBy: z.enum(['createdAt', 'updatedAt', 'dueAt']).default('createdAt'),
+  sortOrder: sortOrderSchema.default('desc'),
+})
+
 export type TaskDto = z.infer<typeof taskSchema>
 export type CreateTaskInput = z.infer<typeof createTaskSchema>
+export type TaskListQuery = z.infer<typeof taskListQuerySchema>

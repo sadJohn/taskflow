@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common'
-import type { CreateTaskInput, TaskDto } from '@repo/shared'
+import {
+  type CreateTaskInput,
+  type Paginated,
+  paginate,
+  type TaskDto,
+  type TaskListQuery,
+} from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
 import type { TaskRow } from './task.repository.js'
 // biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
@@ -34,5 +40,10 @@ export class TaskService {
       dueAt: input.dueAt ? new Date(input.dueAt) : null,
     })
     return toTaskDto(row)
+  }
+
+  async list(userId: string, query: TaskListQuery): Promise<Paginated<TaskDto>> {
+    const { items, total } = await this.repository.listByOwner(userId, query)
+    return paginate(items.map(toTaskDto), total, query)
   }
 }

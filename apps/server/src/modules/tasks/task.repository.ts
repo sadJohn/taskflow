@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { type Database, schema } from '@repo/db'
-import type { TaskPriority, TaskStatus } from '@repo/shared'
+import {
+  escapeLikePattern,
+  type TaskListQuery,
+  type TaskPriority,
+  type TaskStatus,
+  toOffsetPagination,
+} from '@repo/shared'
+import { and, asc, eq, ilike, or, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export type TaskRow = typeof schema.task.$inferSelect
@@ -15,6 +22,12 @@ export interface CreateTaskRecord {
   dueAt: Date | null
 }
 
+const SORT_COLUMNS = {
+  createdAt: schema.task.createdAt,
+  updatedAt: schema.task.updatedAt,
+  dueAt: schema.task.dueAt,
+}
+
 @Injectable()
 export class TaskRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
@@ -25,5 +38,46 @@ export class TaskRepository {
       throw new Error('任务创建未返回记录')
     }
     return row
+  }
+
+  async listByOwner(
+    userId: string,
+    query: TaskListQuery,
+  ): Promise<{ items: TaskRow[]; total: number }> {
+    const conditions = [eq(schema.task.userId, userId)]
+    if (query.status) {
+      conditions.push(eq(schema.task.status, query.status))
+    }
+    if (query.priority) {
+      conditions.push(eq(schema.task.priority, query.priority))
+    }
+    if (query.q) {
+      const pattern = `%${escapeLikePattern(query.q)}%`
+      conditions.push(
+        or(ilike(schema.task.title, pattern), ilike(schema.task.description, pattern)) ??
+          sql`false`,
+      )
+    }
+    const where = and(...conditions)
+
+    const [totalRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(schema.task)
+      .where(where)
+    const total = Number(totalRow?.total ?? 0)
+
+    const sortColumn = SORT_COLUMNS[query.sortBy]
+    // NULLS LAST 保证 dueAt 为空的任务始终排在最后；id 作为次级排序保证分页稳定
+    const order = [sql`${sortColumn} ${sql.raw(query.sortOrder)} NULLS LAST`, asc(schema.task.id)]
+    const { limit, offset } = toOffsetPagination(query)
+    const items = await this.db
+      .select()
+      .from(schema.task)
+      .where(where)
+      .orderBy(...order)
+      .limit(limit)
+      .offset(offset)
+
+    return { items, total }
   }
 }

@@ -1,5 +1,12 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common'
-import { type CreateTaskInput, createTaskSchema, type TaskDto } from '@repo/shared'
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common'
+import {
+  type CreateTaskInput,
+  createTaskSchema,
+  type Paginated,
+  type TaskDto,
+  type TaskListQuery,
+  taskListQuerySchema,
+} from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
@@ -18,5 +25,13 @@ export class TaskController {
     @Body(new ZodValidationPipe(createTaskSchema)) body: CreateTaskInput,
   ): Promise<TaskDto> {
     return this.taskService.create(user.id, body)
+  }
+
+  @Get()
+  async list(
+    @CurrentUser() user: SessionUser,
+    @Query(new ZodValidationPipe(taskListQuerySchema)) query: TaskListQuery,
+  ): Promise<Paginated<TaskDto>> {
+    return this.taskService.list(user.id, query)
   }
 }
