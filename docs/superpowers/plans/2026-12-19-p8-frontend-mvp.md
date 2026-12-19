@@ -10,64 +10,88 @@
 
 **Spec:** `/Users/wangty/Workspace/taskflow/PROJECT_SPEC.md`（第 1.2、2.6、3、4、14、15、19、23、24 节）；工程规范见 `/Users/wangty/Workspace/taskflow/AGENTS.md`。
 
+**当前进度：** Task 1（`ffa6b23 feat: 搭建前端工程基础与路由骨架`）与 Task 2（`f335099 feat: 实现登录注册与路由守卫`）已完成并提交；Task 3–6 待执行。本计划已按当前代码现状同步（路由目录、Better Auth 客户端、工具函数与缓存策略）。
+
 ## Global Constraints
 
 - 使用 `pnpm`，禁止 `npm` / `yarn`；**按需安装当时最新版本**，禁止一次性全量安装白名单依赖；禁止安装重叠替代品（已有 `lucide-react` 不装其他图标库，已有 `sonner` 不装其他 toast，已有 `ky` 不装 axios，已有 `es-toolkit` 不装 lodash；本计划不需要 zustand / motion / recharts / dnd-kit / tiptap / AI SDK）。
 - TypeScript `strict: true`、`noUncheckedIndexedAccess: true`、`verbatimModuleSyntax: true`，禁止 `any`；类型导入必须用 `import type`；`apps/web` 内使用 `@/` 别名指向 `src`，跨包仅通过 `@repo/shared`（禁止引用 `@repo/db`）。
 - 每个任务完成后先运行 `pnpm exec biome check --write <files>` 与 `pnpm lint`；通过后按任务一个 Conventional Commits 提交，但**不自行执行 `git commit`**，等待用户审核后由用户确认提交时机。
-- 界面文案禁止硬编码：所有用户可见文案走 i18next（`zh-CN` 为类型基准，新增 Key 必须同步补齐 `en-US`，插值使用 `{{name}}`）；后端错误优先展示后端按 `Accept-Language` 翻译好的 `ApiResponse.message`，找不到时回退本地 Key。
-- API 请求只能经 `@/lib/api-client` 发出：业务接口返回统一 `ApiResponse<T>`，使用 `request<T>` 自动解包；Better Auth 端点（`/api/auth/*`）返回非包装 JSON，使用 `api.post/get` 直接调用并自行处理错误（登录/注册/退出均依赖 Cookie，必须保留 `credentials: 'include'` 与 `Accept-Language` 头）。
-- 前端类型与校验契约来自 `@repo/shared`（`TaskDto`、`TaskStatus`、`TaskPriority`、`CreateTaskInput`、`UpdateTaskInput`、`TaskListQuery`、`Paginated`、`createTaskSchema`、`updateTaskSchema`、`taskListQuerySchema`、`canTransitionTaskStatus`、`TASK_STATUSES`、`TASK_PRIORITIES`、`TASK_TITLE_MAX_LENGTH`、`TASK_DESCRIPTION_MAX_LENGTH`）；不得在前端另写一套与后端冲突的任务字段校验规则。
+- 界面文案禁止硬编码：所有用户可见文案走 i18next（`zh-CN` 为类型基准，新增 Key 必须同步补齐 `en-US`，插值使用 `{{name}}`）。Toast 反馈统一使用 `@/lib/utils` 的 `toastSuccess(messageKey)` / `toastError(errorOrKey)`（`toastError` 优先按 `ApiError.messageKey` 用本地语言包翻译，保证与当前界面语言一致）；错误态页面展示用 `error instanceof ApiError ? error.message : t('common.internal_error')`（`ApiError.message` 已由请求层按后端响应或本地语言包填充）。
+- 业务 API 请求只能经 `@/lib/api-client` 的 `request<T>` 发出（统一解包 `ApiResponse<T>`）；Better Auth 认证请求统一经 `@/features/auth/auth-client.ts` 的官方客户端发出（`credentials: 'include'`，请求拦截自动带 `Accept-Language`，错误在 `auth-api.ts` 转为 `ApiError`）；禁止业务代码直接使用 `fetch` 或 `ky`。
+- 前端类型与校验契约来自 `@repo/shared`（`TaskDto`、`TaskStatus`、`TaskPriority`、`CreateTaskInput`、`UpdateTaskInput`、`TaskListQuery`、`Paginated`、`createTaskSchema`、`updateTaskSchema`、`taskListQuerySchema`、`canTransitionTaskStatus`、`TASK_STATUSES`、`TASK_PRIORITIES`、`taskStatusSchema`、`taskPrioritySchema`、`TASK_TITLE_MAX_LENGTH`、`TASK_DESCRIPTION_MAX_LENGTH`）；不得在前端另写一套与后端冲突的任务字段校验规则。
 - 后端是权限与业务规则的权威边界：任务归属、404、状态流转 409 都由后端保证；前端不得发送 `userId` / `id` 企图改变归属，状态切换仅使用 `canTransitionTaskStatus` 过滤可选项目（同时处理后端 409 响应）。
 - 所有时间入参接受带偏移 ISO 8601，响应为 UTC 字符串；表单 `datetime-local` 值需转换为 ISO（`new Date(value).toISOString()`）后提交，空值提交 `null`；展示时间统一用 `Intl.DateTimeFormat` 按当前语言格式化。
-- 表单统一使用 `react-hook-form` + `zodResolver`，提交按钮在请求 pending 期间必须 `disabled` 防重复提交；数据获取只用 TanStack Query，禁止在 `useEffect` 中手写请求；请求成功/失败反馈统一用 `sonner` toast。
+- 表单统一使用 `react-hook-form` + `zodResolver`，提交按钮在请求 pending 期间必须 `disabled` 防重复提交；数据获取只用 TanStack Query，禁止在 `useEffect` 中手写请求；请求成功/失败反馈统一用 `sonner` toast（经 `toastSuccess` / `toastError`）。
+- 路由文件只负责路由配置、`validateSearch`、`beforeLoad` 守卫与页面装配；表单/展示组件放在 `features/<domain>/components/`，保持路由文件精简（Task 2 已按此拆分）。
 - 组件使用函数组件 + React 19（`ref` 作为普通 prop 透传到原生元素，保证 `react-hook-form` 的 `register` 可拿到真实 DOM）；组件与页面不直接拼装 `fetch`。
 - 注释只写复杂规则、边界条件或非显而易见的 "Why"；不引入与当前功能无关的抽象。
 - 不修改后端代码；若联调发现后端 bug，记录并反馈，不扩大本次任务范围。
 
+## 已完成基线（Task 1–2 实际落地）
+
+- 目录与路由：受保护页面统一放在 `apps/web/src/routes/_auth/`（`_auth/route.tsx` 为守卫布局，`_auth/tasks/index.tsx` 当前为占位页）；`routes/index.tsx` 保留为公开欢迎页（按会话展示“进入任务”或“登录/注册”）；没有 `_auth.index` 重定向路由，也没有 `_auth.tasks.index.tsx` 这类扁平文件名，后续任务必须沿用上述目录风格。
+- 认证实现：认证数据层基于 Better Auth 官方客户端（`features/auth/auth-client.ts`），而不是直接调用 `api.get/post`；`auth-api.ts` 负责把 Better Auth 的 `{ code, message, status }` 错误转为 `ApiError`，`auth-errors.ts` 提供 `getAuthErrorMessageKey(code)`；登录/注册表单拆分到 `features/auth/components/{sign-in-form,sign-up-form,auth-field,auth-page-layout}.tsx`。
+- 会话与缓存：`sessionQueryOptions` 使用 `staleTime: 30_000` 与 `refetchOnWindowFocus: true`；登录/注册成功后主动 `query({ ...sessionQueryOptions, staleTime: 0 })` 写入新会话；退出登录将 session 置为 `null` 并调用 `clearQueryCaches(queryClient, [['tasks']])` 清理用户私有缓存；路由守卫使用 `context.queryClient.query(sessionQueryOptions)`。
+- 工具函数：`getSafeRedirect(value, fallback = '/tasks')` 已通用化并位于 `@/lib/utils`，同时提供 `toastError` / `toastSuccess`；`useSafeRedirect` hook 位于 `@/hooks/use-safe-redirect.ts`。不要使用不存在的 `getErrorMessage`，也不要从 `auth-forms.ts` 导入 `getSafeRedirect`。
+- 布局组件：`app-header.tsx` 已按登录态渲染导航、`LanguageSwitch`、`UserMenu` 或登录/注册入口；`language-switch.tsx` 与 `user-menu.tsx` 已独立拆分。
+- 下一步（Task 3 起）只需替换 `_auth/tasks/index.tsx` 占位页并新增任务特性模块，无需再修改 Task 1–2 已完成的文件（除非明确需要补充 i18n Key 或小修正）。
+
 ## Review Focus
 
-- 登录后的 `redirect` 查询参数被篡改为外站地址（`https://evil.com`、`//evil.com`、`javascript:...`）时，只能回到站内 `/tasks` 路径，禁止开放重定向（Task 2 `getSafeRedirect` 单测）。
-- Better Auth 登录/注册失败返回的是非 `ApiResponse` 的 `{ message, code }`（如 401 `INVALID_EMAIL_OR_PASSWORD`），前端必须解析为 `ApiError` 并展示本地化文案，不能出现空白或 `undefined`（Task 2 `auth-api` / `auth-errors` 单测）。
-- 状态流转 409（如 `completed → todo`、`in_progress → todo`）在界面上不得提供非法选项；若因并发仍收到 409，必须 toast 展示后端翻译后的 `message` 且详情状态保持不变（Task 4 `getAllowedStatusOptions` 单测、Task 4 `updateTask` 错误解析单测、Task 6 冒烟）。
+- 登录后的 `redirect` 查询参数被篡改为外站地址（`https://evil.com`、`//evil.com`、`javascript:...`）或包含路径穿越（`/tasks/../admin`、`/%2e%2e/admin`）时，只能回到站内安全路径，禁止开放重定向（Task 2 已完成，`getSafeRedirect` 单测位于 `test/lib/utils.test.ts`）。
+- Better Auth 登录/注册失败返回的是非 `ApiResponse` 的 `{ message, code }`（如 401 `INVALID_EMAIL_OR_PASSWORD`、429 无 `code` 的限流响应），前端必须解析为 `ApiError` 并展示本地化文案，不能出现空白或 `undefined`（Task 2 已完成：`auth-api` / `auth-errors` 单测覆盖 `getAuthErrorMessageKey` 与 `HTTP_429`）。
+- 状态流转 409（如 `completed → todo`、`in_progress → todo`）在界面上不得提供非法选项；若因并发仍收到 409，必须 toast 展示本地化错误（`toastError` 按后端 `messageKey` 翻译）且详情状态保持不变（Task 4 `getAllowedStatusOptions` 单测、Task 4 `updateTask` 错误解析单测、Task 6 冒烟）。
 - `dueAt` 的 `datetime-local` → ISO → `datetime-local` 往返不能出现时区偏移错误；清空输入必须提交 `null` 以清空后端字段而非空字符串（Task 4 `task-form` 单测）。
-- 跨端口开发（`5173 → 3000`）下所有请求必须携带 Cookie（`credentials: 'include'`）与 `Accept-Language`，否则刷新后登录态丢失或错误文案不是当前语言（Task 2 `auth-api` 单测断言请求头与 credentials）。
+- 跨端口开发（`5173 → 3000`）下所有请求必须携带 Cookie（`credentials: 'include'`）与 `Accept-Language`，否则刷新后登录态丢失或错误文案不是当前语言（Task 2 `auth-api` 单测已断言请求头与 credentials；任务模块经 `api-client` 继承同一配置）。
 
 ---
 
-## File Structure（apps/web）
+## File Structure（apps/web，含当前已落地与 Task 3–5 待新增）
 
 ```text
 apps/web/
 ├── .env.example                         # VITE_API_BASE_URL 示例
 ├── index.html                           # Vite 入口 HTML
-├── vite.config.ts                       # React + TanStack Router 插件 + Tailwind v4 + @ 别名
+├── vite.config.ts                       # React + TanStack Router + Tailwind v4 + @ 别名 + dev 注入 react-scan
 ├── vitest.config.ts                     # jsdom + @ 与 @repo/shared 源码别名
 ├── tsconfig.json                        # 继承根配置，DOM lib、react-jsx、@/* 别名
 ├── src/
 │   ├── main.tsx                         # 初始化 i18n、QueryClientProvider、RouterProvider、Toaster
+│   ├── react-scan.ts                    # 仅 dev 加载的渲染性能调试脚本
 │   ├── router.tsx                       # createRouter + RouterContext + Register 类型声明
 │   ├── router-context.ts                # { queryClient: QueryClient } 类型（避免循环依赖）
 │   ├── routeTree.gen.ts                 # TanStack Router 自动生成，禁止手改
 │   ├── routes/
 │   │   ├── __root.tsx                   # 根路由 + Outlet + 404 组件
-│   │   ├── login.tsx                    # /login
-│   │   ├── register.tsx                 # /register
-│   │   ├── _auth.tsx                    # 受保护布局：beforeLoad 会话守卫 + AppShell
-│   │   ├── _auth.index.tsx              # / 重定向 /tasks
-│   │   ├── _auth.tasks.index.tsx        # /tasks 列表页
-│   │   └── _auth.tasks.$taskId.tsx      # /tasks/:taskId 详情页
+│   │   ├── index.tsx                    # / 公开欢迎页（按会话展示 CTA）
+│   │   ├── login.tsx                    # /login 路由配置 + 会话守卫
+│   │   ├── register.tsx                 # /register 路由配置 + 会话守卫
+│   │   └── _auth/
+│   │       ├── route.tsx                # 受保护布局：beforeLoad 会话守卫 + AppShell
+│   │       └── tasks/
+│   │           ├── index.tsx            # /tasks 列表页（当前占位，Task 3 替换）
+│   │           └── $taskId.tsx          # /tasks/:taskId 详情页（Task 5 新增）
 │   ├── components/
-│   │   ├── layout/app-header.tsx        # 顶部导航 / 语言切换图标 / 用户邮箱 / 退出登录
-│   │   ├── layout/app-shell.tsx         # 页面容器与主内容区
+│   │   ├── layout/
+│   │   │   ├── app-header.tsx           # 品牌 / 任务导航 / 语言切换 / 用户菜单或登录注册入口
+│   │   │   ├── app-shell.tsx            # 页面容器与主内容区
+│   │   │   ├── language-switch.tsx      # 语言切换图标按钮
+│   │   │   └── user-menu.tsx            # 用户邮箱 + 退出登录
 │   │   └── ui/                          # shadcn 风格基础组件：button/input/textarea/label/select/card/badge/dialog/skeleton
 │   ├── features/
 │   │   ├── auth/
-│   │   │   ├── auth-api.ts              # fetchSession / signIn / signUp / signOut
-│   │   │   ├── auth-errors.ts           # resolveAuthErrorMessageKey
-│   │   │   ├── auth-forms.ts            # 登录/注册表单 schema + getSafeRedirect
-│   │   │   └── auth-hooks.ts            # sessionQueryKey / sessionQueryOptions / useSession / useSignIn / useSignUp / useSignOut
-│   │   └── tasks/
+│   │   │   ├── auth-api.ts              # fetchSession / signIn / signUp / signOut（Better Auth 客户端薄封装）
+│   │   │   ├── auth-client.ts           # createAuthClient（credentials / Accept-Language / 动态 fetch）
+│   │   │   ├── auth-errors.ts           # getAuthErrorMessageKey
+│   │   │   ├── auth-forms.ts            # 登录/注册表单 schema
+│   │   │   ├── auth-hooks.ts            # sessionQueryKey / sessionQueryOptions / useSession / useSignIn / useSignUp / useSignOut
+│   │   │   └── components/
+│   │   │       ├── auth-field.tsx
+│   │   │       ├── auth-page-layout.tsx
+│   │   │       ├── sign-in-form.tsx
+│   │   │       └── sign-up-form.tsx
+│   │   └── tasks/                       # Task 3–5 新增
 │   │       ├── task-api.ts              # 列表/详情/创建/更新/删除请求与查询参数构造
 │   │       ├── task-query.ts            # DEFAULT_TASK_LIST_QUERY / parseTaskListSearch
 │   │       ├── task-format.ts           # formatDateTime / formatDueDate
@@ -82,38 +106,50 @@ apps/web/
 │   │           ├── task-form-dialog.tsx
 │   │           ├── task-status-select.tsx
 │   │           └── task-delete-dialog.tsx
-│   ├── hooks/use-language.ts            # 已有
-│   ├── i18n/                            # 已有，按任务补充语言包 Key
+│   ├── hooks/
+│   │   ├── use-language.ts
+│   │   └── use-safe-redirect.ts         # 调用 getSafeRedirect 后 router.history.push
+│   ├── i18n/
+│   │   ├── config.ts
+│   │   ├── index.ts                     # translateKey / TranslationKey / getCurrentLanguage
+│   │   ├── languages.ts
+│   │   ├── resources.ts
+│   │   ├── i18next.d.ts
+│   │   └── locales/{zh-CN,en-US}.json
 │   ├── lib/
-│   │   ├── api-client.ts                # 已有，改为读取 env.apiBaseUrl
-│   │   ├── api-error.ts                 # 已有，补 isApiErrorStatus
+│   │   ├── api-client.ts                # ky 实例 + request<T> 解包 + 错误转 ApiError
+│   │   ├── api-error.ts                 # ApiError + isApiErrorStatus
 │   │   ├── env.ts                       # resolveApiBaseUrl + env
-│   │   ├── query-client.ts              # shouldRetryQuery / createQueryClient / queryClient
-│   │   └── utils.ts                     # cn + getErrorMessage
+│   │   ├── query-client.ts              # shouldRetryQuery / createQueryClient / queryClient / clearQueryCaches
+│   │   └── utils.ts                     # cn / getSafeRedirect / toastError / toastSuccess
 │   └── styles/index.css                 # Tailwind v4 入口 + 主题变量
 └── test/
-    ├── lib/                             # env / query-client / utils / api-error 单测
+    ├── lib/{env,query-client,utils,api-error}.test.ts
     ├── i18n/locales.test.ts             # 中英文 Key 一致性
-    └── features/{auth,tasks}/           # 表单、错误映射、API 请求单测
+    ├── features/auth/{auth-api,auth-errors,auth-forms}.test.ts
+    └── features/tasks/                  # Task 3–5 新增
 ```
 
 ---
 
 ### Task 1: P8.1 前端工程基础、环境校验与路由骨架
 
+**Status:** ✅ 已完成并提交（commit `ffa6b23 feat: 搭建前端工程基础与路由骨架`）。
+
 **Files:**
 
 - Modify: `apps/web/package.json`
 - Create: `apps/web/.env.example`
 - Create: `apps/web/index.html`
-- Create: `apps/web/vite.config.ts`
+- Create: `apps/web/vite.config.ts`（含 dev 注入 `react-scan.ts` 的插件）
 - Create: `apps/web/vitest.config.ts`
 - Create: `apps/web/tsconfig.json`
 - Create: `apps/web/src/styles/index.css`
 - Create: `apps/web/src/lib/env.ts`
-- Create: `apps/web/src/lib/utils.ts`（`cn` + `getErrorMessage`）
-- Create: `apps/web/src/lib/query-client.ts`
-- Modify: `apps/web/src/lib/api-client.ts:15-35`（baseUrl 改用 `env.apiBaseUrl`）
+- Create: `apps/web/src/lib/utils.ts`（Task 1 实现 `cn`；Task 2 已扩展为 `cn` / `getSafeRedirect` / `toastError` / `toastSuccess`）
+- Create: `apps/web/src/lib/query-client.ts`（Task 2 已补充 `clearQueryCaches`）
+- Modify: `apps/web/src/lib/api-client.ts`（baseUrl 改用 `env.apiBaseUrl`）
+- Create: `apps/web/src/react-scan.ts`（仅 dev 加载，生产构建不包含）
 - Create: `apps/web/src/components/ui/{button,input,textarea,label,select,card,badge,dialog,skeleton}.tsx`
 - Create: `apps/web/src/components/layout/app-header.tsx`
 - Create: `apps/web/src/components/layout/app-shell.tsx`
@@ -121,7 +157,7 @@ apps/web/
 - Create: `apps/web/src/router.tsx`
 - Create: `apps/web/src/main.tsx`
 - Create: `apps/web/src/routes/__root.tsx`
-- Create: `apps/web/src/routes/index.tsx`（临时占位，Task 2 删除）
+- Create: `apps/web/src/routes/index.tsx`（Task 1 为占位页，Task 2 已替换为公开欢迎页并保留）
 - Modify: `apps/web/src/i18n/locales/zh-CN.json`、`apps/web/src/i18n/locales/en-US.json`
 - Create: `apps/web/test/lib/env.test.ts`
 - Create: `apps/web/test/lib/query-client.test.ts`
@@ -133,13 +169,13 @@ apps/web/
 - Consumes: `@/i18n`（`getCurrentLanguage`、`translateKey`）、`@/hooks/use-language`、`@/lib/api-client`、`@/lib/api-error`
 - Produces:
   - `resolveApiBaseUrl(raw: string | undefined): string`；`env: { apiBaseUrl: string }`
-  - `shouldRetryQuery(failureCount: number, error: unknown): boolean`；`createQueryClient(): QueryClient`；`queryClient: QueryClient`
-  - `getErrorMessage(error: unknown): string`；`cn(...inputs: ClassValue[]): string`
-  - UI 组件：`Button`（variants `default | secondary | outline | ghost | destructive`，sizes `default | sm | lg | icon`）、`Input`、`Textarea`、`Label`、`Select`（原生 select 封装）、`Card`/`CardHeader`/`CardTitle`/`CardDescription`/`CardContent`/`CardFooter`、`Badge`（variants `default | secondary | outline | destructive`）、`Dialog` 系列（基于 `@radix-ui/react-dialog`）、`Skeleton`
-  - `AppHeader()`（品牌 + 语言切换图标按钮；Task 2 补导航 / 用户 / 退出）、`AppShell({ children }: { children: ReactNode })`（布局容器 + `AppHeader` + `<main>`）
+  - `shouldRetryQuery(failureCount: number, error: unknown): boolean`；`createQueryClient(): QueryClient`；`queryClient: QueryClient`；`clearQueryCaches(client: QueryClient, queryKeys: readonly QueryKey[]): Promise<void>`（Task 2 补充）
+  - `cn(...inputs: ClassValue[]): string`（Task 2 另扩展 `getSafeRedirect` / `toastError` / `toastSuccess`，见 Task 2，不再有 `getErrorMessage`）
+  - UI 组件：`Button`（variants `default | secondary | outline | ghost | destructive`，sizes `default | sm | lg | icon`）、`buttonVariants`、`Input`、`Textarea`、`Label`、`Select`（原生 select 封装）、`Card`/`CardHeader`/`CardTitle`/`CardDescription`/`CardContent`/`CardFooter`、`Badge`（variants `default | secondary | outline | destructive`）、`Dialog` 系列（基于 `@radix-ui/react-dialog`）、`Skeleton`
+  - `AppHeader()`（Task 1 版本：品牌 + 语言切换图标按钮；Task 2 已补导航 / 用户 / 退出并拆出 `LanguageSwitch` 与 `UserMenu`）、`AppShell({ children }: { children: ReactNode })`（布局容器 + `AppHeader` + `<main>`）
   - `RouterContext { queryClient: QueryClient }`、`router`、`routeTree.gen.ts`
 
-- [ ] **Step 1: 安装按需依赖并写入工程配置**
+- [x] **Step 1: 安装按需依赖并写入工程配置**
 
 1. 在 `apps/web/package.json` 的 `scripts` 增加：
 
@@ -153,11 +189,11 @@ apps/web/
    ```
 
    在 `dependencies` 手动添加 `"@repo/shared": "workspace:^"`。
-2. 执行安装（理由：路由/数据请求/表单/Tailwind/shadcn 基础组件/测试环境，均为 P8.1–P8.4 必需）：
+2. 执行安装（理由：路由/数据请求/表单/Tailwind/shadcn 基础组件/测试环境，均为 P8.1–P8.4 必需；`react-scan` 仅 dev 调试用）：
 
    ```bash
    pnpm --filter @repo/web add react-dom @tanstack/react-router @tanstack/react-query react-hook-form @hookform/resolvers zod lucide-react sonner class-variance-authority clsx tailwind-merge @radix-ui/react-dialog
-   pnpm --filter @repo/web add -D vite @vitejs/plugin-react @tanstack/router-plugin tailwindcss @tailwindcss/vite jsdom @types/react-dom
+   pnpm --filter @repo/web add -D vite @vitejs/plugin-react @tanstack/router-plugin tailwindcss @tailwindcss/vite jsdom @types/react-dom react-scan
    pnpm install
    ```
 3. 创建配置文件：
@@ -187,18 +223,40 @@ VITE_API_BASE_URL=http://localhost:3000
 }
 ```
 
-`apps/web/vite.config.ts`：
+`apps/web/vite.config.ts`（实际已包含 react-scan dev 注入插件）：
 
 ```ts
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+// react-scan 必须在 React 执行前加载，仅在 dev 作为首个模块脚本注入，避免进入生产产物
+function reactScanDevPlugin(): Plugin {
+  return {
+    name: 'taskflow-react-scan-dev',
+    apply: 'serve',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html.replace(
+          '<script type="module" src="/src/main.tsx"></script>',
+          '<script type="module" src="/src/react-scan.ts"></script>\n    <script type="module" src="/src/main.tsx"></script>',
+        )
+      },
+    },
+  }
+}
 
 export default defineConfig({
   // TanStack Router 插件必须早于 react 插件，构建时自动生成 src/routeTree.gen.ts
-  plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
+  plugins: [
+    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+    reactScanDevPlugin(),
+  ],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { port: 5173 },
 })
@@ -244,7 +302,7 @@ export default defineConfig({
 | `common.save`     | `保存`      | `Save`            |
 | `nav.tasks`       | `任务`      | `Tasks`           |
 
-- [ ] **Step 2: 写失败测试**
+- [x] **Step 2: 写失败测试**
 
 `apps/web/test/lib/env.test.ts`：
 
@@ -286,27 +344,15 @@ describe('shouldRetryQuery', () => {
 })
 ```
 
-`apps/web/test/lib/utils.test.ts`：
+`apps/web/test/lib/utils.test.ts`（Task 1 最初仅测 `cn`；Task 2 已扩展为 `cn` / `getSafeRedirect` / `toastError` / `toastSuccess`，以当前测试文件为准）：
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import { translateKey } from '@/i18n'
-import { ApiError } from '@/lib/api-error'
-import { cn, getErrorMessage } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 
 describe('cn', () => {
   it('合并 class 并以后传入的 Tailwind 冲突类为准', () => {
     expect(cn('p-2', false, 'p-4')).toBe('p-4')
-  })
-})
-
-describe('getErrorMessage', () => {
-  it('优先展示 ApiError 的后端 message，其次 Error.message，未知错误回退通用文案', () => {
-    expect(
-      getErrorMessage(new ApiError({ code: 'NOT_FOUND', status: 404, message: '任务不存在' })),
-    ).toBe('任务不存在')
-    expect(getErrorMessage(new Error('boom'))).toBe('boom')
-    expect(getErrorMessage('unknown')).toBe(translateKey('common.internal_error'))
   })
 })
 ```
@@ -332,37 +378,40 @@ describe('locales', () => {
 })
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 Run: `pnpm --filter @repo/web test`
 Expected: FAIL，报找不到 `@/lib/env`、`@/lib/query-client`、`@/lib/utils`。
 
-- [ ] **Step 4: 实现基础库与 UI 基础组件、布局、路由骨架**
+- [x] **Step 4: 实现基础库与 UI 基础组件、布局、路由骨架**
 
-1. `src/lib/env.ts`：`resolveApiBaseUrl` 用 `z.string().url().parse(raw ?? 'http://localhost:3000')` 校验并去掉末尾 `/`；导出 `env = { apiBaseUrl: resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL) }`，非法配置在模块加载时抛错阻断启动。
-2. `src/lib/utils.ts`：`cn(...inputs: ClassValue[]) => twMerge(clsx(inputs))`；`getErrorMessage` 依次取 `ApiError.message`、`Error.message`，否则 `translateKey('common.internal_error')`。
-3. `src/lib/query-client.ts`：`shouldRetryQuery` 对 `ApiError` 且 `400 <= status < 500` 返回 `false`，否则 `failureCount < 2`；`createQueryClient` 默认配置 `queries: { retry: shouldRetryQuery, staleTime: 30_000, refetchOnWindowFocus: false }, mutations: { retry: false }`；导出单例 `queryClient`。
-4. 修改 `src/lib/api-client.ts`：`baseUrl: env.apiBaseUrl`（移除本地 `DEFAULT_BASE_URL` 常量），其余逻辑保持不变。
+1. `src/lib/env.ts`：`resolveApiBaseUrl` 用 `z.url().parse(raw ?? 'http://localhost:3000')` 校验并去掉末尾 `/`；导出 `env = { apiBaseUrl: resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL) }`，非法配置在模块加载时抛错阻断启动。
+2. `src/lib/utils.ts`：Task 1 实现 `cn(...inputs: ClassValue[]) => twMerge(clsx(inputs))`；原计划的 `getErrorMessage` 已废弃，Task 2 改为 `getSafeRedirect` / `toastError` / `toastSuccess`（详见 Task 2 与当前代码）。
+3. `src/lib/query-client.ts`：`shouldRetryQuery` 对 `ApiError` 且 `400 <= status < 500` 返回 `false`，否则 `failureCount < 2`；`createQueryClient` 默认配置 `queries: { retry: shouldRetryQuery, staleTime: 30_000, refetchOnWindowFocus: false }, mutations: { retry: false }`；导出单例 `queryClient`（Task 2 另增加 `clearQueryCaches`）。
+4. 修改 `src/lib/api-client.ts`：`baseUrl: env.apiBaseUrl`，其余逻辑保持不变（当前 `request<T>` 统一解包 `ApiEnvelope<T>.data`）。
 5. `components/ui/*` 按 `Interfaces` 中列出的导出与 variant 实现 shadcn 风格组件；所有组件用 `cn` 合并 `className`；`Input` / `Textarea` / `Select` / `Label` 将 `ComponentProps<'input' | 'textarea' | 'select' | 'label'>` 透传到原生元素（含 `ref`，保证 RHF 注册可用）；`Dialog` 基于 `@radix-ui/react-dialog` 提供 `Dialog/DialogTrigger/DialogPortal/DialogOverlay/DialogContent/DialogHeader/DialogFooter/DialogTitle/DialogDescription/DialogClose`，`DialogContent` 内置遮罩、居中卡片与右上角 `X` 关闭按钮（lucide-react）。
 6. `components/layout/app-header.tsx`（Task 1 版本）：顶部 header 展示 `t('app.name')` 与语言切换图标按钮（`Languages` 图标，使用 `useLanguage` 在中英文间切换，`aria-label={t('language.switch')}`），`border-b bg-background`，移动端允许换行；`components/layout/app-shell.tsx`：整体 `min-h-screen bg-muted/30`，渲染 `AppHeader` 与 `<main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">` 包裹 children。
 7. `src/router-context.ts`：`export interface RouterContext { queryClient: QueryClient }`。
 8. `src/routes/__root.tsx`：`createRootRouteWithContext<RouterContext>()({ component: () => <Outlet />, notFoundComponent })`；`notFoundComponent` 展示 `t('common.not_found')` 与指向 `/` 的 `<Link>`。
-9. `src/routes/index.tsx`（临时）：`createFileRoute('/')({ component: HomePlaceholder })`，用 `AppShell` + `Card` 展示 `t('app.name')`。
+9. `src/routes/index.tsx`（临时）：`createFileRoute('/')({ component: HomePlaceholder })`，用 `AppShell` + `Card` 展示 `t('app.name')`；Task 2 已替换为公开欢迎页。
 10. `src/router.tsx`：创建 `router = createRouter({ routeTree, context: { queryClient }, defaultPreload: 'intent', scrollRestoration: true })`，并声明 `declare module '@tanstack/react-router' { interface Register { router: typeof router } }`。
 11. `src/main.tsx`：按 `File Structure` 装配 `StrictMode + QueryClientProvider + RouterProvider + Toaster`，导入 `@/i18n` 与 `@/styles/index.css`；找不到 `#root` 时抛错。
+12. `src/react-scan.ts` + `vite.config.ts` 的 `reactScanDevPlugin`：仅 dev 在 `main.tsx` 前加载 `react-scan`，生产构建不注入。
 
-- [ ] **Step 5: 运行测试、生成路由树、构建与类型检查**
+- [x] **Step 5: 运行测试、生成路由树、构建与类型检查**
 
 Run:
 `pnpm --filter @repo/web test && pnpm --filter @repo/web build && pnpm --filter @repo/web typecheck`
 Expected: 4 个测试文件 PASS；`vite build` 生成 `src/routeTree.gen.ts`（禁止手改，但需提交）；typecheck 0 error。
 
-- [ ] **Step 6: 格式化与 lint**
+- [x] **Step 6: 格式化与 lint**
 
 Run: `pnpm exec biome check --write apps/web && pnpm lint`
 Expected: 0 error。
 
-- [ ] **Step 7: Commit（等待用户确认后再执行）**
+- [x] **Step 7: Commit（已完成）**
+
+已提交：`ffa6b23 feat: 搭建前端工程基础与路由骨架`（无需再次提交）。
 
 ```bash
 git add apps/web/package.json apps/web/.env.example apps/web/index.html apps/web/vite.config.ts apps/web/vitest.config.ts apps/web/tsconfig.json apps/web/src apps/web/test pnpm-lock.yaml
@@ -373,21 +422,34 @@ git commit -m "feat: 搭建前端工程基础与路由骨架"
 
 ### Task 2: P8.2 身份认证页面、登录态与路由守卫
 
+**Status:** ✅ 已完成并提交（commit `f335099 feat: 实现登录注册与路由守卫`）。
+
 **Files:**
 
+- Modify: `apps/web/package.json`（新增 `better-auth`）
+- Modify: `biome.json`、`.gitignore`（忽略 `.tanstack`）
 - Modify: `apps/web/src/i18n/locales/zh-CN.json`、`apps/web/src/i18n/locales/en-US.json`
 - Modify: `apps/web/src/lib/api-error.ts`（新增 `isApiErrorStatus`）
+- Modify: `apps/web/src/lib/utils.ts`（新增 `getSafeRedirect` / `toastError` / `toastSuccess`）
+- Modify: `apps/web/src/lib/query-client.ts`（新增 `clearQueryCaches`）
+- Create: `apps/web/src/features/auth/auth-client.ts`
 - Create: `apps/web/src/features/auth/auth-api.ts`
 - Create: `apps/web/src/features/auth/auth-errors.ts`
 - Create: `apps/web/src/features/auth/auth-forms.ts`
 - Create: `apps/web/src/features/auth/auth-hooks.ts`
-- Modify: `apps/web/src/components/layout/app-header.tsx`（补任务导航、用户邮箱、退出登录）
+- Create: `apps/web/src/features/auth/components/auth-field.tsx`
+- Create: `apps/web/src/features/auth/components/auth-page-layout.tsx`
+- Create: `apps/web/src/features/auth/components/sign-in-form.tsx`
+- Create: `apps/web/src/features/auth/components/sign-up-form.tsx`
+- Create: `apps/web/src/hooks/use-safe-redirect.ts`
+- Modify: `apps/web/src/components/layout/app-header.tsx`（补任务导航、登录态分支）
+- Create: `apps/web/src/components/layout/language-switch.tsx`
+- Create: `apps/web/src/components/layout/user-menu.tsx`
+- Modify: `apps/web/src/routes/index.tsx`（替换为公开欢迎页并保留）
 - Create: `apps/web/src/routes/login.tsx`
 - Create: `apps/web/src/routes/register.tsx`
-- Create: `apps/web/src/routes/_auth.tsx`
-- Create: `apps/web/src/routes/_auth.index.tsx`
-- Create: `apps/web/src/routes/_auth.tasks.index.tsx`（Task 2 为占位页，Task 3 替换）
-- Delete: `apps/web/src/routes/index.tsx`
+- Create: `apps/web/src/routes/_auth/route.tsx`
+- Create: `apps/web/src/routes/_auth/tasks/index.tsx`（Task 2 为占位页，Task 3 替换）
 - Create: `apps/web/test/features/auth/auth-forms.test.ts`
 - Create: `apps/web/test/features/auth/auth-errors.test.ts`
 - Create: `apps/web/test/features/auth/auth-api.test.ts`
@@ -395,18 +457,23 @@ git commit -m "feat: 搭建前端工程基础与路由骨架"
 
 **Interfaces:**
 
-- Consumes: `@/lib/api-client`（`api`、`request`）、`ApiError`、`@/components/ui/*`、`@/components/layout/app-header`、`@/lib/utils`（`getErrorMessage`）、`@/i18n`、`sonner`
+- Consumes: `better-auth/react`（`createAuthClient`）、`@/lib/api-client`、`ApiError`、`@/components/ui/*`、`@/lib/utils`（`getSafeRedirect`、`toastError`、`toastSuccess`）、`@/i18n`、`sonner`
 - Produces:
+  - `authClient`（`createAuthClient`：`baseURL: env.apiBaseUrl`、`basePath: '/api/auth'`、`credentials: 'include'`、请求拦截设置 `Accept-Language`、`customFetchImpl` 动态取全局 `fetch` 以便测试 stub）
   - `SessionUser { id: string; email: string }`
   - `SignInInput { email: string; password: string }`；`SignUpInput { name: string; email: string; password: string }`
-  - `fetchSession(): Promise<SessionUser | null>`；`signIn(input: SignInInput): Promise<void>`；`signUp(input: SignUpInput): Promise<void>`；`signOut(): Promise<void>`
-  - `resolveAuthErrorMessageKey(error: unknown): string`
-  - `signInFormSchema`、`signUpFormSchema`、`SignInFormValues`、`SignUpFormValues`、`getSafeRedirect(value: string | undefined): string`
+  - `fetchSession(): Promise<SessionUser | null>`；`signIn(input: SignInInput): Promise<void>`；`signUp(input: SignUpInput): Promise<void>`；`signOut(): Promise<void>`（全部经 Better Auth 客户端调用，错误转为 `ApiError`）
+  - `getAuthErrorMessageKey(code: string | undefined): string`
+  - `signInFormSchema`、`signUpFormSchema`、`SignInFormValues`、`SignUpFormValues`
+  - `getSafeRedirect(value: string | undefined, fallback = '/tasks'): string`（位于 `@/lib/utils`，通用站内路径校验）
+  - `toastError(input: unknown): void`、`toastSuccess(messageKey?: TranslationKey): void`（位于 `@/lib/utils`）
+  - `useSafeRedirect()`（位于 `@/hooks/use-safe-redirect.ts`）
   - `isApiErrorStatus(error: unknown, status: number): error is ApiError`
-  - `sessionQueryKey = ['session'] as const`；`sessionQueryOptions`；`useSession()`；`useSignIn()`；`useSignUp()`；`useSignOut()`
-  - 路由：`/login`、`/register`、`/_auth` 守卫布局、`/_auth/` 重定向、`/_auth/tasks/`（占位）
+  - `clearQueryCaches(client: QueryClient, queryKeys: readonly QueryKey[]): Promise<void>`
+  - `sessionQueryKey = ['session'] as const`；`sessionQueryOptions`（`staleTime: 30_000`、`refetchOnWindowFocus: true`）；`useSession()`；`useSignIn()`；`useSignUp()`；`useSignOut()`
+  - 路由：`/`（公开欢迎页）、`/login`、`/register`、`/_auth` 守卫布局、`/_auth/tasks/`（占位，完整路径 `/tasks`）
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `apps/web/test/lib/api-error.test.ts`：
 
@@ -424,26 +491,29 @@ describe('isApiErrorStatus', () => {
 })
 ```
 
-`apps/web/test/features/auth/auth-forms.test.ts`：
+`apps/web/test/features/auth/auth-forms.test.ts`（`getSafeRedirect` 单测已移至 `test/lib/utils.test.ts`，并扩展为任意站内路径 + 路径穿越防护）：
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import { getSafeRedirect, signInFormSchema, signUpFormSchema } from '@/features/auth/auth-forms'
+import { signInFormSchema, signUpFormSchema } from '@/features/auth/auth-forms'
 
 describe('auth forms', () => {
-  it('登录表单校验邮箱格式与密码非空', () => {
-    expect(signInFormSchema.safeParse({ email: '  a@example.com ', password: 'x' }).success).toBe(
-      true,
+  it('登录表单校验邮箱格式与密码非空，并输出去除首尾空白的值', () => {
+    expect(signInFormSchema.parse({ email: '  a@example.com ', password: 'x' }).email).toBe(
+      'a@example.com',
     )
     expect(signInFormSchema.safeParse({ email: 'bad', password: 'x' }).success).toBe(false)
     expect(signInFormSchema.safeParse({ email: 'a@example.com', password: '' }).success).toBe(false)
   })
 
-  it('注册表单要求姓名与 8 位以上密码', () => {
+  it('注册表单要求姓名与 8 位以上密码，并输出去除首尾空白的值', () => {
     expect(
-      signUpFormSchema.safeParse({ name: 'A', email: 'a@example.com', password: '12345678' })
-        .success,
-    ).toBe(true)
+      signUpFormSchema.parse({
+        name: '  A ',
+        email: ' a@example.com ',
+        password: '12345678',
+      }),
+    ).toEqual({ name: 'A', email: 'a@example.com', password: '12345678' })
     expect(
       signUpFormSchema.safeParse({ name: '  ', email: 'a@example.com', password: '12345678' })
         .success,
@@ -454,63 +524,32 @@ describe('auth forms', () => {
     ).toBe(false)
   })
 })
-
-describe('getSafeRedirect', () => {
-  it('仅允许站内 /tasks 路径，拒绝外站与协议相对地址', () => {
-    expect(getSafeRedirect('/tasks')).toBe('/tasks')
-    expect(getSafeRedirect('/tasks/abc?page=2')).toBe('/tasks/abc?page=2')
-    expect(getSafeRedirect(undefined)).toBe('/tasks')
-    expect(getSafeRedirect('https://evil.com')).toBe('/tasks')
-    expect(getSafeRedirect('//evil.com/tasks')).toBe('/tasks')
-    expect(getSafeRedirect('javascript:alert(1)')).toBe('/tasks')
-    expect(getSafeRedirect('/login')).toBe('/tasks')
-  })
-})
 ```
 
 `apps/web/test/features/auth/auth-errors.test.ts`：
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import { resolveAuthErrorMessageKey } from '@/features/auth/auth-errors'
-import { ApiError } from '@/lib/api-error'
+import { getAuthErrorMessageKey } from '@/features/auth/auth-errors'
 
-describe('resolveAuthErrorMessageKey', () => {
-  it('按 Better Auth 业务错误码映射到本地 i18n Key', () => {
-    expect(
-      resolveAuthErrorMessageKey(
-        new ApiError({
-          code: 'INVALID_EMAIL_OR_PASSWORD',
-          status: 401,
-          message: 'Invalid email or password',
-        }),
-      ),
-    ).toBe('auth.error.invalidCredentials')
-    expect(
-      resolveAuthErrorMessageKey(
-        new ApiError({ code: 'USER_ALREADY_EXISTS', status: 422, message: 'exists' }),
-      ),
-    ).toBe('auth.error.emailExists')
-    expect(
-      resolveAuthErrorMessageKey(
-        new ApiError({
-          code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
-          status: 422,
-          message: 'exists',
-        }),
-      ),
-    ).toBe('auth.error.emailExists')
-    expect(
-      resolveAuthErrorMessageKey(
-        new ApiError({ code: 'PASSWORD_TOO_SHORT', status: 400, message: 'short' }),
-      ),
-    ).toBe('auth.error.passwordTooShort')
-    expect(resolveAuthErrorMessageKey(new Error('network'))).toBe('auth.error.failed')
+describe('getAuthErrorMessageKey', () => {
+  it('按 Better Auth 业务错误码映射到本地 i18n Key，未知或缺失错误码回退通用文案', () => {
+    expect(getAuthErrorMessageKey('INVALID_EMAIL_OR_PASSWORD')).toBe(
+      'auth.error.invalidCredentials',
+    )
+    expect(getAuthErrorMessageKey('USER_ALREADY_EXISTS')).toBe('auth.error.emailExists')
+    expect(getAuthErrorMessageKey('USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL')).toBe(
+      'auth.error.emailExists',
+    )
+    expect(getAuthErrorMessageKey('PASSWORD_TOO_SHORT')).toBe('auth.error.passwordTooShort')
+    expect(getAuthErrorMessageKey('HTTP_429')).toBe('auth.error.tooManyRequests')
+    expect(getAuthErrorMessageKey('OTHER')).toBe('auth.error.failed')
+    expect(getAuthErrorMessageKey(undefined)).toBe('auth.error.failed')
   })
 })
 ```
 
-`apps/web/test/features/auth/auth-api.test.ts`：（mock `globalThis.fetch`，返回 `Response`）
+`apps/web/test/features/auth/auth-api.test.ts`：（mock `globalThis.fetch` 返回 Better Auth 原始响应；依赖 `auth-client.ts` 的 `customFetchImpl: (input, init) => fetch(input, init)` 动态取 fetch 才能命中 stub）
 
 ```ts
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -524,15 +563,8 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
-const envelope = (data: unknown) => ({
-  code: 'SUCCESS',
-  messageKey: 'common.ok',
-  message: 'ok',
-  data,
-  timestamp: 1,
-})
-
-function readRequest(call: unknown[]): Request {
+function readRequest(call: unknown[] | undefined): Request {
+  if (!call) throw new Error('fetch 未被调用')
   const [input, init] = call as [RequestInfo | URL, RequestInit | undefined]
   return input instanceof Request ? input : new Request(String(input), init)
 }
@@ -542,43 +574,44 @@ afterEach(() => {
 })
 
 describe('auth-api', () => {
-  it('fetchSession 200 返回用户，401 视为未登录返回 null', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse(envelope({ id: 'u1', email: 'a@b.com' })))
+  it('fetchSession 返回用户，空会话视为未登录返回 null', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse({
+        user: { id: 'u1', email: 'a@b.com' },
+        session: { id: 's1' },
+      }),
+    )
     vi.stubGlobal('fetch', fetchMock)
     await expect(fetchSession()).resolves.toEqual({ id: 'u1', email: 'a@b.com' })
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce(
-        jsonResponse(
-          {
-            code: 'UNAUTHORIZED',
-            messageKey: 'common.unauthorized',
-            message: '未登录',
-            data: null,
-            timestamp: 1,
-          },
-          401,
-        ),
-      ),
+    expect(readRequest(fetchMock.mock.calls[0]).url).toBe(
+      'http://localhost:3000/api/auth/get-session',
     )
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse(null)))
     await expect(fetchSession()).resolves.toBeNull()
   })
 
   it('signIn / signOut 携带 credentials 与 Accept-Language，非包装错误解析为 ApiError', async () => {
+    let receivedRequest: Request | undefined
+    let receivedBody: unknown
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse({ token: 't', user: { id: 'u1' } }))
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(String(input), init)
+        receivedRequest = request
+        receivedBody = await request
+          .clone()
+          .json()
+          .catch(() => null)
+        return jsonResponse({ token: 't', user: { id: 'u1' } })
+      })
     vi.stubGlobal('fetch', fetchMock)
     await signIn({ email: 'a@b.com', password: 'password123' })
-    const request = readRequest(fetchMock.mock.calls[0]!)
-    expect(request.url).toBe('http://localhost:3000/api/auth/sign-in/email')
-    expect(request.method).toBe('POST')
-    expect(request.credentials).toBe('include')
-    expect(request.headers.get('accept-language')).toBeTruthy()
-    await expect(request.clone().json()).resolves.toEqual({
+    expect(receivedRequest?.url).toBe('http://localhost:3000/api/auth/sign-in/email')
+    expect(receivedRequest?.method).toBe('POST')
+    expect(receivedRequest?.credentials).toBe('include')
+    expect(receivedRequest?.headers.get('accept-language')).toBeTruthy()
+    expect(receivedBody).toEqual({
       email: 'a@b.com',
       password: 'password123',
     })
@@ -597,22 +630,23 @@ describe('auth-api', () => {
     await expect(failure).rejects.toMatchObject({
       status: 401,
       code: 'INVALID_EMAIL_OR_PASSWORD',
+      messageKey: 'auth.error.invalidCredentials',
     })
 
     const outMock = vi.fn().mockResolvedValueOnce(jsonResponse({}, 200))
     vi.stubGlobal('fetch', outMock)
     await signOut()
-    expect(readRequest(outMock.mock.calls[0]!).url).toBe('http://localhost:3000/api/auth/sign-out')
+    expect(readRequest(outMock.mock.calls[0]).url).toBe('http://localhost:3000/api/auth/sign-out')
   })
 })
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `pnpm --filter @repo/web test -- test/features/auth test/lib/api-error.test.ts`
 Expected: FAIL，报模块或导出不存在。
 
-- [ ] **Step 3: 实现认证数据层与错误/表单逻辑**
+- [x] **Step 3: 实现认证数据层与错误/表单逻辑**
 
 1. `src/lib/api-error.ts` 追加：
 
@@ -621,51 +655,57 @@ Expected: FAIL，报模块或导出不存在。
      return error instanceof ApiError && error.status === status
    }
    ```
-2. `src/features/auth/auth-api.ts`：
-   - `fetchSession`: `request<SessionUser>('me')`，`isApiErrorStatus(error, 401)` 返回 `null`，其余 rethrow。
-   - `signIn`: `await api.post('auth/sign-in/email', { json: input })`；
-   - `signUp`: `await api.post('auth/sign-up/email', { json: input })`；
-   - `signOut`: `await api.post('auth/sign-out', { json: {} })`。
-   - 这三个函数不解析 Better Auth 的非包装响应（Cookie 为权威），失败时由 `api-client` 的 `toApiError` 转成 `ApiError`（其现有逻辑已能读取顶层 `code`/`message`）。
-3. `src/features/auth/auth-errors.ts`：`resolveAuthErrorMessageKey(error)` 按 `ApiError.code` 映射——`INVALID_EMAIL_OR_PASSWORD → auth.error.invalidCredentials`、`USER_ALREADY_EXISTS` / `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL → auth.error.emailExists`、`PASSWORD_TOO_SHORT → auth.error.passwordTooShort`，其他（含非 ApiError）→ `auth.error.failed`。
-4. `src/features/auth/auth-forms.ts`：
+2. `src/features/auth/auth-client.ts`：用 `better-auth/react` 的 `createAuthClient` 创建 `authClient`，`baseURL: env.apiBaseUrl`、`basePath: '/api/auth'`、`fetchOptions: { credentials: 'include', customFetchImpl: (input, init) => fetch(input, init), onRequest(context) { context.headers.set('Accept-Language', getCurrentLanguage()) } }`（动态取全局 fetch，保证测试中 `vi.stubGlobal('fetch', ...)` 生效）。
+3. `src/features/auth/auth-errors.ts`：`getAuthErrorMessageKey(code)` 按错误码映射——`INVALID_EMAIL_OR_PASSWORD → auth.error.invalidCredentials`、`INVALID_EMAIL → auth.error.invalidEmail`、`EMAIL_NOT_VERIFIED → auth.error.emailNotVerified`、`USER_ALREADY_EXISTS` / `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL → auth.error.emailExists`、`PASSWORD_TOO_SHORT → auth.error.passwordTooShort`、`PASSWORD_TOO_LONG → auth.error.passwordTooLong`、`TOO_MANY_REQUESTS` / `HTTP_429 → auth.error.tooManyRequests`，其他（含缺失错误码）→ `auth.error.failed`。
+4. `src/features/auth/auth-api.ts`：
+   - 内部 `toApiError(error: { code?: string; message?: string; status?: number })`：`status = error.status ?? 500`，`code = typeof error.code === 'string' ? error.code : \`HTTP_${status}\``，`messageKey = getAuthErrorMessageKey(code)`，抛出 `new ApiError({ code, messageKey, message: error.message || translateKey(messageKey), status })`。
+   - `fetchSession`: 调用 `authClient.getSession()`，有 `error` 且 `status === 401` 返回 `null`（其他抛 `toApiError`），无 `data?.user` 返回 `null`，否则返回 `{ id, email }`。
+   - `signIn` / `signUp` / `signOut`: 分别调用 `authClient.signIn.email(input)` / `authClient.signUp.email(input)` / `authClient.signOut()`，有 `error` 则 `throw toApiError(error)`。
+5. `src/features/auth/auth-forms.ts`：
    - `signInFormSchema`: `email` 去空白、非空、`max(254)`、邮箱正则 `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`（错误消息用 `auth.validation.email`）；`password` 非空（`auth.validation.password`）。
    - `signUpFormSchema`: 继承 `signInFormSchema` 的 `email`，加 `name`（trim、1..100，`auth.validation.name`），`password` 覆盖为 8..128（`auth.validation.passwordLength`）。
-   - `getSafeRedirect(value)`: 仅当 `value` 以 `/tasks` 开头且不以 `//` 开头且不以 `/tasks-evil` 之类伪造前缀（用 `value === '/tasks' || value.startsWith('/tasks/') || value.startsWith('/tasks?')`）时返回 `value`，否则返回 `/tasks`。
-   - Zod 4 错误消息可直接写字符串参数（如 `z.string().trim().min(1, 'auth.validation.name')`）。
+   - 导出 `SignInFormValues` / `SignUpFormValues`；Zod 4 错误消息直接写 i18n Key 字符串（如 `z.string().trim().min(1, 'auth.validation.name')`）。
+6. `src/lib/utils.ts`：通用化 `getSafeRedirect(value, fallback = '/tasks')`——拒绝非 `/` 开头、`//` 协议相对地址、反斜杠与控制字符；逐段 `decodeURIComponent` 拦截 `.` / `..` 路径穿越；最后用 `new URL(value, 'http://internal.invalid')` 同源校验兜底，通过后返回 `${pathname}${search}${hash}`。同时提供 `toastError(input)`（字符串 Key 或错误对象：优先 `ApiError.messageKey`，否则 `common.internal_error`）与 `toastSuccess(messageKey = 'common.ok')`。
+7. `src/hooks/use-safe-redirect.ts`：`useSafeRedirect()` 返回 `(redirectTo) => router.history.push(getSafeRedirect(redirectTo))`。
 
-- [ ] **Step 4: 实现认证 hooks、页面与路由守卫**
+- [x] **Step 4: 实现认证 hooks、页面与路由守卫**
 
 1. `src/features/auth/auth-hooks.ts`：
-   - `sessionQueryKey = ['session'] as const`；`sessionQueryOptions = queryOptions({ queryKey: sessionQueryKey, queryFn: fetchSession, staleTime: 0 })`。
-   - `useSession()` 返回 `useQuery(sessionQueryOptions)`（`data` 为 `SessionUser | null | undefined`）。
-   - `useSignIn` / `useSignUp`：`useMutation`，`onSuccess` 调用 `queryClient.invalidateQueries({ queryKey: sessionQueryKey })` 并返回 Promise。
-   - `useSignOut`：`useMutation`，`onSuccess` 执行 `queryClient.setQueryData(sessionQueryKey, null)` 与 `queryClient.removeQueries({ queryKey: ['tasks'] })`。
-2. `src/components/layout/app-header.tsx` 扩展：增加 `<Link to="/tasks">{t('nav.tasks')}</Link>`、当前用户邮箱（`useSession().data?.email`）、保留语言切换图标；右侧增加退出登录按钮（`LogOut` 图标 + `t('auth.signOut')`），点击调用 `useSignOut().mutateAsync()`，成功 `toast.success(t('auth.signOutSuccess'))` 后通过 `useNavigate()` 执行 `navigate({ to: '/login', replace: true })`，失败 `toast.error(getErrorMessage(error))`，pending 时按钮 `disabled`。
-3. `src/routes/login.tsx`：
-   - `validateSearch`: 仅保留 `redirect` 字符串字段；
-   - `beforeLoad`: `ensureQueryData(sessionQueryOptions)`，已有会话则 `throw redirect({ to: '/tasks' })`；
-   - 页面：居中 `Card`，标题/副标题 `auth.login.title/subtitle`，字段 `email`、`password`，`useForm({ resolver: zodResolver(signInFormSchema), defaultValues: { email: '', password: '' } })`；提交时 trim `email` 后调用 `signIn.mutateAsync`，成功后 `const router = useRouter(); router.history.push(getSafeRedirect(search.redirect))`；失败 `toast.error(t(resolveAuthErrorMessageKey(error)))`；提交按钮在 `isSubmitting || mutation.isPending` 时 `disabled` 并显示 `Loader2` 旋转图标；底部链接到 `/register` 并透传 `search={{ redirect: search.redirect }}`。
-4. `src/routes/register.tsx`：结构同上，字段 `name`、`email`、`password`，使用 `signUpFormSchema` 与 `useSignUp`，成功后跳转目标同样使用 `getSafeRedirect(search.redirect)`（默认 `/tasks`），链接回 `/login` 透传 `redirect`。
-5. `src/routes/_auth.tsx`：
+   - `sessionQueryKey = ['session'] as const`；`sessionQueryOptions = queryOptions({ queryKey: sessionQueryKey, queryFn: fetchSession, staleTime: 30_000, refetchOnWindowFocus: true })`；
+   - `PRIVATE_QUERY_KEYS = [['tasks']]` 登记用户私有查询缓存，供退出登录统一清理；
+   - `useSession()` 返回 `useQuery(sessionQueryOptions)`（`data` 为 `SessionUser | null | undefined`）；
+   - `useSignIn` / `useSignUp`：`useMutation`，`onSuccess: () => queryClient.query({ ...sessionQueryOptions, staleTime: 0 })`，主动拉取新会话写入缓存，避免路由守卫读到旧的 `null`；
+   - `useSignOut`：`useMutation`，`onSuccess` 先 `queryClient.setQueryData(sessionQueryKey, null)`，再 `await clearQueryCaches(queryClient, PRIVATE_QUERY_KEYS)`。
+2. `src/components/layout/`：
+   - `app-header.tsx`：品牌链接 `/`、已登录显示 `/tasks` 导航，右侧按 `useSession()` 状态渲染骨架屏 / `UserMenu` / 登录注册按钮；移动端 `flex-wrap` 不溢出；
+   - `language-switch.tsx`：`Languages` 图标按钮，`aria-label={t('language.switch')}`；
+   - `user-menu.tsx`：展示用户邮箱、退出按钮（`LogOut` + `t('auth.signOut')`），点击 `signOutMutation.mutateAsync()`，成功 `toastSuccess('auth.signOutSuccess')` 并 `navigate({ to: '/login', replace: true })`，失败 `toastError(error)`，pending 时禁用。
+3. 登录/注册页面拆分为 `features/auth/components/`：`auth-page-layout.tsx`（`AppHeader` + 居中 `Card`）、`auth-field.tsx`（`Label` + `Input` + 错误文案，`registration` 透传 RHF `register`）、`sign-in-form.tsx`、`sign-up-form.tsx`；提交按钮 `disabled={formState.isSubmitting || mutation.isPending}` 并显示 `Loader2`；成功后 `useSafeRedirect()(redirectTo)`，失败 `toastError(error)`。
+4. `src/routes/login.tsx` / `register.tsx`：
+   - `validateSearch` 仅保留 `redirect?: string`；
+   - `beforeLoad` 用 `await context.queryClient.query(sessionQueryOptions)`，已有会话则 `throw redirect({ to: '/tasks' })`；
+   - 路由组件只读取 `Route.useSearch()` 并渲染 `SignInForm` / `SignUpForm`，底部互跳链接透传 `search={{ redirect: redirectTo }}`。
+5. `src/routes/_auth/route.tsx`：
 
    ```ts
-   beforeLoad: async ({ context, location }) => {
-     const user = await context.queryClient.ensureQueryData(sessionQueryOptions)
-     if (!user) {
-       throw redirect({ to: '/login', search: { redirect: location.href } })
-     }
-   }
+   export const Route = createFileRoute('/_auth')({
+     beforeLoad: async ({ context, location }) => {
+       const user = await context.queryClient.query(sessionQueryOptions)
+       if (!user) {
+         throw redirect({ to: '/login', search: { redirect: location.href } })
+       }
+     },
+     component: AuthLayout,
+   })
    ```
 
-   component 渲染 `<AppShell><Outlet /></AppShell>`。
-6. `src/routes/_auth.index.tsx`：`beforeLoad: () => { throw redirect({ to: '/tasks' }) }`，`component: () => null`。
-7. `src/routes/_auth.tasks.index.tsx` 占位：`createFileRoute('/_auth/tasks/')`，渲染 `t('nav.tasks')` 标题。
-8. 删除 `src/routes/index.tsx`。
+   `AuthLayout` 渲染 `<AppShell><Outlet /></AppShell>`。
+6. `src/routes/_auth/tasks/index.tsx` 占位：`createFileRoute('/_auth/tasks/')`，渲染 `t('nav.tasks')` 标题（Task 3 替换）。
+7. `src/routes/index.tsx` 替换为公开欢迎页：`useSession()` 判断登录态，已登录显示进入 `/tasks` 按钮，未登录显示注册/登录入口，并展示产品特性卡片（`welcome.*` 文案）；不再删除该路由，也没有 `_auth.index` 重定向路由。
 
-- [ ] **Step 5: 补充语言包**
+- [x] **Step 5: 补充语言包**
 
-在 `zh-CN.json` / `en-US.json` 增加 `auth` 命名空间（结构完全一致）：
+在 `zh-CN.json` / `en-US.json` 增加 `auth` 命名空间与 `welcome` 命名空间（结构完全一致；实际文件还包含 `auth.error.invalidEmail` / `emailNotVerified` / `passwordTooLong` / `tooManyRequests` 及 `welcome.*`，以当前 `locales/*.json` 为准）：
 
 | Key                              | zh-CN                   | en-US                                       |
 | -------------------------------- | ----------------------- | ------------------------------------------- |
@@ -695,22 +735,24 @@ Expected: FAIL，报模块或导出不存在。
 
 页面表单字段错误显示 `t(errors.<field>.message)`（Zod 消息为 i18n Key）。
 
-- [ ] **Step 6: 运行测试、重新生成路由树、构建与类型检查**
+- [x] **Step 6: 运行测试、重新生成路由树、构建与类型检查**
 
 Run:
 `pnpm --filter @repo/web test && pnpm --filter @repo/web build && pnpm --filter @repo/web typecheck`
-Expected: 测试全部 PASS；`routeTree.gen.ts` 更新包含 `/login`、`/register`、`/_auth`、`/_auth/`、`/_auth/tasks/`；typecheck 0 error。
+Expected: 测试全部 PASS；`routeTree.gen.ts` 更新包含 `/`、`/login`、`/register`、`/_auth`、`/_auth/tasks/`；typecheck 0 error。
 
-- [ ] **Step 7: 格式化与 lint**
+- [x] **Step 7: 格式化与 lint**
 
 Run: `pnpm exec biome check --write apps/web && pnpm lint`
 Expected: 0 error。
 
-- [ ] **Step 8: Commit（等待用户确认后再执行）**
+- [x] **Step 8: Commit（已完成）**
+
+已提交：`f335099 feat: 实现登录注册与路由守卫`（无需再次提交）。
 
 ```bash
 git add apps/web/src apps/web/test
-git commit -m "feat: 实现前端身份认证页面与路由守卫"
+git commit -m "feat: 实现登录注册与路由守卫"
 ```
 
 ---
@@ -729,14 +771,14 @@ git commit -m "feat: 实现前端身份认证页面与路由守卫"
 - Create: `apps/web/src/features/tasks/components/task-filters.tsx`
 - Create: `apps/web/src/features/tasks/components/task-card.tsx`
 - Create: `apps/web/src/features/tasks/components/task-pagination.tsx`
-- Modify: `apps/web/src/routes/_auth.tasks.index.tsx`（替换占位页为完整列表页）
+- Modify: `apps/web/src/routes/_auth/tasks/index.tsx`（替换占位页为完整列表页）
 - Create: `apps/web/test/features/tasks/task-query.test.ts`
 - Create: `apps/web/test/features/tasks/task-api.test.ts`
 - Create: `apps/web/test/features/tasks/task-format.test.ts`
 
 **Interfaces:**
 
-- Consumes: `@repo/shared`（`TaskDto`、`Paginated`、`TaskListQuery`、`taskListQuerySchema`、`TASK_STATUSES`、`TASK_PRIORITIES`、`TaskStatus`、`TaskPriority`）、`@/lib/api-client`（`request`）、`@/lib/utils`（`getErrorMessage`）、Task 1 UI 组件、Task 2 守卫布局
+- Consumes: `@repo/shared`（`TaskDto`、`Paginated`、`TaskListQuery`、`taskListQuerySchema`、`TASK_STATUSES`、`TASK_PRIORITIES`、`TaskStatus`、`TaskPriority`）、`@/lib/api-client`（`request`）、`@/lib/api-error`（`ApiError`）、`@/lib/utils`（`toastError`）、`@/hooks/use-language`、Task 1 UI 组件、Task 2 守卫布局
 - Produces:
   - `DEFAULT_TASK_LIST_QUERY: TaskListQuery`；`parseTaskListSearch(search: Record<string, unknown>): TaskListQuery`
   - `toTaskListSearchParams(query: TaskListQuery): URLSearchParams`；`listTasks(query: TaskListQuery): Promise<Paginated<TaskDto>>`
@@ -872,12 +914,12 @@ Expected: FAIL，报模块不存在。
    - 响应式：`flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end`，每个控件有 `Label` + `aria-label`。
 7. `components/task-card.tsx`：props `{ task: TaskDto }`。卡片内标题为 `<Link to="/tasks/$taskId" params={{ taskId: task.id }}>`；展示 `TaskStatusBadge`、`TaskPriorityBadge`、截止时间（`formatDueDate(task.dueAt, language) ?? t('tasks.dueDate.none')`，使用 `useLanguage()`）；布局 `flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between`。
 8. `components/task-pagination.tsx`：props `{ page: number; pageSize: number; total: number; onPageChange: (page: number) => void }`；`totalPages = Math.max(1, Math.ceil(total / pageSize))`；`total === 0` 时返回 `null`；展示 `t('tasks.pagination.total', { total })`、`t('tasks.pagination.pageInfo', { page, totalPages })`；上一页/下一页按钮（`ChevronLeft`/`ChevronRight`，禁用越界）。
-9. `routes/_auth.tasks.index.tsx` 列表页：
+9. `routes/_auth/tasks/index.tsx` 列表页（替换 Task 2 占位内容）：
    - `validateSearch: parseTaskListSearch`；`createFileRoute('/_auth/tasks/')`；
    - `const search = Route.useSearch()`；`updateSearch(patch)` 调用 `navigate({ to: '/tasks', search: (prev) => ({ ...prev, ...patch }), replace: true })`（传参时保持 typed search 完整）；
    - 使用 `useTaskList(search)`；`const { language } = useLanguage()`；
    - 头部：`h1` `t('tasks.title')` + 描述 `t('tasks.description')`；
-   - `TaskFilters`；查询状态：`isPending` 渲染 3 个 `Skeleton` 卡片；`isError` 渲染错误 `Card`（标题 `t('tasks.loadError')` + `getErrorMessage(error)` + 重试按钮 `t('common.retry')` 调 `refetch()`）；`data.items.length === 0` 渲染空态（有筛选条件时提示 `t('tasks.empty.filtered')` 并给重置按钮；否则 `t('tasks.empty.title')` + `t('tasks.empty.hint')`）；否则渲染 `TaskCard` 列表（`space-y-3`）与 `TaskPagination`（`onPageChange: (page) => updateSearch({ page })`）；`isFetching && !isPending` 时在列表区域显示轻微 opacity/加载提示可选。
+   - `TaskFilters`；查询状态：`isPending` 渲染 3 个 `Skeleton` 卡片；`isError` 渲染错误 `Card`（标题 `t('tasks.loadError')` + 错误文案 `error instanceof ApiError ? error.message : t('common.internal_error')` + 重试按钮 `t('common.retry')` 调 `refetch()`）；`data.items.length === 0` 渲染空态（有筛选条件时提示 `t('tasks.empty.filtered')` 并给重置按钮；否则 `t('tasks.empty.title')` + `t('tasks.empty.hint')`）；否则渲染 `TaskCard` 列表（`space-y-3`）与 `TaskPagination`（`onPageChange: (page) => updateSearch({ page })`）；`isFetching && !isPending` 时在列表区域显示轻微 opacity/加载提示可选。
 10. 补充语言包（`zh-CN.json` / `en-US.json` 新增 `tasks` 命名空间，两语言结构一致）：
 
 | Key                           | zh-CN                             | en-US                             |
@@ -947,13 +989,13 @@ git commit -m "feat: 实现任务列表筛选搜索与分页"
 - Modify: `apps/web/src/features/tasks/task-api.ts`（新增 `createTask`、`updateTask`）
 - Modify: `apps/web/src/features/tasks/task-hooks.ts`（新增 `useCreateTask`、`useUpdateTask`）
 - Create: `apps/web/src/features/tasks/components/task-form-dialog.tsx`
-- Modify: `apps/web/src/routes/_auth.tasks.index.tsx`（头部增加“新建任务”按钮与创建弹窗）
+- Modify: `apps/web/src/routes/_auth/tasks/index.tsx`（头部增加“新建任务”按钮与创建弹窗）
 - Create: `apps/web/test/features/tasks/task-form.test.ts`
 - Modify: `apps/web/test/features/tasks/task-api.test.ts`
 
 **Interfaces:**
 
-- Consumes: `@repo/shared`（`TaskDto`、`TaskStatus`、`TaskPriority`、`TASK_STATUSES`、`TASK_TITLE_MAX_LENGTH`、`TASK_DESCRIPTION_MAX_LENGTH`、`createTaskSchema`、`updateTaskSchema`、`CreateTaskInput`、`UpdateTaskInput`、`canTransitionTaskStatus`）、`taskKeys`、`request`、UI 组件（`Dialog`、`Input`、`Textarea`、`Select`、`Label`、`Button`）、`getErrorMessage`、`sonner`
+- Consumes: `@repo/shared`（`TaskDto`、`TaskStatus`、`TaskPriority`、`TASK_STATUSES`、`taskStatusSchema`、`taskPrioritySchema`、`TASK_TITLE_MAX_LENGTH`、`TASK_DESCRIPTION_MAX_LENGTH`、`createTaskSchema`、`updateTaskSchema`、`CreateTaskInput`、`UpdateTaskInput`、`canTransitionTaskStatus`）、`taskKeys`、`request`、UI 组件（`Dialog`、`Input`、`Textarea`、`Select`、`Label`、`Button`）、`toastSuccess` / `toastError`（`@/lib/utils`）
 - Produces:
   - `taskFormSchema`、`TaskFormValues { title: string; description: string; status: TaskStatus; priority: TaskPriority; dueAt: string }`、`emptyTaskFormValues`
   - `taskToFormValues(task: TaskDto): TaskFormValues`
@@ -1183,9 +1225,9 @@ Expected: FAIL，报 `task-form` 或 `createTask`/`updateTask` 不存在。
 1. `components/task-form-dialog.tsx`：
    - `const isEdit = task !== undefined`；`useForm<TaskFormValues>({ resolver: zodResolver(taskFormSchema), defaultValues: task ? taskToFormValues(task) : emptyTaskFormValues })`；当 `open` 或 `task` 变化时 `reset(...)`。
    - 状态选项：创建用 `TASK_STATUSES`，编辑用 `getAllowedStatusOptions(task.status)`；`description` 用 `Textarea`，`dueAt` 用 `<Input type="datetime-local" />`。
-   - 提交：`await (task ? updateMutation.mutateAsync({ id: task.id, input: toUpdateTaskInput(values) }) : createMutation.mutateAsync(toCreateTaskInput(values)))`；成功 `toast.success(t(task ? 'tasks.toast.updated' : 'tasks.toast.created'))` 并 `onOpenChange(false)`；失败 `toast.error(getErrorMessage(error))`（保留弹窗以便重试）；提交按钮 `disabled={isSubmitting || isPending}` 并显示 `Loader2` 图标；取消按钮使用 `DialogClose`；必须包含 `DialogTitle`（`tasks.form.createTitle` / `tasks.form.editTitle`）与 `DialogDescription`（`t('tasks.form.dialogHint')`）以满足 Radix 无障碍要求。
+   - 提交：`await (task ? updateMutation.mutateAsync({ id: task.id, input: toUpdateTaskInput(values) }) : createMutation.mutateAsync(toCreateTaskInput(values)))`；成功 `toastSuccess(task ? 'tasks.toast.updated' : 'tasks.toast.created')` 并 `onOpenChange(false)`；失败 `toastError(error)`（保留弹窗以便重试，按 `ApiError.messageKey` 本地翻译，409 等后端业务错误同样适用）；提交按钮 `disabled={isSubmitting || isPending}` 并显示 `Loader2` 图标；取消按钮使用 `DialogClose`；必须包含 `DialogTitle`（`tasks.form.createTitle` / `tasks.form.editTitle`）与 `DialogDescription`（`t('tasks.form.dialogHint')`）以满足 Radix 无障碍要求。
    - 所有字段错误 `t(errors.<field>.message)`。
-2. `routes/_auth.tasks.index.tsx`：头部右侧增加 `Button`（`Plus` 图标 + `t('tasks.form.createTitle')`），`useState(false)` 控制创建弹窗；渲染 `<TaskFormDialog open={createOpen} onOpenChange={setCreateOpen} />`；空态提示引导点击该按钮。创建成功后列表自动刷新（createdAt desc 新任务在最前）。
+2. `routes/_auth/tasks/index.tsx`：头部右侧增加 `Button`（`Plus` 图标 + `t('tasks.form.createTitle')`），`useState(false)` 控制创建弹窗；渲染 `<TaskFormDialog open={createOpen} onOpenChange={setCreateOpen} />`；空态提示引导点击该按钮。创建成功后列表自动刷新（createdAt desc 新任务在最前）。
 
 - [ ] **Step 5: 运行测试、构建与类型检查**
 
@@ -1216,12 +1258,12 @@ git commit -m "feat: 实现任务创建与编辑表单"
 - Modify: `apps/web/src/features/tasks/task-hooks.ts`（新增 `useTask`、`useDeleteTask`）
 - Create: `apps/web/src/features/tasks/components/task-status-select.tsx`
 - Create: `apps/web/src/features/tasks/components/task-delete-dialog.tsx`
-- Create: `apps/web/src/routes/_auth.tasks.$taskId.tsx`
+- Create: `apps/web/src/routes/_auth/tasks/$taskId.tsx`
 - Modify: `apps/web/test/features/tasks/task-api.test.ts`
 
 **Interfaces:**
 
-- Consumes: `@repo/shared`（`TaskDto`、`TaskStatus`）、`getAllowedStatusOptions`、`TaskFormDialog`、`useUpdateTask`、`taskKeys`、`isApiErrorStatus`、`getErrorMessage`、`TaskStatusBadge`、`TaskPriorityBadge`、`formatDueDate`、`formatDateTime`、`useLanguage`
+- Consumes: `@repo/shared`（`TaskDto`、`TaskStatus`）、`getAllowedStatusOptions`、`TaskFormDialog`、`useUpdateTask`、`taskKeys`、`isApiErrorStatus`、`ApiError`、`toastSuccess` / `toastError`、`TaskStatusBadge`、`TaskPriorityBadge`、`formatDueDate`、`formatDateTime`、`useLanguage`
 - Produces:
   - `getTask(id: string): Promise<TaskDto>`；`removeTask(id: string): Promise<void>`
   - `useTask(id: string)`；`useDeleteTask()`（variables `string`，成功移除详情缓存并刷新列表）
@@ -1275,7 +1317,7 @@ Expected: FAIL，报 `getTask` / `removeTask` 未导出。
 2. `task-hooks.ts` 追加：
    - `useTask(id)`: `useQuery({ queryKey: taskKeys.detail(id), queryFn: () => getTask(id) })`；
    - `useDeleteTask`: `useMutation({ mutationFn: removeTask, onSuccess: (_data, id) => { queryClient.removeQueries({ queryKey: taskKeys.detail(id) }); return queryClient.invalidateQueries({ queryKey: taskKeys.lists() }) } })`。
-3. `components/task-status-select.tsx`：props `{ task: TaskDto }`；`const mutation = useUpdateTask()`；`const options = getAllowedStatusOptions(task.status)`；`<Select value={task.status} disabled={mutation.isPending} aria-label={t('tasks.detail.status')} onChange={...}>`，选项仅渲染 `options` 并翻译 `t('tasks.status.<option>')`；`onChange` 若 `next === task.status` 直接返回，否则 `mutation.mutateAsync({ id: task.id, input: { status: next } })`，成功 `toast.success(t('tasks.toast.statusUpdated'))`，失败 `toast.error(getErrorMessage(error))`（含 409 后端 message）；状态展示不回滚为乐观值（等待服务端响应后再更新缓存）。
+3. `components/task-status-select.tsx`：props `{ task: TaskDto }`；`const mutation = useUpdateTask()`；`const options = getAllowedStatusOptions(task.status)`；`<Select value={task.status} disabled={mutation.isPending} aria-label={t('tasks.detail.status')} onChange={...}>`，选项仅渲染 `options` 并翻译 `t('tasks.status.<option>')`；`onChange` 若 `next === task.status` 直接返回，否则 `mutation.mutateAsync({ id: task.id, input: { status: next } })`，成功 `toastSuccess('tasks.toast.statusUpdated')`，失败 `toastError(error)`（按 409 后端 `messageKey` 本地翻译展示）；状态展示不回滚为乐观值（等待服务端响应后再更新缓存）。
 4. 补充语言包（两语言同步）：
 
 | Key                          | zh-CN                                       | en-US                                                                 |
@@ -1300,12 +1342,12 @@ Expected: FAIL，报 `getTask` / `removeTask` 未导出。
 
 - [ ] **Step 4: 实现删除弹窗与任务详情页**
 
-1. `components/task-delete-dialog.tsx`：使用 `Dialog` 展示标题 `tasks.delete.title`、说明 `t('tasks.delete.description', { title: task.title })`；确认按钮 `variant="destructive"`，pending 时 `disabled` 并显示 `Loader2`；点击调用 `useDeleteTask().mutateAsync(task.id)`，成功 `toast.success(t('tasks.toast.deleted'))`、`onOpenChange(false)`、通过 `useNavigate()` 执行 `navigate({ to: '/tasks' })`；失败 `toast.error(getErrorMessage(error))` 保持弹窗。`DialogDescription` 必填以满足无障碍。
-2. `routes/_auth.tasks.$taskId.tsx`：
+1. `components/task-delete-dialog.tsx`：使用 `Dialog` 展示标题 `tasks.delete.title`、说明 `t('tasks.delete.description', { title: task.title })`；确认按钮 `variant="destructive"`，pending 时 `disabled` 并显示 `Loader2`；点击调用 `useDeleteTask().mutateAsync(task.id)`，成功 `toastSuccess('tasks.toast.deleted')`、`onOpenChange(false)`、通过 `useNavigate()` 执行 `navigate({ to: '/tasks' })`；失败 `toastError(error)` 保持弹窗。`DialogDescription` 必填以满足无障碍。
+2. `routes/_auth/tasks/$taskId.tsx`：
    - `createFileRoute('/_auth/tasks/$taskId')`；`const { taskId } = Route.useParams()`；
    - `useTask(taskId)` 返回 `{ data, isPending, isError, error, refetch }`；`useLanguage()`；`useState` 控制 `editOpen` / `deleteOpen`；
    - `isPending`：详情骨架屏；
-   - `isError`：`isApiErrorStatus(error, 404)` 展示 `t('tasks.detail.notFound')` + 返回列表链接；其他错误展示 `t('tasks.loadError')` + `getErrorMessage(error)` + 重试按钮；
+   - `isError`：`isApiErrorStatus(error, 404)` 展示 `t('tasks.detail.notFound')` + 返回列表链接；其他错误展示 `t('tasks.loadError')` + `error instanceof ApiError ? error.message : t('common.internal_error')` + 重试按钮；
    - 成功：顶部返回链接（`ArrowLeft` + `t('tasks.detail.back')`）；标题 `h1` + `TaskStatusBadge` + `TaskPriorityBadge`；右侧操作按钮 `编辑`（`Pencil` 图标，打开 `TaskFormDialog` 并传入 `task`）与 `删除`（`Trash2` 图标，打开 `TaskDeleteDialog`）；
    - `Card` 内容：描述（`whitespace-pre-wrap`，空值展示 `tasks.detail.noDescription`）；`TaskStatusSelect` 状态切换；优先级徽章；截止时间 `formatDueDate(task.dueAt, language) ?? t('tasks.dueDate.none')`；创建时间/更新时间 `formatDateTime(..., language)`；布局在移动端单列堆叠、`sm:grid-cols-2` 展示字段；
    - 弹窗：`<TaskFormDialog open={editOpen} onOpenChange={setEditOpen} task={task} />`（更新成功后 `useUpdateTask` 已回填详情缓存）；`<TaskDeleteDialog task={task} open={deleteOpen} onOpenChange={setDeleteOpen} />`。
@@ -1346,7 +1388,7 @@ git commit -m "feat: 实现任务详情状态切换与删除"
 
 检查并仅在发现违规时修复：
 
-- `features/*` 只通过 `@/lib/api-client` 发请求，无直接 `fetch` / `ky` 调用；无 `useEffect` 数据请求；无 `any` 与无类型断言绕过。
+- `features/*` 业务请求只通过 `@/lib/api-client` 发出，认证操作只通过 `features/auth/auth-client.ts` 的 Better Auth 客户端发出；无直接 `fetch` / `ky` 调用；无 `useEffect` 数据请求；无 `any` 与无类型断言绕过。
 - 页面与组件无硬编码用户可见文案；中英文 locale Key 完全一致（`pnpm --filter @repo/web test` 的 locales 测试通过）。
 - 所有表单提交按钮在 pending 时禁用；请求失败均有 toast 或错误态提示。
 - 未引入非白名单依赖或未使用的库（尤其确认未安装 zustand / motion / recharts 等未用依赖）；`git diff --stat` 检查是否误改后端或 `packages/db`。
