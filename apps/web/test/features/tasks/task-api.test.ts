@@ -2,7 +2,9 @@ import type { TaskDto } from '@repo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createTask,
+  getTask,
   listTasks,
+  removeTask,
   toTaskListSearchParams,
   updateTask,
 } from '@/features/tasks/task-api'
@@ -116,4 +118,31 @@ it('createTask / updateTask 发送正确的方法、路径与 JSON 体，并解�
     status: 409,
     message: '任务状态不能从 completed 变为 todo',
   })
+})
+
+it('getTask / removeTask 请求正确路径与方法', async () => {
+  const task = {
+    id: 't1',
+    userId: 'u1',
+    title: '详情任务',
+    description: null,
+    status: 'todo',
+    priority: 'medium',
+    dueAt: null,
+    createdAt: '2026-12-19T10:00:00.000Z',
+    updatedAt: '2026-12-19T10:00:00.000Z',
+  }
+  const getMock = vi.fn().mockResolvedValueOnce(envelope(task))
+  vi.stubGlobal('fetch', getMock)
+  await expect(getTask('t1')).resolves.toEqual(task)
+  const getRequest = readRequest(getMock.mock.calls[0])
+  expect(getRequest.method).toBe('GET')
+  expect(getRequest.url).toBe('http://localhost:3000/api/tasks/t1')
+
+  const deleteMock = vi.fn().mockResolvedValueOnce(envelope(null))
+  vi.stubGlobal('fetch', deleteMock)
+  await expect(removeTask('t1')).resolves.toBeUndefined()
+  const deleteRequest = readRequest(deleteMock.mock.calls[0])
+  expect(deleteRequest.method).toBe('DELETE')
+  expect(deleteRequest.url).toBe('http://localhost:3000/api/tasks/t1')
 })

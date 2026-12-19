@@ -151,7 +151,28 @@
     },
     "toast": {
       "created": "Task created",
-      "updated": "Task updated"
+      "updated": "Task updated",
+      "deleted": "Task deleted",
+      "statusUpdated": "Status updated"
+    },
+    "detail": {
+      "title": "Task details",
+      "back": "Back to tasks",
+      "notFound": "Task not found or unavailable",
+      "description": "Description",
+      "noDescription": "No description",
+      "status": "Status",
+      "priority": "Priority",
+      "dueDate": "Due date",
+      "createdAt": "Created at",
+      "updatedAt": "Updated at",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "delete": {
+      "title": "Delete task",
+      "description": "Are you sure you want to delete \"{{title}}\"? This cannot be undone.",
+      "confirm": "Delete"
     }
   },
   "task": {

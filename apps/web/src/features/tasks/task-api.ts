@@ -33,3 +33,11 @@ export function createTask(input: CreateTaskInput): Promise<TaskDto> {
 export function updateTask(id: string, input: UpdateTaskInput): Promise<TaskDto> {
   return request<TaskDto>(`tasks/${encodeURIComponent(id)}`, { method: 'PATCH', json: input })
 }
+
+export function getTask(id: string): Promise<TaskDto> {
+  return request<TaskDto>(`tasks/${encodeURIComponent(id)}`)
+}
+
+export async function removeTask(id: string): Promise<void> {
+  await request<null>(`tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
