@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable, Logger } from '@nestjs/common'
 import {
   type ActivityDto,
   type ActivityListQuery,
@@ -18,6 +18,7 @@ import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
+import { TaskCacheService } from '../cache/task-cache.service.js'
 import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
 import { ProjectRepository } from './project.repository.js'
 import type { ProjectMemberRow } from './project-member.repository.js'
@@ -57,10 +58,13 @@ function toUpdateRecord(input: UpdateProjectInput): UpdateProjectRecord {
 
 @Injectable()
 export class ProjectService {
+  private readonly logger = new Logger(ProjectService.name)
+
   constructor(
     private readonly repository: ProjectRepository,
     private readonly memberRepository: ProjectMemberRepository,
     private readonly activityRepository: ActivityRepository,
+    private readonly taskCache: TaskCacheService,
   ) {}
 
   async create(userId: string, input: CreateProjectInput): Promise<ProjectDto> {
@@ -126,6 +130,20 @@ export class ProjectService {
     return (await this.repository.findRole(projectId, userId)) !== null
   }
 
+  async listMemberIds(projectId: string): Promise<string[]> {
+    return this.memberRepository.listUserIdsByProject(projectId)
+  }
+
+  private async invalidateTaskCaches(userIds: string[]): Promise<void> {
+    try {
+      await this.taskCache.invalidateUsers(userIds)
+    } catch (error) {
+      this.logger.warn(
+        `任务缓存失效失败: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
+
   private async requireOwner(projectId: string, userId: string): Promise<ProjectWithRoleRow> {
     const project = await this.repository.findVisibleById(projectId, userId)
     if (!project) {
@@ -153,10 +171,13 @@ export class ProjectService {
 
   async remove(userId: string, id: string): Promise<void> {
     await this.requireOwner(id, userId)
+    // 删除前读取成员列表，删除会级联清理 project_member
+    const memberIds = await this.memberRepository.listUserIdsByProject(id)
     const deleted = await this.repository.deleteById(id)
     if (!deleted) {
       throw this.projectNotFound()
     }
+    await this.invalidateTaskCaches(memberIds)
   }
 
   async listMembers(userId: string, projectId: string): Promise<ProjectMemberDto[]> {
@@ -184,6 +205,7 @@ export class ProjectService {
         HttpStatus.CONFLICT,
       )
     }
+    await this.invalidateTaskCaches([target.id])
     return {
       projectId: inserted.projectId,
       userId: inserted.userId,
@@ -207,6 +229,14 @@ export class ProjectService {
     const removed = await this.memberRepository.removeMember(projectId, targetUserId)
     if (!removed) {
       throw this.projectMemberNotFound()
+    }
+    try {
+      const remaining = await this.memberRepository.listUserIdsByProject(projectId)
+      await this.taskCache.invalidateUsers([targetUserId, ...remaining])
+    } catch (error) {
+      this.logger.warn(
+        `任务缓存失效失败: ${error instanceof Error ? error.message : String(error)}`,
+      )
     }
   }
 

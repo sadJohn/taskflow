@@ -59,7 +59,7 @@ export function resolveTasksTestDatabaseUrl(rawUrl: string | undefined): string 
   return resolveScopedTestDatabaseUrl(rawUrl, 'tasks')
 }
 
-function loadTestDatabaseUrl(scope: string): string {
+export function loadScopedTestDatabaseUrl(scope: string): string {
   if (existsSync(envPath)) {
     process.loadEnvFile(envPath)
   }
@@ -67,11 +67,11 @@ function loadTestDatabaseUrl(scope: string): string {
 }
 
 export function loadTasksTestDatabaseUrl(): string {
-  return loadTestDatabaseUrl('tasks')
+  return loadScopedTestDatabaseUrl('tasks')
 }
 
 export function loadProjectsTestDatabaseUrl(): string {
-  return loadTestDatabaseUrl('projects')
+  return loadScopedTestDatabaseUrl('projects')
 }
 
 async function withAdminClient<T>(
@@ -110,18 +110,26 @@ async function recreateTestDatabase(connectionString: string): Promise<void> {
   })
 }
 
-export async function dropTasksTestDatabase(connectionString: string): Promise<void> {
+export async function dropScopedTestDatabase(connectionString: string): Promise<void> {
   await dropTestDatabase(connectionString)
+}
+
+export async function recreateScopedTestDatabase(connectionString: string): Promise<void> {
+  await recreateTestDatabase(connectionString)
+}
+
+export async function dropTasksTestDatabase(connectionString: string): Promise<void> {
+  await dropScopedTestDatabase(connectionString)
 }
 
 export async function recreateTasksTestDatabase(connectionString: string): Promise<void> {
-  await recreateTestDatabase(connectionString)
+  await recreateScopedTestDatabase(connectionString)
 }
 
 export async function dropProjectsTestDatabase(connectionString: string): Promise<void> {
-  await dropTestDatabase(connectionString)
+  await dropScopedTestDatabase(connectionString)
 }
 
 export async function recreateProjectsTestDatabase(connectionString: string): Promise<void> {
-  await recreateTestDatabase(connectionString)
+  await recreateScopedTestDatabase(connectionString)
 }

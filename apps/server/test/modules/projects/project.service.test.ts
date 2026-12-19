@@ -5,6 +5,7 @@ import type {
   ActivityRepository,
   ActivityWithActorRow,
 } from '../../../src/modules/activities/activity.repository.js'
+import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type {
   CreateProjectRecord,
   ProjectRepository,
@@ -28,7 +29,9 @@ const {
   findUserByEmailMock,
   addMemberMock,
   removeMemberMock,
+  listUserIdsByProjectMock,
   listActivitiesByProjectMock,
+  invalidateUsersMock,
 } = vi.hoisted(() => ({
   createWithOwnerMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
@@ -40,7 +43,9 @@ const {
   findUserByEmailMock: vi.fn(),
   addMemberMock: vi.fn(),
   removeMemberMock: vi.fn(),
+  listUserIdsByProjectMock: vi.fn(),
   listActivitiesByProjectMock: vi.fn(),
+  invalidateUsersMock: vi.fn(),
 }))
 
 const repository = {
@@ -56,11 +61,22 @@ const memberRepository = {
   findUserByEmail: findUserByEmailMock,
   addMember: addMemberMock,
   removeMember: removeMemberMock,
+  listUserIdsByProject: listUserIdsByProjectMock,
 } as unknown as ProjectMemberRepository
 const activityRepository = {
   listByProject: listActivitiesByProjectMock,
 } as unknown as ActivityRepository
-const service = new ProjectService(repository, memberRepository, activityRepository)
+const taskCache = {
+  invalidateUsers: invalidateUsersMock,
+} as unknown as TaskCacheService
+const service = new ProjectService(repository, memberRepository, activityRepository, taskCache)
+
+beforeEach(() => {
+  invalidateUsersMock.mockReset()
+  listUserIdsByProjectMock.mockReset()
+  invalidateUsersMock.mockResolvedValue(undefined)
+  listUserIdsByProjectMock.mockResolvedValue([])
+})
 
 const baseRow: ProjectWithRoleRow = {
   id: 'p1',
@@ -299,6 +315,24 @@ describe('ProjectService.remove', () => {
     expect(deleteByIdMock).toHaveBeenCalledWith('p1')
   })
 
+  it('remove 删除项目成功后失效删除前全部成员', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    listUserIdsByProjectMock.mockResolvedValue(['u1', 'u2'])
+    deleteByIdMock.mockResolvedValue(true)
+
+    await service.remove('u1', 'p1')
+
+    expect(listUserIdsByProjectMock).toHaveBeenCalledWith('p1')
+    const [listOrder] = listUserIdsByProjectMock.mock.invocationCallOrder
+    const [deleteOrder] = deleteByIdMock.mock.invocationCallOrder
+    expect(listOrder).toBeDefined()
+    expect(deleteOrder).toBeDefined()
+    expect(listOrder ?? 0).toBeLessThan(deleteOrder ?? 0)
+    expect(invalidateUsersMock).toHaveBeenCalledTimes(1)
+    const ids = invalidateUsersMock.mock.calls[0]?.[0] as string[]
+    expect(new Set(ids)).toEqual(new Set(['u1', 'u2']))
+  })
+
   it('非成员删除项目抛出 404 且不调用删除', async () => {
     findVisibleByIdMock.mockResolvedValue(null)
 
@@ -477,6 +511,25 @@ describe('ProjectService.addMember', () => {
       status: HttpStatus.CONFLICT,
     })
   })
+
+  it('addMember 成功后递增新成员版本', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findUserByEmailMock.mockResolvedValue({
+      id: 'u2',
+      name: 'User 2',
+      email: 'u2@example.com',
+    })
+    addMemberMock.mockResolvedValue({
+      projectId: 'p1',
+      userId: 'u2',
+      role: 'member',
+      joinedAt: new Date('2026-12-19T11:00:00.000Z'),
+    })
+
+    await service.addMember('u1', 'p1', { email: 'u2@example.com' })
+
+    expect(invalidateUsersMock).toHaveBeenCalledWith(['u2'])
+  })
 })
 
 describe('ProjectService.removeMember', () => {
@@ -525,6 +578,65 @@ describe('ProjectService.removeMember', () => {
       status: HttpStatus.FORBIDDEN,
     })
     expect(removeMemberMock).not.toHaveBeenCalled()
+  })
+
+  it('removeMember 成功后递增被移除用户与剩余成员版本', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    removeMemberMock.mockResolvedValue(true)
+    listUserIdsByProjectMock.mockResolvedValue(['u1'])
+
+    await service.removeMember('u1', 'p1', 'u2')
+
+    expect(listUserIdsByProjectMock).toHaveBeenCalledWith('p1')
+    expect(invalidateUsersMock).toHaveBeenCalledTimes(1)
+    const ids = invalidateUsersMock.mock.calls[0]?.[0] as string[]
+    expect(new Set(ids)).toEqual(new Set(['u1', 'u2']))
+  })
+
+  it('removeMember 失败（非成员）时不失效缓存', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    removeMemberMock.mockResolvedValue(false)
+
+    await expect(service.removeMember('u1', 'p1', 'u9')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectMemberNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(invalidateUsersMock).not.toHaveBeenCalled()
+  })
+
+  it('缓存失效抛错不影响 addMember / removeMember 成功', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findUserByEmailMock.mockResolvedValue({
+      id: 'u2',
+      name: 'User 2',
+      email: 'u2@example.com',
+    })
+    addMemberMock.mockResolvedValue({
+      projectId: 'p1',
+      userId: 'u2',
+      role: 'member',
+      joinedAt: new Date('2026-12-19T11:00:00.000Z'),
+    })
+    invalidateUsersMock.mockRejectedValueOnce(new Error('redis down'))
+
+    await expect(service.addMember('u1', 'p1', { email: 'u2@example.com' })).resolves.toMatchObject(
+      { userId: 'u2' },
+    )
+
+    removeMemberMock.mockResolvedValue(true)
+    invalidateUsersMock.mockRejectedValueOnce(new Error('redis down'))
+
+    await expect(service.removeMember('u1', 'p1', 'u2')).resolves.toBeUndefined()
+  })
+})
+
+describe('ProjectService.listMemberIds', () => {
+  it('委托仓储返回成员用户 ID 列表', async () => {
+    listUserIdsByProjectMock.mockResolvedValue(['u1', 'u2'])
+
+    await expect(service.listMemberIds('p1')).resolves.toEqual(['u1', 'u2'])
+    expect(listUserIdsByProjectMock).toHaveBeenCalledWith('p1')
   })
 })
 

@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable, Logger } from '@nestjs/common'
 import {
   ACTIVITY_CHANGE_FIELDS,
   type ActivityChange,
@@ -76,12 +76,34 @@ function diffTaskChanges(
 
 @Injectable()
 export class TaskService {
+  private readonly logger = new Logger(TaskService.name)
+
   constructor(
     private readonly repository: TaskRepository,
     private readonly projectService: ProjectService,
     private readonly activityRepository: ActivityRepository,
     private readonly taskCache: TaskCacheService,
   ) {}
+
+  private async invalidateTaskCaches(
+    userIds: string[],
+    projectIds: Array<string | null> = [],
+  ): Promise<void> {
+    try {
+      const affected = new Set(userIds)
+      const uniqueProjectIds = new Set(projectIds.filter((id): id is string => id !== null))
+      for (const projectId of uniqueProjectIds) {
+        for (const memberId of await this.projectService.listMemberIds(projectId)) {
+          affected.add(memberId)
+        }
+      }
+      await this.taskCache.invalidateUsers([...affected])
+    } catch (error) {
+      this.logger.warn(
+        `任务缓存失效失败: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
 
   async create(userId: string, input: CreateTaskInput): Promise<TaskDto> {
     const projectId = input.projectId ?? null
@@ -101,6 +123,7 @@ export class TaskService {
       priority: input.priority,
       dueAt: input.dueAt ? new Date(input.dueAt) : null,
     })
+    await this.invalidateTaskCaches([userId], [row.projectId])
     await this.activityRepository.create({
       id: uuidv7(),
       projectId: row.projectId,
@@ -198,6 +221,7 @@ export class TaskService {
     if (!row) {
       throw this.taskNotFound()
     }
+    await this.invalidateTaskCaches([userId, current.userId], [current.projectId, row.projectId])
     const changes = diffTaskChanges(current, patch, row)
     if (changes.length > 0) {
       await this.activityRepository.create({
@@ -221,6 +245,7 @@ export class TaskService {
     if (!deleted) {
       throw this.taskNotFound()
     }
+    await this.invalidateTaskCaches([userId, current.userId], [current.projectId])
     await this.activityRepository.create({
       id: uuidv7(),
       projectId: current.projectId,

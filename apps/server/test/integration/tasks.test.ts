@@ -32,13 +32,14 @@ import {
 const databaseUrl = loadTasksTestDatabaseUrl()
 const { db, pool } = createDatabase(databaseUrl)
 const activityRepository = new ActivityRepository(db)
+const disabledTaskCache = new TaskCacheService(
+  new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
+)
 const projectService = new ProjectService(
   new ProjectRepository(db),
   new ProjectMemberRepository(db),
   activityRepository,
-)
-const disabledTaskCache = new TaskCacheService(
-  new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
+  disabledTaskCache,
 )
 const service = new TaskService(
   new TaskRepository(db),

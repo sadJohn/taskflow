@@ -30,6 +30,7 @@ const {
   deleteAccessibleMock,
   assertMemberMock,
   isMemberMock,
+  listMemberIdsMock,
   activityCreateMock,
   listByTaskMock,
   readDetailMock,
@@ -43,6 +44,7 @@ const {
   deleteAccessibleMock: vi.fn(),
   assertMemberMock: vi.fn(),
   isMemberMock: vi.fn(),
+  listMemberIdsMock: vi.fn(),
   activityCreateMock: vi.fn(),
   listByTaskMock: vi.fn(),
   readDetailMock: vi.fn(),
@@ -59,6 +61,7 @@ const repository = {
 const projectService = {
   assertMember: assertMemberMock,
   isMember: isMemberMock,
+  listMemberIds: listMemberIdsMock,
 } as unknown as ProjectService
 const activityRepository = {
   create: activityCreateMock,
@@ -75,9 +78,11 @@ beforeEach(() => {
   readDetailMock.mockReset()
   readListMock.mockReset()
   invalidateUsersMock.mockReset()
+  listMemberIdsMock.mockReset()
   readListMock.mockImplementation(async (_userId, _query, loader) => loader())
   readDetailMock.mockImplementation(async (_userId, _taskId, loader) => loader())
   invalidateUsersMock.mockResolvedValue(undefined)
+  listMemberIdsMock.mockResolvedValue([])
 })
 
 const baseRow: TaskRow = {
@@ -821,6 +826,113 @@ describe('TaskService.listActivities', () => {
       total: 1,
       page: 1,
       pageSize: 20,
+    })
+  })
+})
+
+describe('TaskService 写路径缓存失效', () => {
+  beforeEach(() => {
+    createMock.mockReset()
+    findAccessibleByIdMock.mockReset()
+    updateAccessibleMock.mockReset()
+    deleteAccessibleMock.mockReset()
+    assertMemberMock.mockReset()
+    isMemberMock.mockReset()
+    activityCreateMock.mockReset()
+  })
+
+  it('create 为项目任务时递增操作者与全部项目成员版本', async () => {
+    assertMemberMock.mockResolvedValue('owner')
+    isMemberMock.mockResolvedValue(true)
+    listMemberIdsMock.mockResolvedValue(['u1', 'u2'])
+    createMock.mockImplementation(async (record: CreateTaskRecord) => ({ ...baseRow, ...record }))
+
+    await service.create('u1', {
+      title: 'x',
+      projectId: 'p1',
+      assigneeId: 'u2',
+      status: 'todo',
+      priority: 'medium',
+    })
+
+    expect(listMemberIdsMock).toHaveBeenCalledWith('p1')
+    expect(invalidateUsersMock).toHaveBeenCalledTimes(1)
+    const ids = invalidateUsersMock.mock.calls[0]?.[0] as string[]
+    expect([...new Set(ids)].sort()).toEqual(['u1', 'u2'])
+  })
+
+  it('create 个人任务只递增操作者版本', async () => {
+    createMock.mockResolvedValue(baseRow)
+
+    await service.create('u1', {
+      title: '个人任务',
+      status: 'todo',
+      priority: 'medium',
+    })
+
+    expect(listMemberIdsMock).not.toHaveBeenCalled()
+    expect(invalidateUsersMock).toHaveBeenCalledWith(['u1'])
+  })
+
+  it('update 跨项目迁移时失效原项目与新项目全部成员', async () => {
+    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', userId: 'u1' })
+    assertMemberMock.mockResolvedValue('member')
+    updateAccessibleMock.mockImplementation(
+      async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
+        ...baseRow,
+        projectId: 'p2',
+        ...patch,
+      }),
+    )
+    listMemberIdsMock.mockImplementation(async (projectId: string) =>
+      projectId === 'p1' ? ['u1', 'u2'] : ['u1', 'u3'],
+    )
+
+    await service.update('u1', 't1', { projectId: 'p2' })
+
+    expect(listMemberIdsMock).toHaveBeenCalledWith('p1')
+    expect(listMemberIdsMock).toHaveBeenCalledWith('p2')
+    expect(invalidateUsersMock).toHaveBeenCalledTimes(1)
+    const ids = invalidateUsersMock.mock.calls[0]?.[0] as string[]
+    expect([...new Set(ids)].sort()).toEqual(['u1', 'u2', 'u3'])
+  })
+
+  it('remove 失效原项目全部成员', async () => {
+    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', userId: 'u1' })
+    deleteAccessibleMock.mockResolvedValue(true)
+    listMemberIdsMock.mockResolvedValue(['u1', 'u2'])
+
+    await service.remove('u1', 't1')
+
+    expect(listMemberIdsMock).toHaveBeenCalledWith('p1')
+    expect(invalidateUsersMock).toHaveBeenCalledTimes(1)
+    const ids = invalidateUsersMock.mock.calls[0]?.[0] as string[]
+    expect(new Set(ids)).toEqual(new Set(['u1', 'u2']))
+  })
+
+  it('缓存失效抛错不影响写操作成功', async () => {
+    assertMemberMock.mockResolvedValue('owner')
+    isMemberMock.mockResolvedValue(true)
+    listMemberIdsMock.mockResolvedValue(['u1', 'u2'])
+    createMock.mockImplementation(async (record: CreateTaskRecord) => ({ ...baseRow, ...record }))
+    invalidateUsersMock.mockRejectedValueOnce(new Error('redis down'))
+
+    await expect(
+      service.create('u1', {
+        title: 'x',
+        projectId: 'p1',
+        assigneeId: 'u2',
+        status: 'todo',
+        priority: 'medium',
+      }),
+    ).resolves.toMatchObject({ title: 'x' })
+
+    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    updateAccessibleMock.mockResolvedValue({ ...baseRow, priority: 'high' })
+    invalidateUsersMock.mockRejectedValueOnce(new Error('redis down'))
+
+    await expect(service.update('u1', 't1', { priority: 'high' })).resolves.toMatchObject({
+      priority: 'high',
     })
   })
 })

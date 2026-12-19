@@ -39,6 +39,14 @@ export class ProjectMemberRepository {
       .orderBy(asc(schema.projectMember.joinedAt), asc(schema.projectMember.userId))
   }
 
+  async listUserIdsByProject(projectId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ userId: schema.projectMember.userId })
+      .from(schema.projectMember)
+      .where(eq(schema.projectMember.projectId, projectId))
+    return rows.map((row) => row.userId)
+  }
+
   async findUserByEmail(email: string): Promise<ProjectUserRow | null> {
     const [row] = await this.db
       .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email })
