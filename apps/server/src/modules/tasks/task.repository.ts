@@ -22,6 +22,14 @@ export interface CreateTaskRecord {
   dueAt: Date | null
 }
 
+export interface UpdateTaskRecord {
+  title?: string
+  description?: string | null
+  status?: TaskStatus
+  priority?: TaskPriority
+  dueAt?: Date | null
+}
+
 const SORT_COLUMNS = {
   createdAt: schema.task.createdAt,
   updatedAt: schema.task.updatedAt,
@@ -87,6 +95,15 @@ export class TaskRepository {
       .from(schema.task)
       .where(and(eq(schema.task.id, id), eq(schema.task.userId, userId)))
       .limit(1)
+    return row ?? null
+  }
+
+  async updateOwned(id: string, userId: string, patch: UpdateTaskRecord): Promise<TaskRow | null> {
+    const [row] = await this.db
+      .update(schema.task)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(and(eq(schema.task.id, id), eq(schema.task.userId, userId)))
+      .returning()
     return row ?? null
   }
 }

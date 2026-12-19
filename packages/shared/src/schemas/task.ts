@@ -32,6 +32,16 @@ export const createTaskSchema = z.object({
   dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
 })
 
+export const updateTaskSchema = z
+  .object({
+    title: z.string().trim().min(1).max(TASK_TITLE_MAX_LENGTH).optional(),
+    description: z.string().max(TASK_DESCRIPTION_MAX_LENGTH).nullable().optional(),
+    status: taskStatusSchema.optional(),
+    priority: taskPrioritySchema.optional(),
+    dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0)
+
 export const taskListQuerySchema = paginationQuerySchema.extend({
   status: taskStatusSchema.optional(),
   priority: taskPrioritySchema.optional(),
@@ -43,3 +53,4 @@ export const taskListQuerySchema = paginationQuerySchema.extend({
 export type TaskDto = z.infer<typeof taskSchema>
 export type CreateTaskInput = z.infer<typeof createTaskSchema>
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>
+export type UpdateTaskInput = z.infer<typeof updateTaskSchema>

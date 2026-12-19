@@ -5,24 +5,28 @@ import {
   MessageKey,
   type TaskDto,
   type TaskListQuery,
+  type UpdateTaskInput,
 } from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CreateTaskRecord,
   TaskRepository,
   TaskRow,
+  UpdateTaskRecord,
 } from '../../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../../src/modules/tasks/task.service.js'
 
-const { createMock, listByOwnerMock, findOwnedByIdMock } = vi.hoisted(() => ({
+const { createMock, listByOwnerMock, findOwnedByIdMock, updateOwnedMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
   listByOwnerMock: vi.fn(),
   findOwnedByIdMock: vi.fn(),
+  updateOwnedMock: vi.fn(),
 }))
 const repository = {
   create: createMock,
   listByOwner: listByOwnerMock,
   findOwnedById: findOwnedByIdMock,
+  updateOwned: updateOwnedMock,
 } as unknown as TaskRepository
 const service = new TaskService(repository)
 
@@ -187,5 +191,56 @@ describe('TaskService.get', () => {
       status: HttpStatus.NOT_FOUND,
     })
     expect(findOwnedByIdMock).toHaveBeenCalledWith('missing', 'u1')
+  })
+})
+
+describe('TaskService.update', () => {
+  beforeEach(() => {
+    updateOwnedMock.mockReset()
+  })
+
+  it('仅传入出现的字段，转换 dueAt 并返回更新后的 DTO', async () => {
+    updateOwnedMock.mockImplementation(
+      async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
+        ...baseRow,
+        ...patch,
+        updatedAt: new Date('2026-12-19T11:30:00.000Z'),
+      }),
+    )
+    const input: UpdateTaskInput = {
+      description: null,
+      dueAt: '2026-12-19T20:00:00+08:00',
+    }
+
+    const dto = await service.update('u1', 't1', input)
+
+    expect(updateOwnedMock).toHaveBeenCalledWith('t1', 'u1', {
+      description: null,
+      dueAt: new Date('2026-12-19T12:00:00.000Z'),
+    })
+    expect(dto).toMatchObject({
+      id: 't1',
+      description: null,
+      dueAt: '2026-12-19T12:00:00.000Z',
+      updatedAt: '2026-12-19T11:30:00.000Z',
+    })
+  })
+
+  it('未传的字段不会出现在 patch 中', async () => {
+    updateOwnedMock.mockResolvedValue(baseRow)
+
+    await service.update('u1', 't1', { title: '新标题' })
+
+    expect(updateOwnedMock).toHaveBeenCalledWith('t1', 'u1', { title: '新标题' })
+  })
+
+  it('任务不存在或非本人任务时抛出 404 TaskNotFound', async () => {
+    updateOwnedMock.mockResolvedValue(null)
+
+    await expect(service.update('u2', 't1', { title: 'hack' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
   })
 })

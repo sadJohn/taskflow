@@ -262,3 +262,81 @@ describe('TaskService.get 集成', () => {
     expect(translate(MessageKey.TaskNotFound, { lang: 'en-US' })).toBe('Task not found')
   })
 })
+
+describe('TaskService.update 集成', () => {
+  const oldUpdatedAt = new Date('2026-01-01T00:00:00.000Z')
+
+  beforeEach(async () => {
+    await db.insert(schema.task).values({
+      id: 't1',
+      userId: 'u1',
+      title: '旧标题',
+      description: '原描述',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: new Date('2026-02-01T00:00:00.000Z'),
+      createdAt: oldUpdatedAt,
+      updatedAt: oldUpdatedAt,
+    })
+  })
+
+  it('仅更新传入字段并刷新 updatedAt', async () => {
+    const dto = await service.update('u1', 't1', { title: '新标题' })
+
+    expect(dto).toMatchObject({
+      id: 't1',
+      userId: 'u1',
+      title: '新标题',
+      description: '原描述',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: '2026-02-01T00:00:00.000Z',
+    })
+    expect(new Date(dto.updatedAt).getTime()).toBeGreaterThan(oldUpdatedAt.getTime())
+  })
+
+  it('显式 null 清空可空字段，偏移时间归一化为 UTC', async () => {
+    const cleared = await service.update('u1', 't1', { description: null, dueAt: null })
+    expect(cleared).toMatchObject({ description: null, dueAt: null })
+
+    const withDueAt = await service.update('u1', 't1', {
+      dueAt: '2026-12-19T20:00:00+08:00',
+    })
+    expect(withDueAt.dueAt).toBe('2026-12-19T12:00:00.000Z')
+  })
+
+  it('非本人更新返回 404 且原数据不变', async () => {
+    await expect(service.update('u2', 't1', { title: 'hack' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: 404,
+    })
+    const row = await service.get('u1', 't1')
+    expect(row.title).toBe('旧标题')
+  })
+
+  it('并发更新各自成功，最终归属不变且标题为其中一次写入', async () => {
+    const results = await Promise.all([
+      service.update('u1', 't1', { title: 'A' }),
+      service.update('u1', 't1', { title: 'B' }),
+    ])
+    expect(results).toHaveLength(2)
+
+    const rows = await db.select().from(schema.task)
+    expect(rows).toHaveLength(1)
+    expect(['A', 'B']).toContain(rows[0]?.title)
+    expect(rows[0]?.userId).toBe('u1')
+    expect(rows[0]?.updatedAt.getTime()).toBeGreaterThan(oldUpdatedAt.getTime())
+  })
+
+  it('重复提交相同字段值成功，不存在的任务返回 404', async () => {
+    const first = await service.update('u1', 't1', { title: '旧标题' })
+    expect(first.title).toBe('旧标题')
+
+    await expect(service.update('u1', 'missing-id', { title: 'x' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: 404,
+    })
+  })
+})

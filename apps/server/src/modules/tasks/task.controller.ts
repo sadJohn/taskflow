@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import {
   type CreateTaskInput,
   createTaskSchema,
@@ -6,6 +6,8 @@ import {
   type TaskDto,
   type TaskListQuery,
   taskListQuerySchema,
+  type UpdateTaskInput,
+  updateTaskSchema,
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
@@ -38,5 +40,14 @@ export class TaskController {
   @Get(':id')
   async get(@CurrentUser() user: SessionUser, @Param('id') id: string): Promise<TaskDto> {
     return this.taskService.get(user.id, id)
+  }
+
+  @Patch(':id')
+  async update(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateTaskSchema)) body: UpdateTaskInput,
+  ): Promise<TaskDto> {
+    return this.taskService.update(user.id, id, body)
   }
 }

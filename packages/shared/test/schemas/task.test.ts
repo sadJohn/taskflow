@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createTaskSchema, taskListQuerySchema, taskSchema } from '../../src/schemas/task.js'
+import {
+  createTaskSchema,
+  taskListQuerySchema,
+  taskSchema,
+  updateTaskSchema,
+} from '../../src/schemas/task.js'
 
 describe('createTaskSchema', () => {
   it('仅传 title 时补齐默认值并裁剪标题两端空白', () => {
@@ -91,5 +96,36 @@ describe('taskListQuerySchema', () => {
     expect(taskListQuerySchema.safeParse({ sortBy: 'title' }).success).toBe(false)
     expect(taskListQuerySchema.safeParse({ sortOrder: 'up' }).success).toBe(false)
     expect(taskListQuerySchema.safeParse({ q: 'a'.repeat(101) }).success).toBe(false)
+  })
+})
+
+describe('updateTaskSchema', () => {
+  it('支持部分更新，仅包含传入字段', () => {
+    expect(updateTaskSchema.parse({ title: '  新标题  ' })).toEqual({ title: '新标题' })
+  })
+
+  it('显式 null 仅用于清空可空字段', () => {
+    expect(updateTaskSchema.parse({ description: null, dueAt: null })).toEqual({
+      description: null,
+      dueAt: null,
+    })
+    expect(updateTaskSchema.safeParse({ title: null }).success).toBe(false)
+    expect(updateTaskSchema.safeParse({ status: null }).success).toBe(false)
+    expect(updateTaskSchema.safeParse({ priority: null }).success).toBe(false)
+  })
+
+  it('剔除 userId / id 等不允许字段，仅含不允许字段时校验失败', () => {
+    expect(updateTaskSchema.parse({ title: 'x', userId: 'u2', id: 'forced' })).toEqual({
+      title: 'x',
+    })
+    expect(updateTaskSchema.safeParse({ userId: 'u2' }).success).toBe(false)
+    expect(updateTaskSchema.safeParse({}).success).toBe(false)
+  })
+
+  it('拒绝空标题、超长描述、非法状态与非法时间', () => {
+    expect(updateTaskSchema.safeParse({ title: '   ' }).success).toBe(false)
+    expect(updateTaskSchema.safeParse({ description: 'a'.repeat(5001) }).success).toBe(false)
+    expect(updateTaskSchema.safeParse({ status: 'done' }).success).toBe(false)
+    expect(updateTaskSchema.safeParse({ dueAt: '2026-12-19' }).success).toBe(false)
   })
 })

@@ -7,10 +7,11 @@ import {
   paginate,
   type TaskDto,
   type TaskListQuery,
+  type UpdateTaskInput,
 } from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
-import type { TaskRow } from './task.repository.js'
+import type { TaskRow, UpdateTaskRecord } from './task.repository.js'
 // biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
 import { TaskRepository } from './task.repository.js'
 
@@ -26,6 +27,16 @@ function toTaskDto(row: TaskRow): TaskDto {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
+}
+
+function toUpdateRecord(input: UpdateTaskInput): UpdateTaskRecord {
+  const patch: UpdateTaskRecord = {}
+  if (input.title !== undefined) patch.title = input.title
+  if (input.description !== undefined) patch.description = input.description
+  if (input.status !== undefined) patch.status = input.status
+  if (input.priority !== undefined) patch.priority = input.priority
+  if (input.dueAt !== undefined) patch.dueAt = input.dueAt === null ? null : new Date(input.dueAt)
+  return patch
 }
 
 @Injectable()
@@ -61,6 +72,14 @@ export class TaskService {
 
   async get(userId: string, id: string): Promise<TaskDto> {
     const row = await this.repository.findOwnedById(id, userId)
+    if (!row) {
+      throw this.taskNotFound()
+    }
+    return toTaskDto(row)
+  }
+
+  async update(userId: string, id: string, input: UpdateTaskInput): Promise<TaskDto> {
+    const row = await this.repository.updateOwned(id, userId, toUpdateRecord(input))
     if (!row) {
       throw this.taskNotFound()
     }
