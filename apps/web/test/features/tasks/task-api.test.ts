@@ -134,6 +134,41 @@ it('createTask / updateTask 发送正确的方法、路径与 JSON 体，并解�
   })
 })
 
+it('createTask 原样发送 projectId 与 assigneeId', async () => {
+  const created: TaskDto = {
+    id: 't1',
+    userId: 'u1',
+    title: '项目任务',
+    description: null,
+    status: 'todo',
+    priority: 'medium',
+    dueAt: null,
+    projectId: 'p1',
+    assigneeId: 'u2',
+    createdAt: '2026-12-19T10:00:00.000Z',
+    updatedAt: '2026-12-19T10:00:00.000Z',
+  }
+  let sentBody: unknown
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const request = input instanceof Request ? input : new Request(String(input))
+    sentBody = await request.clone().json()
+    return envelope(created)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  await createTask({
+    title: '项目任务',
+    status: 'todo',
+    priority: 'medium',
+    projectId: 'p1',
+    assigneeId: 'u2',
+  })
+
+  const request = readRequest(fetchMock.mock.calls[0])
+  expect(request.method).toBe('POST')
+  expect(sentBody).toMatchObject({ projectId: 'p1', assigneeId: 'u2' })
+})
+
 it('getTask / removeTask 请求正确路径与方法', async () => {
   const task = {
     id: 't1',

@@ -21,6 +21,19 @@ describe('parseTaskListSearch', () => {
     })
   })
 
+  it('保留 projectId 筛选参数，默认查询不含 projectId', () => {
+    expect(
+      parseTaskListSearch({
+        page: '1',
+        pageSize: '5',
+        projectId: 'p1',
+        sortBy: 'createdAt',
+        sortOrder: 'desc',
+      }),
+    ).toMatchObject({ page: 1, pageSize: 5, projectId: 'p1' })
+    expect(DEFAULT_TASK_LIST_QUERY).not.toHaveProperty('projectId')
+  })
+
   it('非法查询参数回退默认值', () => {
     expect(parseTaskListSearch({ status: 'done', sortBy: 'title' })).toEqual(
       DEFAULT_TASK_LIST_QUERY,

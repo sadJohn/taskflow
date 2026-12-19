@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useProject } from '@/features/projects/project-hooks'
+import { TaskAssigneeSelect } from '@/features/tasks/components/task-assignee-select'
 import { TaskDeleteDialog } from '@/features/tasks/components/task-delete-dialog'
 import { TaskFormDialog } from '@/features/tasks/components/task-form-dialog'
 import { TaskPriorityBadge } from '@/features/tasks/components/task-priority-badge'
@@ -26,6 +28,7 @@ function TaskDetailPage() {
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const { data: task, isPending, isError, error, refetch } = useTask(taskId)
+  const projectQuery = useProject(task?.projectId ?? null)
 
   if (isPending) {
     return (
@@ -85,7 +88,7 @@ function TaskDetailPage() {
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{task.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight wrap-break-word">{task.title}</h1>
           <div className="flex flex-wrap items-center gap-2">
             <TaskStatusBadge status={task.status} />
             <TaskPriorityBadge priority={task.priority} />
@@ -129,6 +132,32 @@ function TaskDetailPage() {
               <div>
                 <TaskPriorityBadge priority={task.priority} />
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-sm font-medium text-muted-foreground">
+                {t('tasks.detail.project')}
+              </div>
+              <div className="text-sm">
+                {task.projectId === null ? (
+                  t('tasks.detail.personalTask')
+                ) : (
+                  <Link
+                    to="/projects/$projectId"
+                    params={{ projectId: task.projectId }}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {projectQuery.data?.name ?? task.projectId}
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-sm font-medium text-muted-foreground">
+                {t('tasks.detail.assignee')}
+              </div>
+              <TaskAssigneeSelect task={task} />
             </div>
 
             <div className="space-y-1.5">

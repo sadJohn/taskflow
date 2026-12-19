@@ -24,6 +24,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useProjectList, useProjectMembers } from '@/features/projects/project-hooks'
+import { PROJECT_OPTIONS_QUERY } from '@/features/projects/project-query'
 import { type TranslationKey, translateKey } from '@/i18n'
 import { toastError, toastSuccess } from '@/lib/utils'
 import {
@@ -54,28 +56,48 @@ interface TaskFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   task?: TaskDto
+  defaultProjectId?: string
 }
 
-export function TaskFormDialog({ open, onOpenChange, task }: TaskFormDialogProps) {
+export function TaskFormDialog({
+  open,
+  onOpenChange,
+  task,
+  defaultProjectId,
+}: TaskFormDialogProps) {
   const { t } = useTranslation()
   const createMutation = useCreateTask()
   const updateMutation = useUpdateTask()
   const isEdit = task !== undefined
+  const projectsQuery = useProjectList(PROJECT_OPTIONS_QUERY)
 
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
-    defaultValues: task ? taskToFormValues(task) : emptyTaskFormValues,
+    defaultValues: task
+      ? taskToFormValues(task)
+      : { ...emptyTaskFormValues, projectId: defaultProjectId ?? '' },
   })
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = form
+  const selectedProjectId = watch('projectId')
+  const selectedAssigneeId = watch('assigneeId')
+  const membersQuery = useProjectMembers(selectedProjectId || null)
 
   useEffect(() => {
-    if (open) reset(task ? taskToFormValues(task) : emptyTaskFormValues)
-  }, [open, task, reset])
+    if (open) {
+      reset(
+        task
+          ? taskToFormValues(task)
+          : { ...emptyTaskFormValues, projectId: defaultProjectId ?? '' },
+      )
+    }
+  }, [open, task, defaultProjectId, reset])
 
   const statusOptions: readonly TaskStatus[] = task
     ? getAllowedStatusOptions(task.status)
@@ -166,6 +188,51 @@ export function TaskFormDialog({ open, onOpenChange, task }: TaskFormDialogProps
               {errors.priority?.message ? (
                 <p className="text-xs text-destructive" role="alert">
                   {translateKey(errors.priority.message)}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="task-form-project">{t('tasks.form.project')}</Label>
+              <Select
+                id="task-form-project"
+                value={selectedProjectId}
+                {...register('projectId', { onChange: () => setValue('assigneeId', '') })}
+              >
+                <option value="">{t('tasks.form.noProject')}</option>
+                {(projectsQuery.data?.items ?? []).map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </Select>
+              {errors.projectId?.message ? (
+                <p className="text-xs text-destructive" role="alert">
+                  {translateKey(errors.projectId.message)}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="task-form-assignee">{t('tasks.form.assignee')}</Label>
+              <Select
+                id="task-form-assignee"
+                value={selectedAssigneeId}
+                disabled={!selectedProjectId}
+                {...register('assigneeId')}
+              >
+                <option value="">{t('tasks.form.unassigned')}</option>
+                {(membersQuery.data ?? []).map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.name}
+                  </option>
+                ))}
+              </Select>
+              {errors.assigneeId?.message ? (
+                <p className="text-xs text-destructive" role="alert">
+                  {translateKey(errors.assigneeId.message)}
                 </p>
               ) : null}
             </div>

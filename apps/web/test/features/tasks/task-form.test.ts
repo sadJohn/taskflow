@@ -60,6 +60,8 @@ describe('表单值与契约转换', () => {
         status: 'todo',
         priority: 'high',
         dueAt: '',
+        projectId: '',
+        assigneeId: '',
       }),
     ).toEqual({
       title: '写计划',
@@ -67,6 +69,8 @@ describe('表单值与契约转换', () => {
       status: 'todo',
       priority: 'high',
       dueAt: null,
+      projectId: null,
+      assigneeId: null,
     })
 
     const update = toUpdateTaskInput({
@@ -75,6 +79,8 @@ describe('表单值与契约转换', () => {
       status: 'completed',
       priority: 'medium',
       dueAt: toLocalDateTimeInput('2026-12-19T12:00:00.000Z'),
+      projectId: '',
+      assigneeId: '',
     })
     expect(update).toEqual({
       title: '新标题',
@@ -82,7 +88,45 @@ describe('表单值与契约转换', () => {
       status: 'completed',
       priority: 'medium',
       dueAt: '2026-12-19T12:00:00.000Z',
+      projectId: null,
+      assigneeId: null,
     })
+  })
+
+  it('项目与负责人空串提交为 null，非空原样提交，回填正确', () => {
+    expect(
+      toCreateTaskInput({ ...emptyTaskFormValues, title: 't', projectId: 'p1', assigneeId: 'u2' }),
+    ).toMatchObject({ projectId: 'p1', assigneeId: 'u2' })
+    expect(
+      toUpdateTaskInput({ ...emptyTaskFormValues, title: 't', projectId: '', assigneeId: '' }),
+    ).toMatchObject({ projectId: null, assigneeId: null })
+    expect(taskToFormValues({ ...task, projectId: 'p1', assigneeId: 'u2' })).toMatchObject({
+      projectId: 'p1',
+      assigneeId: 'u2',
+    })
+    expect(taskToFormValues({ ...task, projectId: null, assigneeId: null })).toMatchObject({
+      projectId: '',
+      assigneeId: '',
+    })
+  })
+
+  it('个人任务表单不允许填写负责人', () => {
+    expect(
+      taskFormSchema.safeParse({
+        ...emptyTaskFormValues,
+        title: 't',
+        projectId: '',
+        assigneeId: 'u2',
+      }).success,
+    ).toBe(false)
+    expect(
+      taskFormSchema.safeParse({
+        ...emptyTaskFormValues,
+        title: 't',
+        projectId: 'p1',
+        assigneeId: 'u2',
+      }).success,
+    ).toBe(true)
   })
 
   it('从任务回填表单与允许状态选项正确', () => {

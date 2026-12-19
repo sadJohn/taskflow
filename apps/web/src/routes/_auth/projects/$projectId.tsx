@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pagination } from '@/components/pagination'
@@ -12,6 +12,7 @@ import { ProjectFormDialog } from '@/features/projects/components/project-form-d
 import { ProjectMembersPanel } from '@/features/projects/components/project-members-panel'
 import { useProject } from '@/features/projects/project-hooks'
 import { TaskCard } from '@/features/tasks/components/task-card'
+import { TaskFormDialog } from '@/features/tasks/components/task-form-dialog'
 import { useTaskList } from '@/features/tasks/task-hooks'
 import { DEFAULT_TASK_LIST_QUERY } from '@/features/tasks/task-query'
 import { ApiError, isApiErrorStatus } from '@/lib/api-error'
@@ -25,6 +26,7 @@ function ProjectDetailPage() {
   const { projectId } = Route.useParams()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [createTaskOpen, setCreateTaskOpen] = useState(false)
   const [taskPage, setTaskPage] = useState(1)
 
   const projectQuery = useProject(projectId)
@@ -129,8 +131,12 @@ function ProjectDetailPage() {
       <ProjectMembersPanel project={project} />
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-3">
           <CardTitle className="text-base">{t('projects.tasks.title')}</CardTitle>
+          <Button onClick={() => setCreateTaskOpen(true)}>
+            <Plus className="size-4" />
+            {t('projects.tasks.create')}
+          </Button>
         </CardHeader>
         <CardContent className="space-y-3">
           {taskQuery.isPending ? (
@@ -174,6 +180,12 @@ function ProjectDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <TaskFormDialog
+        open={createTaskOpen}
+        onOpenChange={setCreateTaskOpen}
+        defaultProjectId={project.id}
+      />
 
       {project.role === 'owner' ? (
         <>

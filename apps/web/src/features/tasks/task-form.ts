@@ -14,22 +14,29 @@ import {
 } from '@repo/shared'
 import { z } from 'zod'
 
-export const taskFormSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, 'tasks.validation.titleRequired')
-    .max(TASK_TITLE_MAX_LENGTH, 'tasks.validation.titleTooLong'),
-  description: z.string().max(TASK_DESCRIPTION_MAX_LENGTH, 'tasks.validation.descriptionTooLong'),
-  status: taskStatusSchema,
-  priority: taskPrioritySchema,
-  dueAt: z
-    .string()
-    .refine(
-      (value) => value === '' || !Number.isNaN(new Date(value).getTime()),
-      'tasks.validation.dueAt',
-    ),
-})
+export const taskFormSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, 'tasks.validation.titleRequired')
+      .max(TASK_TITLE_MAX_LENGTH, 'tasks.validation.titleTooLong'),
+    description: z.string().max(TASK_DESCRIPTION_MAX_LENGTH, 'tasks.validation.descriptionTooLong'),
+    status: taskStatusSchema,
+    priority: taskPrioritySchema,
+    dueAt: z
+      .string()
+      .refine(
+        (value) => value === '' || !Number.isNaN(new Date(value).getTime()),
+        'tasks.validation.dueAt',
+      ),
+    projectId: z.string(),
+    assigneeId: z.string(),
+  })
+  .refine((value) => value.assigneeId === '' || value.projectId !== '', {
+    path: ['assigneeId'],
+    message: 'tasks.validation.assigneeRequiresProject',
+  })
 
 export type TaskFormValues = z.infer<typeof taskFormSchema>
 
@@ -39,6 +46,8 @@ export const emptyTaskFormValues: TaskFormValues = {
   status: 'todo',
   priority: 'medium',
   dueAt: '',
+  projectId: '',
+  assigneeId: '',
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -67,6 +76,8 @@ export function toCreateTaskInput(values: TaskFormValues): CreateTaskInput {
     status: values.status,
     priority: values.priority,
     dueAt: fromLocalDateTimeInput(values.dueAt),
+    projectId: values.projectId || null,
+    assigneeId: values.assigneeId || null,
   })
 }
 
@@ -77,6 +88,8 @@ export function toUpdateTaskInput(values: TaskFormValues): UpdateTaskInput {
     status: values.status,
     priority: values.priority,
     dueAt: fromLocalDateTimeInput(values.dueAt),
+    projectId: values.projectId || null,
+    assigneeId: values.assigneeId || null,
   })
 }
 
@@ -87,6 +100,8 @@ export function taskToFormValues(task: TaskDto): TaskFormValues {
     status: task.status,
     priority: task.priority,
     dueAt: toLocalDateTimeInput(task.dueAt),
+    projectId: task.projectId ?? '',
+    assigneeId: task.assigneeId ?? '',
   }
 }
 

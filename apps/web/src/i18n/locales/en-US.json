@@ -129,6 +129,10 @@
       "description": "Description",
       "status": "Status",
       "priority": "Priority",
+      "project": "Project",
+      "noProject": "Personal task",
+      "assignee": "Assignee",
+      "unassigned": "Unassigned",
       "dueAt": "Due date",
       "titlePlaceholder": "Enter task title",
       "descriptionPlaceholder": "Enter task description (optional)",
@@ -140,13 +144,15 @@
       "titleRequired": "Please enter a task title",
       "titleTooLong": "Title must be at most 200 characters",
       "descriptionTooLong": "Description must be at most 5000 characters",
-      "dueAt": "Invalid due date"
+      "dueAt": "Invalid due date",
+      "assigneeRequiresProject": "Personal tasks cannot have an assignee"
     },
     "toast": {
       "created": "Task created",
       "updated": "Task updated",
       "deleted": "Task deleted",
-      "statusUpdated": "Status updated"
+      "statusUpdated": "Status updated",
+      "assigneeUpdated": "Assignee updated"
     },
     "detail": {
       "title": "Task details",
@@ -156,6 +162,9 @@
       "noDescription": "No description",
       "status": "Status",
       "priority": "Priority",
+      "project": "Project",
+      "personalTask": "Personal task",
+      "assignee": "Assignee",
       "dueDate": "Due date",
       "createdAt": "Created at",
       "updatedAt": "Updated at",
@@ -268,7 +277,8 @@
     },
     "tasks": {
       "title": "Project tasks",
-      "empty": "No tasks in this project yet"
+      "empty": "No tasks in this project yet",
+      "create": "New task"
     }
   },
   "common": {

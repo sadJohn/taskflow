@@ -129,6 +129,10 @@
       "description": "描述",
       "status": "状态",
       "priority": "优先级",
+      "project": "项目",
+      "noProject": "个人任务",
+      "assignee": "负责人",
+      "unassigned": "未分配",
       "dueAt": "截止时间",
       "titlePlaceholder": "输入任务标题",
       "descriptionPlaceholder": "输入任务描述（可选）",
@@ -140,13 +144,15 @@
       "titleRequired": "请输入任务标题",
       "titleTooLong": "标题不能超过 200 个字符",
       "descriptionTooLong": "描述不能超过 5000 个字符",
-      "dueAt": "截止时间格式不正确"
+      "dueAt": "截止时间格式不正确",
+      "assigneeRequiresProject": "个人任务不能设置负责人"
     },
     "toast": {
       "created": "任务已创建",
       "updated": "任务已更新",
       "deleted": "任务已删除",
-      "statusUpdated": "状态已更新"
+      "statusUpdated": "状态已更新",
+      "assigneeUpdated": "负责人已更新"
     },
     "detail": {
       "title": "任务详情",
@@ -156,6 +162,9 @@
       "noDescription": "暂无描述",
       "status": "状态",
       "priority": "优先级",
+      "project": "项目",
+      "personalTask": "个人任务",
+      "assignee": "负责人",
       "dueDate": "截止时间",
       "createdAt": "创建时间",
       "updatedAt": "更新时间",
@@ -268,7 +277,8 @@
     },
     "tasks": {
       "title": "项目任务",
-      "empty": "暂无项目任务"
+      "empty": "暂无项目任务",
+      "create": "新建任务"
     }
   },
   "common": {
