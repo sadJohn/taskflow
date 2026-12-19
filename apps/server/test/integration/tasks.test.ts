@@ -1,10 +1,20 @@
 import { fileURLToPath } from 'node:url'
 import { createDatabase, schema } from '@repo/db'
-import { createTaskSchema, ErrorCode, MessageKey, taskListQuerySchema } from '@repo/shared'
+import {
+  activityListQuerySchema,
+  createCommentSchema,
+  createTaskSchema,
+  ErrorCode,
+  MessageKey,
+  taskListQuerySchema,
+} from '@repo/shared'
 import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { translate } from '../../src/common/i18n/translate.js'
+import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
+import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
+import { CommentService } from '../../src/modules/comments/comment.service.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
@@ -18,11 +28,14 @@ import {
 
 const databaseUrl = loadTasksTestDatabaseUrl()
 const { db, pool } = createDatabase(databaseUrl)
+const activityRepository = new ActivityRepository(db)
 const projectService = new ProjectService(
   new ProjectRepository(db),
   new ProjectMemberRepository(db),
+  activityRepository,
 )
-const service = new TaskService(new TaskRepository(db), projectService)
+const service = new TaskService(new TaskRepository(db), projectService, activityRepository)
+const commentService = new CommentService(service, new CommentRepository(db), activityRepository)
 
 beforeAll(async () => {
   await recreateTasksTestDatabase(databaseUrl)
@@ -33,7 +46,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE TABLE "project_member", "project", "task", "user" RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
   )
   await db.insert(schema.user).values([
     { id: 'u1', name: 'User 1', email: 'u1@example.com' },
@@ -739,5 +752,285 @@ describe('TaskService 任务分配集成', () => {
     expect(translate(MessageKey.TaskAssigneeNotMember, { lang: 'en-US' })).toBe(
       'The assignee must be a member of the project',
     )
+  })
+})
+
+describe('TaskService 活动记录集成', () => {
+  it('任务创建、更新、删除写入活动，更新无实际变化不写活动', async () => {
+    const created = await service.create('u1', {
+      title: '活动任务',
+      status: 'todo',
+      priority: 'medium',
+    })
+    let rows = await db.select().from(schema.activity)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      projectId: null,
+      taskId: created.id,
+      actorId: 'u1',
+      type: 'task_created',
+      data: { taskId: created.id, title: '活动任务' },
+    })
+
+    await service.update('u1', created.id, { title: '活动任务' })
+    expect(await db.select().from(schema.activity)).toHaveLength(1)
+
+    await service.update('u1', created.id, { title: '新标题', status: 'in_progress' })
+    rows = await db.select().from(schema.activity)
+    expect(rows).toHaveLength(2)
+    const updated = rows.find((row) => row.type === 'task_updated')
+    expect(updated).toMatchObject({
+      projectId: null,
+      taskId: created.id,
+      actorId: 'u1',
+      data: {
+        taskId: created.id,
+        title: '新标题',
+        changes: [
+          { field: 'title', from: '活动任务', to: '新标题' },
+          { field: 'status', from: 'todo', to: 'in_progress' },
+        ],
+      },
+    })
+
+    await service.remove('u1', created.id)
+    rows = await db.select().from(schema.activity)
+    const deleted = rows.find((row) => row.type === 'task_deleted')
+    expect(deleted).toMatchObject({
+      projectId: null,
+      taskId: null,
+      actorId: 'u1',
+      data: { taskId: created.id, title: '新标题' },
+    })
+  })
+
+  it('项目任务更新负责人写入 assigneeId 变更活动', async () => {
+    await seedAssigneeProjects()
+    const created = await service.create('u1', {
+      title: '分配任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: 'p1',
+    })
+
+    await service.update('u1', created.id, { assigneeId: 'u2' })
+
+    const rows = await db.select().from(schema.activity)
+    const updated = rows.find((row) => row.type === 'task_updated')
+    expect(updated).toMatchObject({
+      projectId: 'p1',
+      taskId: created.id,
+      actorId: 'u1',
+      data: {
+        taskId: created.id,
+        title: '分配任务',
+        changes: [{ field: 'assigneeId', from: null, to: 'u2' }],
+      },
+    })
+  })
+})
+
+describe('ProjectService 项目活动流集成', () => {
+  beforeEach(async () => {
+    await seedProjects()
+    await seedProjectTasks()
+  })
+
+  it('删除项目任务后项目活动流保留 task_deleted 且保留原任务信息', async () => {
+    const created = await service.create('u1', {
+      title: '将被删除',
+      status: 'todo',
+      priority: 'medium',
+      projectId: 'p1',
+    })
+    await service.remove('u2', created.id)
+
+    const result = await projectService.listActivities(
+      'u1',
+      'p1',
+      activityListQuerySchema.parse({}),
+    )
+    const deleted = result.items.find((item) => item.type === 'task_deleted')
+    expect(deleted).toMatchObject({
+      projectId: 'p1',
+      taskId: null,
+      actorId: 'u2',
+      actorName: 'User 2',
+      data: { taskId: created.id, title: '将被删除' },
+    })
+    expect(deleted?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+  })
+
+  it('项目活动按 createdAt desc, id desc 分页', async () => {
+    const base = (minutes: number) => new Date(Date.UTC(2026, 11, 19, 10, minutes))
+    await db.insert(schema.activity).values([
+      {
+        id: 'a-c',
+        projectId: 'p1',
+        actorId: 'u1',
+        type: 'task_deleted',
+        data: { taskId: 'tc', title: 'C' },
+        createdAt: base(1),
+      },
+      {
+        id: 'a-b',
+        projectId: 'p1',
+        actorId: 'u1',
+        type: 'task_deleted',
+        data: { taskId: 'tb', title: 'B' },
+        createdAt: base(2),
+      },
+      {
+        id: 'a-a',
+        projectId: 'p1',
+        actorId: 'u1',
+        type: 'task_deleted',
+        data: { taskId: 'ta', title: 'A' },
+        createdAt: base(2),
+      },
+    ])
+
+    const firstPage = await projectService.listActivities(
+      'u1',
+      'p1',
+      activityListQuerySchema.parse({ page: '1', pageSize: '2' }),
+    )
+    expect(firstPage.items.map((item) => item.id)).toEqual(['a-b', 'a-a'])
+    expect(firstPage.total).toBe(3)
+    expect(firstPage.page).toBe(1)
+    expect(firstPage.pageSize).toBe(2)
+
+    const secondPage = await projectService.listActivities(
+      'u1',
+      'p1',
+      activityListQuerySchema.parse({ page: '2', pageSize: '2' }),
+    )
+    expect(secondPage.items.map((item) => item.id)).toEqual(['a-c'])
+    expect(secondPage.total).toBe(3)
+  })
+})
+
+describe('任务评论与可见性集成', () => {
+  beforeEach(async () => {
+    await seedProjects()
+    await seedProjectTasks()
+  })
+
+  it('个人任务活动与评论仅创建者可访问，评论内容 trim 后落库并生成活动', async () => {
+    const personal = await service.create('u1', {
+      title: '个人任务 2',
+      status: 'todo',
+      priority: 'medium',
+    })
+    const comment = await commentService.create(
+      'u1',
+      personal.id,
+      createCommentSchema.parse({ content: '  你好  ' }),
+    )
+    expect(comment).toMatchObject({
+      taskId: personal.id,
+      authorId: 'u1',
+      authorName: 'User 1',
+      content: '你好',
+    })
+    expect(comment.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+
+    const comments = await commentService.list('u1', personal.id, { page: 1, pageSize: 20 })
+    expect(comments.total).toBe(1)
+    expect(comments.items[0]).toMatchObject({
+      id: comment.id,
+      authorId: 'u1',
+      authorName: 'User 1',
+      content: '你好',
+    })
+
+    const activities = await service.listActivities(
+      'u1',
+      personal.id,
+      activityListQuerySchema.parse({}),
+    )
+    expect(activities.total).toBe(2)
+    expect(activities.items.map((item) => item.type).sort()).toEqual([
+      'comment_created',
+      'task_created',
+    ])
+    const commentActivity = activities.items.find((item) => item.type === 'comment_created')
+    expect(commentActivity).toMatchObject({
+      projectId: null,
+      taskId: personal.id,
+      actorId: 'u1',
+      actorName: 'User 1',
+      data: { taskId: personal.id, title: '个人任务 2', commentId: comment.id },
+    })
+
+    for (const call of [
+      () => service.listActivities('u2', personal.id, activityListQuerySchema.parse({})),
+      () => commentService.list('u2', personal.id, { page: 1, pageSize: 20 }),
+      () => commentService.create('u2', personal.id, { content: '越权' }),
+    ]) {
+      await expect(call()).rejects.toMatchObject({
+        code: ErrorCode.NotFound,
+        messageKey: MessageKey.TaskNotFound,
+        status: 404,
+      })
+    }
+  })
+
+  it('项目成员可发表与查询评论，评论生成 comment_created 活动且列表分页正确', async () => {
+    const first = await commentService.create(
+      'u2',
+      't-p1-a',
+      createCommentSchema.parse({ content: '  第一条评论  ' }),
+    )
+    expect(first).toMatchObject({
+      taskId: 't-p1-a',
+      authorId: 'u2',
+      authorName: 'User 2',
+      content: '第一条评论',
+    })
+    await commentService.create('u1', 't-p1-a', { content: '第二条' })
+    await commentService.create('u2', 't-p1-a', { content: '第三条' })
+
+    const all = await commentService.list('u2', 't-p1-a', { page: 1, pageSize: 20 })
+    expect(all.total).toBe(3)
+    expect(all.items.map((item) => item.authorName).sort()).toEqual(['User 1', 'User 2', 'User 2'])
+    expect(all.items.every((item) => /^\d{4}-\d{2}-\d{2}T/.test(item.createdAt))).toBe(true)
+
+    const page1 = await commentService.list('u2', 't-p1-a', { page: 1, pageSize: 2 })
+    const page2 = await commentService.list('u2', 't-p1-a', { page: 2, pageSize: 2 })
+    expect(page1.items).toHaveLength(2)
+    expect(page2.items).toHaveLength(1)
+    expect(page2.total).toBe(3)
+    expect(new Set([...page1.items, ...page2.items].map((item) => item.id)).size).toBe(3)
+
+    const activities = await service.listActivities(
+      'u1',
+      't-p1-a',
+      activityListQuerySchema.parse({}),
+    )
+    const commentActivity = activities.items.find(
+      (item) => item.type === 'comment_created' && item.data.commentId === first.id,
+    )
+    expect(commentActivity).toMatchObject({
+      projectId: 'p1',
+      taskId: 't-p1-a',
+      actorId: 'u2',
+      actorName: 'User 2',
+      data: { taskId: 't-p1-a', title: '项目任务 A', commentId: first.id },
+    })
+  })
+
+  it('非项目成员无法对项目任务评论、查看评论或查看活动，均返回 404', async () => {
+    for (const call of [
+      () => commentService.create('u3', 't-p1-a', { content: '越权' }),
+      () => commentService.list('u3', 't-p1-a', { page: 1, pageSize: 20 }),
+      () => service.listActivities('u3', 't-p1-a', activityListQuerySchema.parse({})),
+    ]) {
+      await expect(call()).rejects.toMatchObject({
+        code: ErrorCode.NotFound,
+        messageKey: MessageKey.TaskNotFound,
+        status: 404,
+      })
+    }
   })
 })

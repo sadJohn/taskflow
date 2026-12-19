@@ -1,5 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 import {
+  ACTIVITY_CHANGE_FIELDS,
+  type ActivityChange,
+  type ActivityDto,
+  type ActivityListQuery,
   type CreateTaskInput,
   canTransitionTaskStatus,
   ErrorCode,
@@ -12,6 +16,8 @@ import {
 } from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
+import { toActivityDto } from '../activities/activity.mapper.js'
+import { ActivityRepository } from '../activities/activity.repository.js'
 import { ProjectService } from '../projects/project.service.js'
 import type { TaskRow, UpdateTaskRecord } from './task.repository.js'
 import { TaskRepository } from './task.repository.js'
@@ -44,11 +50,35 @@ function toUpdateRecord(input: UpdateTaskInput): UpdateTaskRecord {
   return patch
 }
 
+function normalizeChangeValue(value: string | Date | null): string | null {
+  if (value === null) return null
+  return value instanceof Date ? value.toISOString() : value
+}
+
+/** 仅对比 patch 涉及的字段，按 ACTIVITY_CHANGE_FIELDS 顺序输出真实发生的变更 */
+function diffTaskChanges(
+  current: TaskRow,
+  patch: UpdateTaskRecord,
+  next: TaskRow,
+): ActivityChange[] {
+  const changes: ActivityChange[] = []
+  for (const field of ACTIVITY_CHANGE_FIELDS) {
+    if (patch[field] === undefined) continue
+    const from = normalizeChangeValue(current[field])
+    const to = normalizeChangeValue(next[field])
+    if (from !== to) {
+      changes.push({ field, from, to })
+    }
+  }
+  return changes
+}
+
 @Injectable()
 export class TaskService {
   constructor(
     private readonly repository: TaskRepository,
     private readonly projectService: ProjectService,
+    private readonly activityRepository: ActivityRepository,
   ) {}
 
   async create(userId: string, input: CreateTaskInput): Promise<TaskDto> {
@@ -68,6 +98,14 @@ export class TaskService {
       status: input.status,
       priority: input.priority,
       dueAt: input.dueAt ? new Date(input.dueAt) : null,
+    })
+    await this.activityRepository.create({
+      id: uuidv7(),
+      projectId: row.projectId,
+      taskId: row.id,
+      actorId: userId,
+      type: 'task_created',
+      data: { taskId: row.id, title: row.title },
     })
     return toTaskDto(row)
   }
@@ -153,13 +191,49 @@ export class TaskService {
     if (!row) {
       throw this.taskNotFound()
     }
+    const changes = diffTaskChanges(current, patch, row)
+    if (changes.length > 0) {
+      await this.activityRepository.create({
+        id: uuidv7(),
+        projectId: row.projectId,
+        taskId: row.id,
+        actorId: userId,
+        type: 'task_updated',
+        data: { taskId: row.id, title: row.title, changes },
+      })
+    }
     return toTaskDto(row)
   }
 
   async remove(userId: string, id: string): Promise<void> {
+    const current = await this.repository.findAccessibleById(id, userId)
+    if (!current) {
+      throw this.taskNotFound()
+    }
     const deleted = await this.repository.deleteAccessible(id, userId)
     if (!deleted) {
       throw this.taskNotFound()
     }
+    await this.activityRepository.create({
+      id: uuidv7(),
+      projectId: current.projectId,
+      taskId: null,
+      actorId: userId,
+      type: 'task_deleted',
+      data: { taskId: current.id, title: current.title },
+    })
+  }
+
+  async listActivities(
+    userId: string,
+    taskId: string,
+    query: ActivityListQuery,
+  ): Promise<Paginated<ActivityDto>> {
+    const row = await this.repository.findAccessibleById(taskId, userId)
+    if (!row) {
+      throw this.taskNotFound()
+    }
+    const { items, total } = await this.activityRepository.listByTask(taskId, query)
+    return paginate(items.map(toActivityDto), total, query)
   }
 }

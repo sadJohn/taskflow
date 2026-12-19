@@ -29,20 +29,16 @@ describe('compareMigrationStatus', () => {
 describe('getMigrationStatus', () => {
   it('读取测试库状态：本地迁移全部已应用', async () => {
     const status = await getMigrationStatus(getTestDatabaseUrl(), migrationsFolder)
-    expect(status.local.map((item) => item.name)).toEqual([
+    const migrationNames = [
       '20261218152023_easy_hydra',
       '20261218173934_demonic_thena',
       '20261219090956_minor_diamondback',
       '20261219095304_cold_banshee',
       '20261219121156_true_impossible_man',
-    ])
-    expect(status.applied.map((item) => item.name)).toEqual([
-      '20261218152023_easy_hydra',
-      '20261218173934_demonic_thena',
-      '20261219090956_minor_diamondback',
-      '20261219095304_cold_banshee',
-      '20261219121156_true_impossible_man',
-    ])
+      '20261219123917_safe_captain_flint',
+    ]
+    expect(status.local.map((item) => item.name)).toEqual(migrationNames)
+    expect(status.applied.map((item) => item.name)).toEqual(migrationNames)
     expect(status.pending).toEqual([])
     expect(status.missing).toEqual([])
     expect(status.drifted).toEqual([])

@@ -8,6 +8,10 @@ import {
   type UpdateTaskInput,
 } from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  ActivityRepository,
+  ActivityWithActorRow,
+} from '../../../src/modules/activities/activity.repository.js'
 import type { ProjectService } from '../../../src/modules/projects/project.service.js'
 import type {
   CreateTaskRecord,
@@ -25,6 +29,8 @@ const {
   deleteAccessibleMock,
   assertMemberMock,
   isMemberMock,
+  activityCreateMock,
+  listByTaskMock,
 } = vi.hoisted(() => ({
   createMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
@@ -33,6 +39,8 @@ const {
   deleteAccessibleMock: vi.fn(),
   assertMemberMock: vi.fn(),
   isMemberMock: vi.fn(),
+  activityCreateMock: vi.fn(),
+  listByTaskMock: vi.fn(),
 }))
 const repository = {
   create: createMock,
@@ -45,7 +53,11 @@ const projectService = {
   assertMember: assertMemberMock,
   isMember: isMemberMock,
 } as unknown as ProjectService
-const service = new TaskService(repository, projectService)
+const activityRepository = {
+  create: activityCreateMock,
+  listByTask: listByTaskMock,
+} as unknown as ActivityRepository
+const service = new TaskService(repository, projectService, activityRepository)
 
 const baseRow: TaskRow = {
   id: 't1',
@@ -66,6 +78,7 @@ describe('TaskService.create', () => {
     createMock.mockReset()
     assertMemberMock.mockReset()
     isMemberMock.mockReset()
+    activityCreateMock.mockReset()
   })
 
   it('把认证用户、生成的 id 与转换后的字段传给仓储，并返回 ISO 字符串 DTO', async () => {
@@ -106,6 +119,17 @@ describe('TaskService.create', () => {
       updatedAt: '2026-12-19T10:00:00.000Z',
     })
     expect(assertMemberMock).not.toHaveBeenCalled()
+    expect(activityCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: null,
+        taskId: record.id,
+        actorId: 'u1',
+        type: 'task_created',
+        data: { taskId: record.id, title: '写计划' },
+      }),
+    )
+    const activityRecord = activityCreateMock.mock.calls[0]?.[0] as { id: string }
+    expect(activityRecord.id).toMatch(/^[0-9a-f-]{36}$/)
   })
 
   it('省略可空字段时传 null，DTO 可空字段返回 null', async () => {
@@ -152,6 +176,15 @@ describe('TaskService.create', () => {
     expect(assertMemberMock).toHaveBeenCalledWith('p1', 'u1')
     expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' }))
     expect(dto.projectId).toBe('p1')
+    expect(activityCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: 'p1',
+        taskId: dto.id,
+        actorId: 'u1',
+        type: 'task_created',
+        data: { taskId: dto.id, title: '项目任务' },
+      }),
+    )
   })
 
   it('非项目成员创建项目任务时抛出项目 404 且不写入任务', async () => {
@@ -366,6 +399,7 @@ describe('TaskService.update', () => {
     updateAccessibleMock.mockReset()
     assertMemberMock.mockReset()
     isMemberMock.mockReset()
+    activityCreateMock.mockReset()
   })
 
   it('仅传入出现的字段，转换 dueAt 并返回更新后的 DTO', async () => {
@@ -593,27 +627,146 @@ describe('TaskService.update', () => {
     expect(isMemberMock).not.toHaveBeenCalled()
     expect(updateAccessibleMock).not.toHaveBeenCalled()
   })
+
+  it('更新状态时写入 task_updated 活动并记录真实字段变更', async () => {
+    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    updateAccessibleMock.mockResolvedValue({ ...baseRow, status: 'in_progress' })
+
+    await service.update('u1', 't1', { status: 'in_progress' })
+
+    expect(activityCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: null,
+        taskId: 't1',
+        actorId: 'u1',
+        type: 'task_updated',
+        data: {
+          taskId: 't1',
+          title: baseRow.title,
+          changes: [{ field: 'status', from: 'todo', to: 'in_progress' }],
+        },
+      }),
+    )
+  })
+
+  it('更新无实际变化时不写入活动', async () => {
+    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    updateAccessibleMock.mockResolvedValue(baseRow)
+
+    await service.update('u1', 't1', { title: baseRow.title })
+
+    expect(activityCreateMock).not.toHaveBeenCalled()
+  })
 })
 
 describe('TaskService.remove', () => {
   beforeEach(() => {
+    findAccessibleByIdMock.mockReset()
     deleteAccessibleMock.mockReset()
+    activityCreateMock.mockReset()
   })
 
-  it('删除可访问的任务成功', async () => {
+  it('删除可访问的任务成功并写入 task_deleted 活动', async () => {
+    findAccessibleByIdMock.mockResolvedValue(baseRow)
     deleteAccessibleMock.mockResolvedValue(true)
 
     await expect(service.remove('u1', 't1')).resolves.toBeUndefined()
+    expect(findAccessibleByIdMock).toHaveBeenCalledWith('t1', 'u1')
     expect(deleteAccessibleMock).toHaveBeenCalledWith('t1', 'u1')
+    expect(activityCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: null,
+        taskId: null,
+        actorId: 'u1',
+        type: 'task_deleted',
+        data: { taskId: baseRow.id, title: baseRow.title },
+      }),
+    )
   })
 
-  it('任务不存在或无权访问时删除返回 404', async () => {
+  it('任务不存在或无权访问时删除返回 404 且不写活动', async () => {
+    findAccessibleByIdMock.mockResolvedValue(null)
+
+    await expect(service.remove('u1', 't1')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(deleteAccessibleMock).not.toHaveBeenCalled()
+    expect(activityCreateMock).not.toHaveBeenCalled()
+  })
+
+  it('删除未命中行时返回 404 且不写活动', async () => {
+    findAccessibleByIdMock.mockResolvedValue(baseRow)
     deleteAccessibleMock.mockResolvedValue(false)
 
     await expect(service.remove('u1', 't1')).rejects.toMatchObject({
       code: ErrorCode.NotFound,
       messageKey: MessageKey.TaskNotFound,
       status: HttpStatus.NOT_FOUND,
+    })
+    expect(activityCreateMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('TaskService.listActivities', () => {
+  beforeEach(() => {
+    findAccessibleByIdMock.mockReset()
+    listByTaskMock.mockReset()
+  })
+
+  it('不可访问任务返回 404 且不查询活动', async () => {
+    findAccessibleByIdMock.mockResolvedValue(null)
+
+    await expect(
+      service.listActivities('u2', 't1', { page: 1, pageSize: 20 }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(listByTaskMock).not.toHaveBeenCalled()
+  })
+
+  it('可访问任务返回分页活动 DTO', async () => {
+    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
+    const activityRow: ActivityWithActorRow = {
+      id: 'a1',
+      projectId: 'p1',
+      taskId: 't1',
+      actorId: 'u1',
+      actorName: 'User 1',
+      type: 'task_updated',
+      data: {
+        taskId: 't1',
+        title: '写计划',
+        changes: [{ field: 'title', from: '旧标题', to: '新标题' }],
+      },
+      createdAt: new Date('2026-12-19T12:00:00.000Z'),
+    }
+    listByTaskMock.mockResolvedValue({ items: [activityRow], total: 1 })
+    const query = { page: 1, pageSize: 20 }
+
+    const result = await service.listActivities('u1', 't1', query)
+
+    expect(findAccessibleByIdMock).toHaveBeenCalledWith('t1', 'u1')
+    expect(listByTaskMock).toHaveBeenCalledWith('t1', query)
+    expect(result).toEqual({
+      items: [
+        {
+          id: 'a1',
+          projectId: 'p1',
+          taskId: 't1',
+          actorId: 'u1',
+          actorName: 'User 1',
+          type: 'task_updated',
+          data: activityRow.data,
+          createdAt: '2026-12-19T12:00:00.000Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
     })
   })
 })

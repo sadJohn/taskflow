@@ -2,6 +2,10 @@ import { HttpStatus } from '@nestjs/common'
 import { type CreateProjectInput, ErrorCode, MessageKey, type ProjectListQuery } from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
+  ActivityRepository,
+  ActivityWithActorRow,
+} from '../../../src/modules/activities/activity.repository.js'
+import type {
   CreateProjectRecord,
   ProjectRepository,
   ProjectWithRoleRow,
@@ -24,6 +28,7 @@ const {
   findUserByEmailMock,
   addMemberMock,
   removeMemberMock,
+  listActivitiesByProjectMock,
 } = vi.hoisted(() => ({
   createWithOwnerMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
@@ -35,6 +40,7 @@ const {
   findUserByEmailMock: vi.fn(),
   addMemberMock: vi.fn(),
   removeMemberMock: vi.fn(),
+  listActivitiesByProjectMock: vi.fn(),
 }))
 
 const repository = {
@@ -51,7 +57,10 @@ const memberRepository = {
   addMember: addMemberMock,
   removeMember: removeMemberMock,
 } as unknown as ProjectMemberRepository
-const service = new ProjectService(repository, memberRepository)
+const activityRepository = {
+  listByProject: listActivitiesByProjectMock,
+} as unknown as ActivityRepository
+const service = new ProjectService(repository, memberRepository, activityRepository)
 
 const baseRow: ProjectWithRoleRow = {
   id: 'p1',
@@ -516,5 +525,63 @@ describe('ProjectService.removeMember', () => {
       status: HttpStatus.FORBIDDEN,
     })
     expect(removeMemberMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('ProjectService.listActivities', () => {
+  beforeEach(() => {
+    findRoleMock.mockReset()
+    listActivitiesByProjectMock.mockReset()
+  })
+
+  it('非成员查询项目活动抛出 404 且不查询活动', async () => {
+    findRoleMock.mockResolvedValue(null)
+
+    await expect(
+      service.listActivities('u2', 'p1', { page: 1, pageSize: 20 }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(listActivitiesByProjectMock).not.toHaveBeenCalled()
+  })
+
+  it('成员查询项目活动返回分页活动 DTO', async () => {
+    findRoleMock.mockResolvedValue('member')
+    const activityRow: ActivityWithActorRow = {
+      id: 'a1',
+      projectId: 'p1',
+      taskId: 't1',
+      actorId: 'u1',
+      actorName: 'User 1',
+      type: 'comment_created',
+      data: { taskId: 't1', title: '任务', commentId: 'c1' },
+      createdAt: new Date('2026-12-19T12:00:00.000Z'),
+    }
+    listActivitiesByProjectMock.mockResolvedValue({ items: [activityRow], total: 1 })
+    const query = { page: 1, pageSize: 20 }
+
+    const result = await service.listActivities('u1', 'p1', query)
+
+    expect(findRoleMock).toHaveBeenCalledWith('p1', 'u1')
+    expect(listActivitiesByProjectMock).toHaveBeenCalledWith('p1', query)
+    expect(result).toEqual({
+      items: [
+        {
+          id: 'a1',
+          projectId: 'p1',
+          taskId: 't1',
+          actorId: 'u1',
+          actorName: 'User 1',
+          type: 'comment_created',
+          data: activityRow.data,
+          createdAt: '2026-12-19T12:00:00.000Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    })
   })
 })

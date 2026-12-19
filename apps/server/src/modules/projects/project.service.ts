@@ -1,5 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 import {
+  type ActivityDto,
+  type ActivityListQuery,
   type AddProjectMemberInput,
   type CreateProjectInput,
   ErrorCode,
@@ -14,6 +16,8 @@ import {
 } from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
+import { toActivityDto } from '../activities/activity.mapper.js'
+import { ActivityRepository } from '../activities/activity.repository.js'
 import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
 import { ProjectRepository } from './project.repository.js'
 import type { ProjectMemberRow } from './project-member.repository.js'
@@ -56,6 +60,7 @@ export class ProjectService {
   constructor(
     private readonly repository: ProjectRepository,
     private readonly memberRepository: ProjectMemberRepository,
+    private readonly activityRepository: ActivityRepository,
   ) {}
 
   async create(userId: string, input: CreateProjectInput): Promise<ProjectDto> {
@@ -203,5 +208,15 @@ export class ProjectService {
     if (!removed) {
       throw this.projectMemberNotFound()
     }
+  }
+
+  async listActivities(
+    userId: string,
+    projectId: string,
+    query: ActivityListQuery,
+  ): Promise<Paginated<ActivityDto>> {
+    await this.assertMember(projectId, userId)
+    const { items, total } = await this.activityRepository.listByProject(projectId, query)
+    return paginate(items.map(toActivityDto), total, query)
   }
 }

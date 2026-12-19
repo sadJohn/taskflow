@@ -6,13 +6,14 @@ import { AuthGuard } from './common/guards/auth.guard.js'
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js'
 import { ConfigModule } from './config/config.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
+import { CommentModule } from './modules/comments/comment.module.js'
 import { DatabaseModule } from './modules/database/database.module.js'
 import { MeController } from './modules/me/me.controller.js'
 import { ProjectModule } from './modules/projects/project.module.js'
 import { TaskModule } from './modules/tasks/task.module.js'
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthModule, TaskModule, ProjectModule],
+  imports: [ConfigModule, DatabaseModule, AuthModule, TaskModule, ProjectModule, CommentModule],
   controllers: [AppController, MeController],
   providers: [
     AuthGuard,

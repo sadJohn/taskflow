@@ -1,5 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import {
+  type ActivityDto,
+  type ActivityListQuery,
+  activityListQuerySchema,
   type CreateTaskInput,
   createTaskSchema,
   type Paginated,
@@ -39,6 +42,15 @@ export class TaskController {
   @Get(':id')
   async get(@CurrentUser() user: SessionUser, @Param('id') id: string): Promise<TaskDto> {
     return this.taskService.get(user.id, id)
+  }
+
+  @Get(':id/activities')
+  async listActivities(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(activityListQuerySchema)) query: ActivityListQuery,
+  ): Promise<Paginated<ActivityDto>> {
+    return this.taskService.listActivities(user.id, id, query)
   }
 
   @Patch(':id')

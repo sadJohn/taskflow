@@ -1,0 +1,27 @@
+import { sql } from 'drizzle-orm'
+import { check, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { user } from './auth.js'
+import { task } from './task.js'
+
+export const comment = pgTable(
+  'comment',
+  {
+    id: text('id').primaryKey(),
+    // 任务删除时级联清理其评论
+    taskId: text('task_id')
+      .notNull()
+      .references(() => task.id, { onDelete: 'cascade' }),
+    // 用户删除时级联清理其评论
+    authorId: text('author_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    content: text('content').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('comment_task_id_created_at_idx').on(table.taskId, table.createdAt),
+    // 数据库层兜底空白评论，不能只依赖前端或服务端校验
+    check('comment_content_non_empty', sql`char_length(btrim(${table.content})) > 0`),
+  ],
+)

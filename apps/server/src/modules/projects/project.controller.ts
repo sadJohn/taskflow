@@ -1,6 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import {
+  type ActivityDto,
+  type ActivityListQuery,
   type AddProjectMemberInput,
+  activityListQuerySchema,
   addProjectMemberSchema,
   type CreateProjectInput,
   createProjectSchema,
@@ -42,6 +45,15 @@ export class ProjectController {
   @Get(':id')
   async get(@CurrentUser() user: SessionUser, @Param('id') id: string): Promise<ProjectDto> {
     return this.projectService.get(user.id, id)
+  }
+
+  @Get(':id/activities')
+  async listActivities(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(activityListQuerySchema)) query: ActivityListQuery,
+  ): Promise<Paginated<ActivityDto>> {
+    return this.projectService.listActivities(user.id, id, query)
   }
 
   @Patch(':id')
