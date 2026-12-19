@@ -1,0 +1,262 @@
+import { fileURLToPath } from 'node:url'
+import { createDatabase, schema } from '@repo/db'
+import { createProjectSchema, ErrorCode, MessageKey, projectListQuerySchema } from '@repo/shared'
+import { sql } from 'drizzle-orm'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { translate } from '../../src/common/i18n/translate.js'
+import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
+import { ProjectService } from '../../src/modules/projects/project.service.js'
+import {
+  dropProjectsTestDatabase,
+  loadProjectsTestDatabaseUrl,
+  recreateProjectsTestDatabase,
+} from './helpers.js'
+
+const databaseUrl = loadProjectsTestDatabaseUrl()
+const { db, pool } = createDatabase(databaseUrl)
+const service = new ProjectService(new ProjectRepository(db))
+
+beforeAll(async () => {
+  await recreateProjectsTestDatabase(databaseUrl)
+  await migrate(db, {
+    migrationsFolder: fileURLToPath(new URL('../../../../packages/db/drizzle', import.meta.url)),
+  })
+})
+
+beforeEach(async () => {
+  await db.execute(sql`TRUNCATE TABLE "project_member", "project", "user" RESTART IDENTITY CASCADE`)
+  await db.insert(schema.user).values([
+    { id: 'u1', name: 'User 1', email: 'u1@example.com' },
+    { id: 'u2', name: 'User 2', email: 'u2@example.com' },
+  ])
+})
+
+afterAll(async () => {
+  await pool.end()
+  await dropProjectsTestDatabase(databaseUrl)
+})
+
+describe('ProjectService 创建与列表集成', () => {
+  it('创建项目自动写入 owner 成员行，列表只返回当前用户参与的项目并带角色', async () => {
+    const dto = await service.create(
+      'u1',
+      createProjectSchema.parse({ name: '  协作项目  ', description: '说明' }),
+    )
+    expect(dto).toMatchObject({
+      name: '协作项目',
+      description: '说明',
+      status: 'active',
+      ownerId: 'u1',
+      role: 'owner',
+    })
+    expect(dto.id).toMatch(/^[0-9a-f-]{36}$/)
+
+    const members = await db.select().from(schema.projectMember)
+    expect(members).toHaveLength(1)
+    expect(members[0]).toMatchObject({ projectId: dto.id, userId: 'u1', role: 'owner' })
+
+    const u1List = await service.list('u1', projectListQuerySchema.parse({}))
+    expect(u1List).toEqual({
+      items: [dto],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    })
+
+    const u2List = await service.list('u2', projectListQuerySchema.parse({}))
+    expect(u2List.items).toEqual([])
+    expect(u2List.total).toBe(0)
+  })
+
+  it('列表支持 status 筛选、分页与稳定排序（createdAt 相同按 id asc）', async () => {
+    const at = (minutes: number) => new Date(Date.UTC(2026, 11, 19, 10, minutes))
+    await db.insert(schema.project).values([
+      {
+        id: 'p-b',
+        ownerId: 'u1',
+        name: 'B',
+        status: 'active',
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: 'p-a',
+        ownerId: 'u1',
+        name: 'A',
+        status: 'active',
+        createdAt: at(1),
+        updatedAt: at(1),
+      },
+      {
+        id: 'p-c',
+        ownerId: 'u1',
+        name: 'C',
+        status: 'archived',
+        createdAt: at(2),
+        updatedAt: at(2),
+      },
+    ])
+    await db.insert(schema.projectMember).values([
+      { projectId: 'p-a', userId: 'u1', role: 'owner' },
+      { projectId: 'p-b', userId: 'u1', role: 'owner' },
+      { projectId: 'p-c', userId: 'u1', role: 'owner' },
+    ])
+
+    const archived = await service.list('u1', projectListQuerySchema.parse({ status: 'archived' }))
+    expect(archived.items.map((item) => item.id)).toEqual(['p-c'])
+    expect(archived.total).toBe(1)
+
+    const byDefault = await service.list('u1', projectListQuerySchema.parse({}))
+    expect(byDefault.items.map((item) => item.id)).toEqual(['p-c', 'p-a', 'p-b'])
+
+    const asc = await service.list(
+      'u1',
+      projectListQuerySchema.parse({ sortBy: 'createdAt', sortOrder: 'asc' }),
+    )
+    expect(asc.items.map((item) => item.id)).toEqual(['p-a', 'p-b', 'p-c'])
+
+    const secondPage = await service.list(
+      'u1',
+      projectListQuerySchema.parse({ page: '2', pageSize: '2' }),
+    )
+    expect(secondPage.items.map((item) => item.id)).toEqual(['p-b'])
+    expect(secondPage.total).toBe(3)
+    expect(secondPage.page).toBe(2)
+    expect(secondPage.pageSize).toBe(2)
+  })
+
+  it('全局过滤器按语言翻译项目不存在文案', () => {
+    expect(translate(MessageKey.ProjectNotFound, { lang: 'zh-CN' })).toBe('项目不存在')
+    expect(translate(MessageKey.ProjectNotFound, { lang: 'en-US' })).toBe('Project not found')
+  })
+})
+
+describe('ProjectService 权限集成', () => {
+  beforeEach(async () => {
+    await db.insert(schema.project).values({
+      id: 'p1',
+      ownerId: 'u1',
+      name: 'u1 的项目',
+      status: 'active',
+    })
+    await db.insert(schema.projectMember).values({
+      projectId: 'p1',
+      userId: 'u1',
+      role: 'owner',
+    })
+  })
+
+  it('非成员访问项目 get / update / remove 均返回 404', async () => {
+    await expect(service.get('u2', 'p1')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+    await expect(service.update('u2', 'p1', { name: 'hack' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+    await expect(service.remove('u2', 'p1')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+  })
+
+  it('普通成员可查看项目，但 update / remove 返回 403', async () => {
+    await db.insert(schema.projectMember).values({
+      projectId: 'p1',
+      userId: 'u2',
+      role: 'member',
+    })
+
+    await expect(service.get('u2', 'p1')).resolves.toMatchObject({
+      id: 'p1',
+      role: 'member',
+      ownerId: 'u1',
+    })
+    await expect(service.update('u2', 'p1', { name: 'hack' })).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: 403,
+    })
+    await expect(service.remove('u2', 'p1')).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: 403,
+    })
+
+    const rows = await db.select().from(schema.project)
+    expect(rows[0]?.name).toBe('u1 的项目')
+  })
+
+  it('assertMember / isMember 按成员关系判断', async () => {
+    await expect(service.assertMember('p1', 'u1')).resolves.toBe('owner')
+    await expect(service.assertMember('p1', 'u2')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+    await expect(service.isMember('p1', 'u1')).resolves.toBe(true)
+    await expect(service.isMember('p1', 'u2')).resolves.toBe(false)
+  })
+})
+
+describe('ProjectService 更新与删除集成', () => {
+  const oldUpdatedAt = new Date('2026-01-01T00:00:00.000Z')
+
+  beforeEach(async () => {
+    await db.insert(schema.project).values({
+      id: 'p1',
+      ownerId: 'u1',
+      name: '旧名称',
+      description: '旧描述',
+      status: 'active',
+      createdAt: oldUpdatedAt,
+      updatedAt: oldUpdatedAt,
+    })
+    await db.insert(schema.projectMember).values([
+      { projectId: 'p1', userId: 'u1', role: 'owner' },
+      { projectId: 'p1', userId: 'u2', role: 'member' },
+    ])
+  })
+
+  it('owner 更新名称 / 描述置 null / status archived 生效且刷新 updatedAt', async () => {
+    const dto = await service.update('u1', 'p1', {
+      name: '新名称',
+      description: null,
+      status: 'archived',
+    })
+
+    expect(dto).toMatchObject({
+      id: 'p1',
+      name: '新名称',
+      description: null,
+      status: 'archived',
+      ownerId: 'u1',
+      role: 'owner',
+    })
+    expect(new Date(dto.updatedAt).getTime()).toBeGreaterThan(oldUpdatedAt.getTime())
+
+    const row = await service.get('u1', 'p1')
+    expect(row).toMatchObject({
+      name: '新名称',
+      description: null,
+      status: 'archived',
+    })
+  })
+
+  it('删除项目后 get 返回 404 且成员关系被级联删除', async () => {
+    await expect(service.remove('u1', 'p1')).resolves.toBeUndefined()
+
+    await expect(service.get('u1', 'p1')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+    expect(await db.select().from(schema.project)).toHaveLength(0)
+    expect(await db.select().from(schema.projectMember)).toHaveLength(0)
+  })
+})

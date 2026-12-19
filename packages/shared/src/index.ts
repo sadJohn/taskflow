@@ -1,6 +1,7 @@
 export * from './errors/error-codes.js'
 export * from './errors/message-keys.js'
 export * from './schemas/pagination.js'
+export * from './schemas/project.js'
 export * from './schemas/response.js'
 export * from './schemas/task.js'
 export * from './types/response.js'

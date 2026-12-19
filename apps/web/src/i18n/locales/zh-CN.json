@@ -181,6 +181,15 @@
       "invalid_status_transition": "任务状态流转无效"
     }
   },
+  "project": {
+    "error": {
+      "not_found": "项目不存在",
+      "user_not_found": "用户不存在",
+      "member_not_found": "项目成员不存在",
+      "member_exists": "该用户已是项目成员",
+      "owner_cannot_be_removed": "项目所有者不能被移除"
+    }
+  },
   "common": {
     "ok": "操作成功",
     "loading": "加载中...",

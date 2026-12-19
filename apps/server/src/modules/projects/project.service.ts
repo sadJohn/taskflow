@@ -1,0 +1,121 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+import {
+  type CreateProjectInput,
+  ErrorCode,
+  MessageKey,
+  type Paginated,
+  type ProjectDto,
+  type ProjectListQuery,
+  type ProjectRole,
+  paginate,
+  type UpdateProjectInput,
+} from '@repo/shared'
+import { uuidv7 } from 'uuidv7'
+import { BusinessException } from '../../common/exceptions/business.exception.js'
+import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
+// biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
+import { ProjectRepository } from './project.repository.js'
+
+function toProjectDto(row: ProjectWithRoleRow): ProjectDto {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    status: row.status,
+    ownerId: row.ownerId,
+    role: row.role,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+function toUpdateRecord(input: UpdateProjectInput): UpdateProjectRecord {
+  const patch: UpdateProjectRecord = {}
+  if (input.name !== undefined) patch.name = input.name
+  if (input.description !== undefined) patch.description = input.description
+  if (input.status !== undefined) patch.status = input.status
+  return patch
+}
+
+@Injectable()
+export class ProjectService {
+  constructor(private readonly repository: ProjectRepository) {}
+
+  async create(userId: string, input: CreateProjectInput): Promise<ProjectDto> {
+    const row = await this.repository.createWithOwner({
+      id: uuidv7(),
+      ownerId: userId,
+      name: input.name.trim(),
+      description: input.description ?? null,
+      status: input.status,
+    })
+    return toProjectDto({ ...row, role: 'owner' })
+  }
+
+  async list(userId: string, query: ProjectListQuery): Promise<Paginated<ProjectDto>> {
+    const { items, total } = await this.repository.listVisibleToUser(userId, query)
+    return paginate(items.map(toProjectDto), total, query)
+  }
+
+  private projectNotFound(): BusinessException {
+    return new BusinessException(
+      ErrorCode.NotFound,
+      MessageKey.ProjectNotFound,
+      undefined,
+      HttpStatus.NOT_FOUND,
+    )
+  }
+
+  async get(userId: string, id: string): Promise<ProjectDto> {
+    const row = await this.repository.findVisibleById(id, userId)
+    if (!row) {
+      throw this.projectNotFound()
+    }
+    return toProjectDto(row)
+  }
+
+  async assertMember(projectId: string, userId: string): Promise<ProjectRole> {
+    const role = await this.repository.findRole(projectId, userId)
+    if (!role) {
+      throw this.projectNotFound()
+    }
+    return role
+  }
+
+  async isMember(projectId: string, userId: string): Promise<boolean> {
+    return (await this.repository.findRole(projectId, userId)) !== null
+  }
+
+  private async requireOwner(projectId: string, userId: string): Promise<ProjectWithRoleRow> {
+    const project = await this.repository.findVisibleById(projectId, userId)
+    if (!project) {
+      throw this.projectNotFound()
+    }
+    if (project.role !== 'owner') {
+      throw new BusinessException(
+        ErrorCode.Forbidden,
+        MessageKey.Forbidden,
+        undefined,
+        HttpStatus.FORBIDDEN,
+      )
+    }
+    return project
+  }
+
+  async update(userId: string, id: string, input: UpdateProjectInput): Promise<ProjectDto> {
+    await this.requireOwner(id, userId)
+    const row = await this.repository.updateById(id, toUpdateRecord(input))
+    if (!row) {
+      throw this.projectNotFound()
+    }
+    return toProjectDto({ ...row, role: 'owner' })
+  }
+
+  async remove(userId: string, id: string): Promise<void> {
+    await this.requireOwner(id, userId)
+    const deleted = await this.repository.deleteById(id)
+    if (!deleted) {
+      throw this.projectNotFound()
+    }
+  }
+}

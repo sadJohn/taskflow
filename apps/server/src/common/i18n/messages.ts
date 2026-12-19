@@ -26,6 +26,11 @@ export const messages: Record<Language, Record<string, string>> = {
     'validation.custom': '字段校验失败',
     'task.error.not_found': '任务不存在',
     'task.error.invalid_status_transition': '任务状态不能从 {from} 变为 {to}',
+    'project.error.not_found': '项目不存在',
+    'project.error.user_not_found': '用户不存在',
+    'project.error.member_not_found': '项目成员不存在',
+    'project.error.member_exists': '该用户已是项目成员',
+    'project.error.owner_cannot_be_removed': '项目所有者不能被移除',
   },
   'en-US': {
     'common.ok': 'Operation succeeded',
@@ -47,5 +52,10 @@ export const messages: Record<Language, Record<string, string>> = {
     'validation.custom': 'Field validation failed',
     'task.error.not_found': 'Task not found',
     'task.error.invalid_status_transition': 'Task status cannot transition from {from} to {to}',
+    'project.error.not_found': 'Project not found',
+    'project.error.user_not_found': 'User not found',
+    'project.error.member_not_found': 'Project member not found',
+    'project.error.member_exists': 'User is already a member of this project',
+    'project.error.owner_cannot_be_removed': 'Project owner cannot be removed',
   },
 }

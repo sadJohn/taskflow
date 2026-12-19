@@ -9,6 +9,8 @@ export const ErrorCode = {
   Forbidden: 'FORBIDDEN',
   NotFound: 'NOT_FOUND',
   InvalidTaskStatusTransition: 'INVALID_TASK_STATUS_TRANSITION',
+  ProjectMemberExists: 'PROJECT_MEMBER_EXISTS',
+  ProjectOwnerCannotBeRemoved: 'PROJECT_OWNER_CANNOT_BE_REMOVED',
   ServiceUnavailable: 'SERVICE_UNAVAILABLE',
 } as const
 

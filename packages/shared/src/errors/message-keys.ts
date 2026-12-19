@@ -11,6 +11,11 @@ export const MessageKey = {
   ServiceUnavailable: 'common.service_unavailable',
   TaskNotFound: 'task.error.not_found',
   InvalidTaskStatusTransition: 'task.error.invalid_status_transition',
+  ProjectNotFound: 'project.error.not_found',
+  ProjectUserNotFound: 'project.error.user_not_found',
+  ProjectMemberNotFound: 'project.error.member_not_found',
+  ProjectMemberExists: 'project.error.member_exists',
+  ProjectOwnerCannotBeRemoved: 'project.error.owner_cannot_be_removed',
 } as const
 
 export type MessageKey = (typeof MessageKey)[keyof typeof MessageKey]

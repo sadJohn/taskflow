@@ -8,10 +8,11 @@ import { ConfigModule } from './config/config.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { DatabaseModule } from './modules/database/database.module.js'
 import { MeController } from './modules/me/me.controller.js'
+import { ProjectModule } from './modules/projects/project.module.js'
 import { TaskModule } from './modules/tasks/task.module.js'
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthModule, TaskModule],
+  imports: [ConfigModule, DatabaseModule, AuthModule, TaskModule, ProjectModule],
   controllers: [AppController, MeController],
   providers: [
     AuthGuard,

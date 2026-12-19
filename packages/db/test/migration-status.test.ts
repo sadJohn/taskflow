@@ -32,10 +32,12 @@ describe('getMigrationStatus', () => {
     expect(status.local.map((item) => item.name)).toEqual([
       '20261218152023_easy_hydra',
       '20261218173934_demonic_thena',
+      '20261219090956_minor_diamondback',
     ])
     expect(status.applied.map((item) => item.name)).toEqual([
       '20261218152023_easy_hydra',
       '20261218173934_demonic_thena',
+      '20261219090956_minor_diamondback',
     ])
     expect(status.pending).toEqual([])
     expect(status.missing).toEqual([])

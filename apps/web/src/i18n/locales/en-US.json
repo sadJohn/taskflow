@@ -181,6 +181,15 @@
       "invalid_status_transition": "Invalid task status transition"
     }
   },
+  "project": {
+    "error": {
+      "not_found": "Project not found",
+      "user_not_found": "User not found",
+      "member_not_found": "Project member not found",
+      "member_exists": "User is already a member of this project",
+      "owner_cannot_be_removed": "Project owner cannot be removed"
+    }
+  },
   "common": {
     "ok": "Operation succeeded",
     "loading": "Loading...",
