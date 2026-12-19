@@ -13,11 +13,14 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { translate } from '../../src/common/i18n/translate.js'
 import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
+import { CacheService } from '../../src/modules/cache/cache.service.js'
+import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../src/modules/comments/comment.service.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
+import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import {
@@ -34,7 +37,15 @@ const service = new ProjectService(
   new ProjectMemberRepository(db),
   activityRepository,
 )
-const taskService = new TaskService(new TaskRepository(db), service, activityRepository)
+const disabledTaskCache = new TaskCacheService(
+  new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
+)
+const taskService = new TaskService(
+  new TaskRepository(db),
+  service,
+  activityRepository,
+  disabledTaskCache,
+)
 const commentService = new CommentService(
   taskService,
   new CommentRepository(db),

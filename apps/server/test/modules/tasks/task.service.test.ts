@@ -12,6 +12,7 @@ import type {
   ActivityRepository,
   ActivityWithActorRow,
 } from '../../../src/modules/activities/activity.repository.js'
+import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { ProjectService } from '../../../src/modules/projects/project.service.js'
 import type {
   CreateTaskRecord,
@@ -31,6 +32,9 @@ const {
   isMemberMock,
   activityCreateMock,
   listByTaskMock,
+  readDetailMock,
+  readListMock,
+  invalidateUsersMock,
 } = vi.hoisted(() => ({
   createMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
@@ -41,6 +45,9 @@ const {
   isMemberMock: vi.fn(),
   activityCreateMock: vi.fn(),
   listByTaskMock: vi.fn(),
+  readDetailMock: vi.fn(),
+  readListMock: vi.fn(),
+  invalidateUsersMock: vi.fn(),
 }))
 const repository = {
   create: createMock,
@@ -57,7 +64,21 @@ const activityRepository = {
   create: activityCreateMock,
   listByTask: listByTaskMock,
 } as unknown as ActivityRepository
-const service = new TaskService(repository, projectService, activityRepository)
+const taskCache = {
+  readDetail: readDetailMock,
+  readList: readListMock,
+  invalidateUsers: invalidateUsersMock,
+} as unknown as TaskCacheService
+const service = new TaskService(repository, projectService, activityRepository, taskCache)
+
+beforeEach(() => {
+  readDetailMock.mockReset()
+  readListMock.mockReset()
+  invalidateUsersMock.mockReset()
+  readListMock.mockImplementation(async (_userId, _query, loader) => loader())
+  readDetailMock.mockImplementation(async (_userId, _taskId, loader) => loader())
+  invalidateUsersMock.mockResolvedValue(undefined)
+})
 
 const baseRow: TaskRow = {
   id: 't1',
@@ -282,6 +303,7 @@ describe('TaskService.list', () => {
     const result = await service.list('u1', query)
 
     expect(listVisibleToUserMock).toHaveBeenCalledWith('u1', query)
+    expect(readListMock).toHaveBeenCalledWith('u1', query, expect.any(Function))
     expect(assertMemberMock).not.toHaveBeenCalled()
     expect(result).toEqual({
       items: [
@@ -390,6 +412,38 @@ describe('TaskService.get', () => {
       status: HttpStatus.NOT_FOUND,
     })
     expect(findAccessibleByIdMock).toHaveBeenCalledWith('missing', 'u1')
+  })
+
+  it('命中缓存时直接返回缓存 DTO 且不访问仓储', async () => {
+    const cachedDto: TaskDto = {
+      id: 't1',
+      userId: 'u1',
+      projectId: null,
+      assigneeId: null,
+      title: '缓存任务',
+      description: null,
+      status: 'todo',
+      priority: 'medium',
+      dueAt: null,
+      createdAt: '2026-12-19T10:00:00.000Z',
+      updatedAt: '2026-12-19T10:00:00.000Z',
+    }
+    readDetailMock.mockResolvedValueOnce(cachedDto)
+
+    await expect(service.get('u1', 't1')).resolves.toEqual(cachedDto)
+    expect(readDetailMock).toHaveBeenCalledWith('u1', 't1', expect.any(Function))
+    expect(findAccessibleByIdMock).not.toHaveBeenCalled()
+  })
+
+  it('缓存返回 null 时抛出 404 TaskNotFound', async () => {
+    readDetailMock.mockResolvedValueOnce(null)
+
+    await expect(service.get('u1', 'missing')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(findAccessibleByIdMock).not.toHaveBeenCalled()
   })
 })
 

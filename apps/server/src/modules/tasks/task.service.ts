@@ -18,6 +18,7 @@ import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
+import { TaskCacheService } from '../cache/task-cache.service.js'
 import { ProjectService } from '../projects/project.service.js'
 import type { TaskRow, UpdateTaskRecord } from './task.repository.js'
 import { TaskRepository } from './task.repository.js'
@@ -79,6 +80,7 @@ export class TaskService {
     private readonly repository: TaskRepository,
     private readonly projectService: ProjectService,
     private readonly activityRepository: ActivityRepository,
+    private readonly taskCache: TaskCacheService,
   ) {}
 
   async create(userId: string, input: CreateTaskInput): Promise<TaskDto> {
@@ -138,8 +140,10 @@ export class TaskService {
     if (query.projectId) {
       await this.projectService.assertMember(query.projectId, userId)
     }
-    const { items, total } = await this.repository.listVisibleToUser(userId, query)
-    return paginate(items.map(toTaskDto), total, query)
+    return this.taskCache.readList(userId, query, async () => {
+      const { items, total } = await this.repository.listVisibleToUser(userId, query)
+      return paginate(items.map(toTaskDto), total, query)
+    })
   }
 
   private taskNotFound(): BusinessException {
@@ -152,11 +156,14 @@ export class TaskService {
   }
 
   async get(userId: string, id: string): Promise<TaskDto> {
-    const row = await this.repository.findAccessibleById(id, userId)
-    if (!row) {
+    const dto = await this.taskCache.readDetail(userId, id, async () => {
+      const row = await this.repository.findAccessibleById(id, userId)
+      return row ? toTaskDto(row) : null
+    })
+    if (!dto) {
       throw this.taskNotFound()
     }
-    return toTaskDto(row)
+    return dto
   }
 
   async update(userId: string, id: string, input: UpdateTaskInput): Promise<TaskDto> {
