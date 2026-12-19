@@ -1,0 +1,98 @@
+import type { TaskDto } from '@repo/shared'
+import { describe, expect, it } from 'vitest'
+import {
+  emptyTaskFormValues,
+  fromLocalDateTimeInput,
+  getAllowedStatusOptions,
+  taskFormSchema,
+  taskToFormValues,
+  toCreateTaskInput,
+  toLocalDateTimeInput,
+  toUpdateTaskInput,
+} from '@/features/tasks/task-form'
+
+const task: TaskDto = {
+  id: 't1',
+  userId: 'u1',
+  title: '任务',
+  description: '描述',
+  status: 'in_progress',
+  priority: 'high',
+  dueAt: '2026-12-19T12:00:00.000Z',
+  createdAt: '2026-12-19T10:00:00.000Z',
+  updatedAt: '2026-12-19T10:00:00.000Z',
+}
+
+describe('taskFormSchema', () => {
+  it('标题必填且不超过 200，描述不超过 5000', () => {
+    expect(taskFormSchema.safeParse({ ...emptyTaskFormValues, title: '写计划' }).success).toBe(true)
+    expect(taskFormSchema.safeParse({ ...emptyTaskFormValues, title: '  ' }).success).toBe(false)
+    expect(
+      taskFormSchema.safeParse({ ...emptyTaskFormValues, title: 'a'.repeat(201) }).success,
+    ).toBe(false)
+    expect(
+      taskFormSchema.safeParse({
+        ...emptyTaskFormValues,
+        title: 'x',
+        description: 'a'.repeat(5001),
+      }).success,
+    ).toBe(false)
+  })
+})
+
+describe('datetime-local 转换', () => {
+  it('空值转为 null，分钟精度时间往返一致', () => {
+    expect(fromLocalDateTimeInput('')).toBeNull()
+    const local = toLocalDateTimeInput('2026-12-19T12:00:00.000Z')
+    expect(local).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+    expect(fromLocalDateTimeInput(local)).toBe('2026-12-19T12:00:00.000Z')
+  })
+})
+
+describe('表单值与契约转换', () => {
+  it('空描述与空截止时间提交为 null，其余字段原样进入请求体', () => {
+    expect(
+      toCreateTaskInput({
+        title: '写计划',
+        description: '   ',
+        status: 'todo',
+        priority: 'high',
+        dueAt: '',
+      }),
+    ).toEqual({
+      title: '写计划',
+      description: null,
+      status: 'todo',
+      priority: 'high',
+      dueAt: null,
+    })
+
+    const update = toUpdateTaskInput({
+      title: '新标题',
+      description: '说明',
+      status: 'completed',
+      priority: 'medium',
+      dueAt: toLocalDateTimeInput('2026-12-19T12:00:00.000Z'),
+    })
+    expect(update).toEqual({
+      title: '新标题',
+      description: '说明',
+      status: 'completed',
+      priority: 'medium',
+      dueAt: '2026-12-19T12:00:00.000Z',
+    })
+  })
+
+  it('从任务回填表单与允许状态选项正确', () => {
+    expect(taskToFormValues(task)).toMatchObject({
+      title: '任务',
+      description: '描述',
+      status: 'in_progress',
+      priority: 'high',
+    })
+    expect(taskToFormValues({ ...task, description: null })).toMatchObject({ description: '' })
+    expect(getAllowedStatusOptions('todo')).toEqual(['todo', 'in_progress', 'completed'])
+    expect(getAllowedStatusOptions('in_progress')).toEqual(['in_progress', 'completed'])
+    expect(getAllowedStatusOptions('completed')).toEqual(['completed', 'in_progress'])
+  })
+})

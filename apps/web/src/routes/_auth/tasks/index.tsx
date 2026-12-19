@@ -1,11 +1,14 @@
 import type { TaskListQuery } from '@repo/shared'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TaskCard } from '@/features/tasks/components/task-card'
 import { TaskFilters } from '@/features/tasks/components/task-filters'
+import { TaskFormDialog } from '@/features/tasks/components/task-form-dialog'
 import { TaskPagination } from '@/features/tasks/components/task-pagination'
 import { useTaskList } from '@/features/tasks/task-hooks'
 import { DEFAULT_TASK_LIST_QUERY, parseTaskListSearch } from '@/features/tasks/task-query'
@@ -24,6 +27,7 @@ function TasksPage() {
   const search = Route.useSearch()
   const query = parseTaskListSearch(search)
   const navigate = useNavigate()
+  const [createOpen, setCreateOpen] = useState(false)
   const { data, isPending, isError, error, isFetching, refetch } = useTaskList(query)
 
   const updateSearch = (patch: Partial<TaskListQuery>) => {
@@ -48,9 +52,15 @@ function TasksPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('tasks.title')}</h1>
-        <p className="text-sm text-muted-foreground">{t('tasks.description')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{t('tasks.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('tasks.description')}</p>
+        </div>
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus className="size-4" />
+          {t('tasks.form.createTitle')}
+        </Button>
       </div>
 
       <TaskFilters query={query} onChange={updateSearch} isFetching={isFetching} />
@@ -109,6 +119,8 @@ function TasksPage() {
           />
         </>
       )}
+
+      <TaskFormDialog open={createOpen} onOpenChange={setCreateOpen} />
     </div>
   )
 }

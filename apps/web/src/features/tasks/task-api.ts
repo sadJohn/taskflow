@@ -1,4 +1,10 @@
-import type { Paginated, TaskDto, TaskListQuery } from '@repo/shared'
+import type {
+  CreateTaskInput,
+  Paginated,
+  TaskDto,
+  TaskListQuery,
+  UpdateTaskInput,
+} from '@repo/shared'
 import { request } from '@/lib/api-client'
 
 export function toTaskListSearchParams(query: TaskListQuery): URLSearchParams {
@@ -18,4 +24,12 @@ export function toTaskListSearchParams(query: TaskListQuery): URLSearchParams {
 
 export function listTasks(query: TaskListQuery): Promise<Paginated<TaskDto>> {
   return request<Paginated<TaskDto>>('tasks', { searchParams: toTaskListSearchParams(query) })
+}
+
+export function createTask(input: CreateTaskInput): Promise<TaskDto> {
+  return request<TaskDto>('tasks', { method: 'POST', json: input })
+}
+
+export function updateTask(id: string, input: UpdateTaskInput): Promise<TaskDto> {
+  return request<TaskDto>(`tasks/${encodeURIComponent(id)}`, { method: 'PATCH', json: input })
 }

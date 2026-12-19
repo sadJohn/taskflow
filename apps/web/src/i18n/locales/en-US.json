@@ -128,6 +128,36 @@
     "dueDate": {
       "label": "Due date",
       "none": "No due date"
+    },
+    "form": {
+      "createTitle": "New task",
+      "editTitle": "Edit task",
+      "title": "Title",
+      "description": "Description",
+      "status": "Status",
+      "priority": "Priority",
+      "dueAt": "Due date",
+      "titlePlaceholder": "Enter task title",
+      "descriptionPlaceholder": "Enter task description (optional)",
+      "submitCreate": "Create",
+      "submitEdit": "Save",
+      "dialogHint": "Fill in the task details and save"
+    },
+    "validation": {
+      "titleRequired": "Please enter a task title",
+      "titleTooLong": "Title must be at most 200 characters",
+      "descriptionTooLong": "Description must be at most 5000 characters",
+      "dueAt": "Invalid due date"
+    },
+    "toast": {
+      "created": "Task created",
+      "updated": "Task updated"
+    }
+  },
+  "task": {
+    "error": {
+      "not_found": "Task not found",
+      "invalid_status_transition": "Invalid task status transition"
     }
   },
   "common": {

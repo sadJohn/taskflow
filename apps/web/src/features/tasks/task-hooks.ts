@@ -1,6 +1,6 @@
-import type { TaskListQuery } from '@repo/shared'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { listTasks } from './task-api'
+import type { CreateTaskInput, TaskListQuery, UpdateTaskInput } from '@repo/shared'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { createTask, listTasks, updateTask } from './task-api'
 
 export const taskKeys = {
   all: ['tasks'] as const,
@@ -14,5 +14,24 @@ export function useTaskList(query: TaskListQuery) {
     queryKey: taskKeys.list(query),
     queryFn: () => listTasks(query),
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useCreateTask() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CreateTaskInput) => createTask(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+  })
+}
+
+export function useUpdateTask() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateTaskInput }) => updateTask(id, input),
+    onSuccess: (updated, { id }) => {
+      queryClient.setQueryData(taskKeys.detail(id), updated)
+      queryClient.invalidateQueries({ queryKey: taskKeys.lists() })
+    },
   })
 }

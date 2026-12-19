@@ -128,6 +128,36 @@
     "dueDate": {
       "label": "截止时间",
       "none": "无截止时间"
+    },
+    "form": {
+      "createTitle": "新建任务",
+      "editTitle": "编辑任务",
+      "title": "标题",
+      "description": "描述",
+      "status": "状态",
+      "priority": "优先级",
+      "dueAt": "截止时间",
+      "titlePlaceholder": "输入任务标题",
+      "descriptionPlaceholder": "输入任务描述（可选）",
+      "submitCreate": "创建",
+      "submitEdit": "保存",
+      "dialogHint": "填写任务信息后保存"
+    },
+    "validation": {
+      "titleRequired": "请输入任务标题",
+      "titleTooLong": "标题不能超过 200 个字符",
+      "descriptionTooLong": "描述不能超过 5000 个字符",
+      "dueAt": "截止时间格式不正确"
+    },
+    "toast": {
+      "created": "任务已创建",
+      "updated": "任务已更新"
+    }
+  },
+  "task": {
+    "error": {
+      "not_found": "任务不存在",
+      "invalid_status_transition": "任务状态流转无效"
     }
   },
   "common": {
