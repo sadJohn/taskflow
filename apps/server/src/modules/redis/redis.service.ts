@@ -21,6 +21,10 @@ export class RedisService implements OnModuleDestroy {
     return this.client?.status === 'ready'
   }
 
+  getClient(): Redis | null {
+    return this.client
+  }
+
   async onModuleDestroy(): Promise<void> {
     if (!this.client) return
     await closeRedisClient(this.client)

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import type { Redis } from 'ioredis'
 import { Client } from 'pg'
 
 const envPath = fileURLToPath(new URL('../../../../.env', import.meta.url))
@@ -20,6 +21,38 @@ export function resolveScopedTestDatabaseUrl(rawUrl: string | undefined, scope: 
   assertTestDatabaseName(baseName)
   url.pathname = `/${baseName.slice(0, -'_test'.length)}_${scope}_test`
   return url.toString()
+}
+
+export function resolveScopedTestRedisUrl(rawUrl: string | undefined, dbIndex: number): string {
+  if (!rawUrl) {
+    throw new Error(
+      '缺少 REDIS_URL，请先启动本地 Redis（docker compose -f docker-compose.dev.yml up -d redis）',
+    )
+  }
+  if (!Number.isInteger(dbIndex) || dbIndex < 1 || dbIndex > 15) {
+    throw new Error(`测试 Redis DB 必须为 1-15，收到 ${dbIndex}`)
+  }
+  const url = new URL(rawUrl)
+  url.pathname = `/${dbIndex}`
+  return url.toString()
+}
+
+export function loadTestRedisUrl(dbIndex: number): string {
+  if (existsSync(envPath)) {
+    process.loadEnvFile(envPath)
+  }
+  return resolveScopedTestRedisUrl(process.env.REDIS_URL, dbIndex)
+}
+
+export async function clearRedisPrefix(client: Redis, prefix: string): Promise<void> {
+  let cursor = '0'
+  do {
+    const [nextCursor, keys] = await client.scan(cursor, 'MATCH', `${prefix}*`, 'COUNT', 100)
+    if (keys.length > 0) {
+      await client.del(...keys)
+    }
+    cursor = nextCursor
+  } while (cursor !== '0')
 }
 
 export function resolveTasksTestDatabaseUrl(rawUrl: string | undefined): string {

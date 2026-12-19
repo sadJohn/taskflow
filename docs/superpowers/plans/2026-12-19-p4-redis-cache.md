@@ -36,7 +36,7 @@
    - 击穿：`CacheService.getOrSetJson` 使用 `SET lock:{key} {token} NX PX {lockTtlMs}` 获取分布式锁后**二次检查缓存**再回源并写缓存；未获取锁的请求短暂轮询缓存（默认 50ms × 4 次），拿到即返回，仍 miss 则直接回源且**不写缓存**（避免在锁外产生重复回填）；Redis 非 `ready` 时立即回源不等待。锁释放用 Lua 脚本原子比较令牌后删除，避免误删他人锁。
    - 雪崩：TTL 抖动（±20%）+ 版本化 key 使不同用户的缓存不会在同一秒集中过期。
 7. **授权与可见性不依赖缓存命中判定**：`TaskService.list` 带 `projectId` 时仍先执行 `projectService.assertMember` 实时校验；缓存存的是按用户过滤后的 DTO / 分页结果，缓存命中不会绕过用户维度 key。成员被移除时 `ProjectService.removeMember` 递增被移除用户版本，正常路径下其此前缓存的项目任务详情下一次请求即 404。
-8. **测试策略**：`CacheService` 与 `TaskCacheService` 的失败降级、锁语义、缓存键与 TTL 用单元测试（注入假客户端 / 假 CacheService）覆盖；真实 Redis 的原子命令、Lua、过期、并发回源与跨用户版本失效用集成测试覆盖（`cache.test.ts` 使用 Redis DB 14，`task-cache.test.ts` 使用 DB 13 与 Postgres 库 `taskflow_taskcache_test`）。既有 `tasks.test.ts` / `projects.test.ts` 注入 `new CacheService({ client: null })` 保持不依赖 Redis 即可运行。
+8. **测试策略**：`CacheService` 与 `TaskCacheService` 的失败降级、锁语义、缓存键与 TTL 用单元测试（注入假客户端 / 假 CacheService）覆盖；真实 Redis 的原子命令、Lua、过期、并发回源与跨用户版本失效用集成测试覆盖（`cache.test.ts` 使用 Redis DB 14，`task-cache.test.ts` 使用 DB 13 与 Postgres 库 `taskflow_taskcache_test`）。既有 `tasks.test.ts` / `projects.test.ts` 注入未启用 Redis 的 `CacheService` 保持不依赖 Redis 即可运行。
 
 ## Review Focus
 
@@ -254,6 +254,7 @@ git commit -m "feat: 搭建 Redis 基础设施"
 
 **Files:**
 
+- Modify: `apps/server/src/modules/redis/redis.service.ts`（新增 `getClient()` 暴露底层客户端）
 - Create: `apps/server/src/modules/cache/cache.service.ts`
 - Create: `apps/server/src/modules/cache/cache.module.ts`
 - Create: `apps/server/test/modules/cache/cache.service.test.ts`
@@ -262,13 +263,13 @@ git commit -m "feat: 搭建 Redis 基础设施"
 
 **Interfaces:**
 
-- Consumes: Task 1 的 `REDIS_CONNECTION`、`RedisConnection`、`createRedisClient`、`closeRedisClient`
+- Consumes: Task 1 的 `RedisService`（`enabled`、`isReady`、`getClient()`；Task 1 实际采用类封装方案，替代原计划的 `REDIS_CONNECTION` token 与 `RedisConnection` 包装）
 - Produces:
   - `export type CacheReadResult<T> = { found: true; value: T | null } | { found: false }`
   - `export const RELEASE_LOCK_SCRIPT: string`（Lua 比较令牌后删除）
   - `export const CACHE_LOCK_TTL_MS = 3000`、`CACHE_LOCK_WAIT_INTERVAL_MS = 50`、`CACHE_LOCK_WAIT_ATTEMPTS = 4`
   - `class CacheService`：
-    - `constructor(@Inject(REDIS_CONNECTION) connection: RedisConnection)`
+    - `constructor(private readonly redisService: RedisService)`
     - `get enabled(): boolean`（`connection.client !== null`）
     - `getString(key: string): Promise<string | null>`
     - `getJson<T>(key: string): Promise<CacheReadResult<T>>`
@@ -323,7 +324,7 @@ export async function clearRedisPrefix(client: Redis, prefix: string): Promise<v
 
 创建 `apps/server/test/modules/cache/cache.service.test.ts`，至少覆盖以下用例（使用 `vi.fn()` 构造 `status: 'ready'` 的假 `Redis`）：
 
-1. `未配置 Redis 时所有操作降级且 getOrSetJson 直接回源`：`new CacheService({ client: null })` → `enabled === false`，`getJson` 返回 `{ found: false }`，`setJson` 返回 `false`，`del` 返回 `false`，`increment` 返回 `null`，`acquireLock` / `releaseLock` 返回 `false`，`getOrSetJson('k', 30, loader)` 返回 loader 结果且 loader 仅调用一次。
+1. `未配置 Redis 时所有操作降级且 getOrSetJson 直接回源`：`new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService)` → `enabled === false`，`getJson` 返回 `{ found: false }`，`setJson` 返回 `false`，`del` 返回 `false`，`increment` 返回 `null`，`acquireLock` / `releaseLock` 返回 `false`，`getOrSetJson('k', 30, loader)` 返回 loader 结果且 loader 仅调用一次。
 2. `客户端未就绪时不执行 Redis 命令并直接回源`：假客户端 `status: 'connecting'` → `getJson` 返回 `{ found: false }`，`setJson` false，`increment` null，`acquireLock` false；`getOrSetJson` 调用 loader 且 `get` / `set` / `eval` 均未被调用。
 3. `Redis 命令抛错时降级不抛出`：假客户端 `status: 'ready'`，`get` / `set` / `del` / `incr` / `eval` 均 reject → 各方法返回对应失败值（`getJson` `{ found: false }`、`setJson` false、`del` false、`increment` null、`acquireLock` false、`releaseLock` false）；`getOrSetJson('k', 30, loader, { waitIntervalMs: 1, waitAttempts: 1 })` 返回 loader 结果。另外 `set` resolve `null`（`SET NX` 未拿到锁）时 `acquireLock` 返回 `false`，resolve `'OK'` 时返回 `true`。
 4. `缓存值损坏时按未命中处理并删除损坏键`：`get` 返回 `'not-json'`，`del` mock → `await service.getJson('bad')` 等于 `{ found: false }`，且 `del` 以 `'bad'` 被调用。
@@ -540,7 +541,9 @@ describe('任务缓存 key 与 TTL 抖动', () => {
 
 describe('TaskCacheService', () => {
   it('缓存禁用时 readDetail / readList 直接回源且不访问缓存', async () => {
-    const service = new TaskCacheService(new CacheService({ client: null }))
+    const service = new TaskCacheService(
+      new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
+    )
     const loader = vi.fn().mockResolvedValue(null)
     await expect(service.readDetail('u1', 't1', loader)).resolves.toBeNull()
     const listLoader = vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 })
@@ -704,7 +707,7 @@ Expected: FAIL（`task-cache.service.ts` 不存在）。
   - `get 命中缓存时直接返回缓存 DTO 且不访问仓储`：`readDetailMock.mockResolvedValueOnce(cachedDto)`；断言返回值等于 `cachedDto` 且 `findAccessibleByIdMock` 未被调用。
   - `get 缓存返回 null 时抛出 404`：`readDetailMock.mockResolvedValueOnce(null)`；断言 `rejects` 为 `BusinessException` 且 `status === HttpStatus.NOT_FOUND`、`errorCode === ErrorCode.NotFound`。
   - `list 的 loader 将仓储结果映射为分页 DTO`：已有测试通过默认 loader 实现继续有效；补充断言 `readListMock` 被调用且参数含 `userId` 与 `query`。
-- `apps/server/test/integration/tasks.test.ts`、`apps/server/test/integration/projects.test.ts`：导入 `CacheService`、`TaskCacheService`，创建 `const disabledTaskCache = new TaskCacheService(new CacheService({ client: null }))`，并在 `new TaskService(..., disabledTaskCache)` / （Task 4 后）`new ProjectService(..., disabledTaskCache)` 中传入。
+- `apps/server/test/integration/tasks.test.ts`、`apps/server/test/integration/projects.test.ts`：导入 `CacheService`、`TaskCacheService`，创建 `const disabledTaskCache = new TaskCacheService(new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService))`，并在 `new TaskService(..., disabledTaskCache)` / （Task 4 后）`new ProjectService(..., disabledTaskCache)` 中传入。
 
 - [ ] **Step 6: 运行测试与类型检查**
 
@@ -870,7 +873,9 @@ Expected: PASS；`TaskModule` / `ProjectModule` / `AppModule` 依赖注入无循
 `apps/server/test/integration/helpers.ts`：把私有 `loadTestDatabaseUrl` / `dropTestDatabase` / `recreateTestDatabase` 导出为 `loadScopedTestDatabaseUrl(scope)` / `dropScopedTestDatabase(connectionString)` / `recreateScopedTestDatabase(connectionString)`（现有 `loadTasksTestDatabaseUrl` 等包装保持行为不变）；新增 `taskcache` scope 使用的通用导出。更新既有两个集成测试构造：
 
 ```ts
-const disabledTaskCache = new TaskCacheService(new CacheService({ client: null }))
+const disabledTaskCache = new TaskCacheService(
+  new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
+)
 // projects.test.ts: new ProjectService(..., disabledTaskCache) 与 new TaskService(..., disabledTaskCache)
 // tasks.test.ts: new ProjectService(..., disabledTaskCache) 与 new TaskService(..., disabledTaskCache)
 ```
@@ -906,7 +911,7 @@ const disabledTaskCache = new TaskCacheService(new CacheService({ client: null }
    - 调用 `await taskCache.invalidateUsers(['u1'])`（版本 0 → 1）；随后 resolve loader 为 `staleDto`，等待第一次读取结束。
    - 调用 `const result = await taskCache.readDetail('u1', 't1', async () => freshDto)` → 断言 `result` 等于 `freshDto` 且 fresh loader 被调用一次（新版本 key 不命中旧回填）。
    - 可选补充：`await redis.get(taskDetailCacheKey('u1', 0, 't1'))` 包含 `staleDto.title`，证明旧回填写在旧版本 key 下。
-7. **`缓存禁用时读写路径仍完整工作`**：用 `new TaskCacheService(new CacheService({ client: null }))` 组装一组 `TaskService`（共享同一数据库与 `ProjectService`），`create` / `get` / `list` / `update` / `remove` 均成功且无异常（验证 Redis 不可用降级路径）。
+7. **`缓存禁用时读写路径仍完整工作`**：用 `new TaskCacheService(new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService))` 组装一组 `TaskService`（共享同一数据库与 `ProjectService`），`create` / `get` / `list` / `update` / `remove` 均成功且无异常（验证 Redis 不可用降级路径）。
 
 - [ ] **Step 6: 运行集成测试与既有测试**
 
@@ -997,6 +1002,6 @@ git commit -m "docs: 完成 P4 Redis 与缓存并同步开发进度"
 
 ## 执行顺序与依赖关系
 
-1. Task 1 → Task 2 → Task 3 → Task 4 严格顺序执行：Task 2 依赖 `REDIS_CONNECTION` 与客户端封装；Task 3 依赖 `CacheService` 的 `getOrSetJson` / `getString` 与已注册的 `CacheModule`；Task 4 依赖 `TaskCacheService` 与 Task 3 的 `TaskService` 构造签名。
+1. Task 1 → Task 2 → Task 3 → Task 4 严格顺序执行：Task 2 依赖 `RedisService` 与客户端封装；Task 3 依赖 `CacheService` 的 `getOrSetJson` / `getString` 与已注册的 `CacheModule`；Task 4 依赖 `TaskCacheService` 与 Task 3 的 `TaskService` 构造签名。
 2. Task 5 在 Task 1–4 全部通过后执行；每个任务完成后先等待用户审核再提交，不批量合并提交。
 3. 若实现中发现签名或 TTL / 失效用户清单需要调整，先同步修改本计划对应任务与 Interfaces，再继续实现，确保前后任务类型与行为一致。
