@@ -16,7 +16,6 @@ import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import type { SessionUser } from '../auth/auth.service.js'
-// biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
 import { ProjectService } from './project.service.js'
 
 @Controller('projects')

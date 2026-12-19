@@ -7,7 +7,7 @@ import {
   type TaskStatus,
   toOffsetPagination,
 } from '@repo/shared'
-import { and, asc, eq, ilike, or, sql } from 'drizzle-orm'
+import { and, asc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export type TaskRow = typeof schema.task.$inferSelect
@@ -15,6 +15,7 @@ export type TaskRow = typeof schema.task.$inferSelect
 export interface CreateTaskRecord {
   id: string
   userId: string
+  projectId: string | null
   title: string
   description: string | null
   status: TaskStatus
@@ -28,6 +29,7 @@ export interface UpdateTaskRecord {
   status?: TaskStatus
   priority?: TaskPriority
   dueAt?: Date | null
+  projectId?: string | null
 }
 
 const SORT_COLUMNS = {
@@ -48,16 +50,33 @@ export class TaskRepository {
     return row
   }
 
-  async listByOwner(
+  // 个人任务仅创建者可见；项目任务对项目成员可见（列表、详情、更新、删除统一复用）
+  private visibleToUserCondition(userId: string) {
+    return or(
+      and(isNull(schema.task.projectId), eq(schema.task.userId, userId)),
+      inArray(
+        schema.task.projectId,
+        this.db
+          .select({ projectId: schema.projectMember.projectId })
+          .from(schema.projectMember)
+          .where(eq(schema.projectMember.userId, userId)),
+      ),
+    )
+  }
+
+  async listVisibleToUser(
     userId: string,
     query: TaskListQuery,
   ): Promise<{ items: TaskRow[]; total: number }> {
-    const conditions = [eq(schema.task.userId, userId)]
+    const conditions = [this.visibleToUserCondition(userId)]
     if (query.status) {
       conditions.push(eq(schema.task.status, query.status))
     }
     if (query.priority) {
       conditions.push(eq(schema.task.priority, query.priority))
+    }
+    if (query.projectId) {
+      conditions.push(eq(schema.task.projectId, query.projectId))
     }
     if (query.q) {
       const pattern = `%${escapeLikePattern(query.q)}%`
@@ -89,28 +108,32 @@ export class TaskRepository {
     return { items, total }
   }
 
-  async findOwnedById(id: string, userId: string): Promise<TaskRow | null> {
+  async findAccessibleById(id: string, userId: string): Promise<TaskRow | null> {
     const [row] = await this.db
       .select()
       .from(schema.task)
-      .where(and(eq(schema.task.id, id), eq(schema.task.userId, userId)))
+      .where(and(eq(schema.task.id, id), this.visibleToUserCondition(userId)))
       .limit(1)
     return row ?? null
   }
 
-  async updateOwned(id: string, userId: string, patch: UpdateTaskRecord): Promise<TaskRow | null> {
+  async updateAccessible(
+    id: string,
+    userId: string,
+    patch: UpdateTaskRecord,
+  ): Promise<TaskRow | null> {
     const [row] = await this.db
       .update(schema.task)
       .set({ ...patch, updatedAt: new Date() })
-      .where(and(eq(schema.task.id, id), eq(schema.task.userId, userId)))
+      .where(and(eq(schema.task.id, id), this.visibleToUserCondition(userId)))
       .returning()
     return row ?? null
   }
 
-  async deleteOwned(id: string, userId: string): Promise<boolean> {
+  async deleteAccessible(id: string, userId: string): Promise<boolean> {
     const rows = await this.db
       .delete(schema.task)
-      .where(and(eq(schema.task.id, id), eq(schema.task.userId, userId)))
+      .where(and(eq(schema.task.id, id), this.visibleToUserCondition(userId)))
       .returning({ id: schema.task.id })
     return rows.length > 0
   }

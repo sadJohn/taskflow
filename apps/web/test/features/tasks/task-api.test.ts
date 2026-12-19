@@ -71,6 +71,7 @@ it('createTask / updateTask 发送正确的方法、路径与 JSON 体，并解�
     status: 'todo',
     priority: 'medium',
     dueAt: null,
+    projectId: null,
     createdAt: '2026-12-19T10:00:00.000Z',
     updatedAt: '2026-12-19T10:00:00.000Z',
   }

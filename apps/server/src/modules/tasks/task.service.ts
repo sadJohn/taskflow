@@ -12,8 +12,8 @@ import {
 } from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
+import { ProjectService } from '../projects/project.service.js'
 import type { TaskRow, UpdateTaskRecord } from './task.repository.js'
-// biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
 import { TaskRepository } from './task.repository.js'
 
 function toTaskDto(row: TaskRow): TaskDto {
@@ -25,6 +25,7 @@ function toTaskDto(row: TaskRow): TaskDto {
     status: row.status,
     priority: row.priority,
     dueAt: row.dueAt ? row.dueAt.toISOString() : null,
+    projectId: row.projectId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -37,17 +38,26 @@ function toUpdateRecord(input: UpdateTaskInput): UpdateTaskRecord {
   if (input.status !== undefined) patch.status = input.status
   if (input.priority !== undefined) patch.priority = input.priority
   if (input.dueAt !== undefined) patch.dueAt = input.dueAt === null ? null : new Date(input.dueAt)
+  if (input.projectId !== undefined) patch.projectId = input.projectId
   return patch
 }
 
 @Injectable()
 export class TaskService {
-  constructor(private readonly repository: TaskRepository) {}
+  constructor(
+    private readonly repository: TaskRepository,
+    private readonly projectService: ProjectService,
+  ) {}
 
   async create(userId: string, input: CreateTaskInput): Promise<TaskDto> {
+    const projectId = input.projectId ?? null
+    if (projectId !== null) {
+      await this.projectService.assertMember(projectId, userId)
+    }
     const row = await this.repository.create({
       id: uuidv7(),
       userId,
+      projectId,
       title: input.title,
       description: input.description ?? null,
       status: input.status,
@@ -58,7 +68,10 @@ export class TaskService {
   }
 
   async list(userId: string, query: TaskListQuery): Promise<Paginated<TaskDto>> {
-    const { items, total } = await this.repository.listByOwner(userId, query)
+    if (query.projectId) {
+      await this.projectService.assertMember(query.projectId, userId)
+    }
+    const { items, total } = await this.repository.listVisibleToUser(userId, query)
     return paginate(items.map(toTaskDto), total, query)
   }
 
@@ -72,7 +85,7 @@ export class TaskService {
   }
 
   async get(userId: string, id: string): Promise<TaskDto> {
-    const row = await this.repository.findOwnedById(id, userId)
+    const row = await this.repository.findAccessibleById(id, userId)
     if (!row) {
       throw this.taskNotFound()
     }
@@ -80,21 +93,26 @@ export class TaskService {
   }
 
   async update(userId: string, id: string, input: UpdateTaskInput): Promise<TaskDto> {
-    if (input.status !== undefined) {
-      const current = await this.repository.findOwnedById(id, userId)
-      if (!current) {
-        throw this.taskNotFound()
-      }
-      if (!canTransitionTaskStatus(current.status, input.status)) {
-        throw new BusinessException(
-          ErrorCode.InvalidTaskStatusTransition,
-          MessageKey.InvalidTaskStatusTransition,
-          { from: current.status, to: input.status },
-          HttpStatus.CONFLICT,
-        )
-      }
+    const current = await this.repository.findAccessibleById(id, userId)
+    if (!current) {
+      throw this.taskNotFound()
     }
-    const row = await this.repository.updateOwned(id, userId, toUpdateRecord(input))
+    if (input.status !== undefined && !canTransitionTaskStatus(current.status, input.status)) {
+      throw new BusinessException(
+        ErrorCode.InvalidTaskStatusTransition,
+        MessageKey.InvalidTaskStatusTransition,
+        { from: current.status, to: input.status },
+        HttpStatus.CONFLICT,
+      )
+    }
+    if (
+      input.projectId !== undefined &&
+      input.projectId !== null &&
+      input.projectId !== current.projectId
+    ) {
+      await this.projectService.assertMember(input.projectId, userId)
+    }
+    const row = await this.repository.updateAccessible(id, userId, toUpdateRecord(input))
     if (!row) {
       throw this.taskNotFound()
     }
@@ -102,7 +120,7 @@ export class TaskService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
-    const deleted = await this.repository.deleteOwned(id, userId)
+    const deleted = await this.repository.deleteAccessible(id, userId)
     if (!deleted) {
       throw this.taskNotFound()
     }

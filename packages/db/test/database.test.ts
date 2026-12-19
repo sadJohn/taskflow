@@ -84,7 +84,8 @@ describe('PostgreSQL 基础能力', () => {
     )
     const migrationNames = rowsOf<{ name: string }>(tracking).map((row) => String(row.name))
     expect(migrationNames).toContain('20261218152023_easy_hydra')
-    expect(migrationNames).toHaveLength(3)
+    expect(migrationNames).toContain('20261219095304_cold_banshee')
+    expect(migrationNames).toHaveLength(4)
   })
 
   it('重复执行迁移幂等且保留已有数据', async () => {

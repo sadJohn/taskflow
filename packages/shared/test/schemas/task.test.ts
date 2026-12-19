@@ -25,6 +25,12 @@ describe('createTaskSchema', () => {
     expect(parsed.dueAt).toBe('2026-12-19T20:00:00+08:00')
   })
 
+  it('projectId 接受字符串或 null，省略时不补默认值', () => {
+    expect(createTaskSchema.parse({ title: 'x', projectId: 'p1' }).projectId).toBe('p1')
+    expect(createTaskSchema.parse({ title: 'x', projectId: null }).projectId).toBeNull()
+    expect(createTaskSchema.parse({ title: 'x' })).not.toHaveProperty('projectId')
+  })
+
   it('剔除未知字段（客户端不能指定 userId / id）', () => {
     const parsed = createTaskSchema.parse({ title: 'x', userId: 'attacker', id: 'forced' })
     expect(parsed).not.toHaveProperty('userId')
@@ -50,6 +56,7 @@ describe('taskSchema', () => {
       status: 'todo',
       priority: 'medium',
       dueAt: null,
+      projectId: null,
       createdAt: '2026-12-19T12:00:00.000Z',
       updatedAt: '2026-12-19T12:00:00.000Z',
     }
@@ -76,6 +83,7 @@ describe('taskListQuerySchema', () => {
         status: 'in_progress',
         priority: 'high',
         q: '  关键词  ',
+        projectId: 'p1',
         sortBy: 'dueAt',
         sortOrder: 'asc',
       }),
@@ -85,9 +93,14 @@ describe('taskListQuerySchema', () => {
       status: 'in_progress',
       priority: 'high',
       q: '关键词',
+      projectId: 'p1',
       sortBy: 'dueAt',
       sortOrder: 'asc',
     })
+  })
+
+  it('拒绝非字符串 projectId', () => {
+    expect(taskListQuerySchema.safeParse({ projectId: 123 }).success).toBe(false)
   })
 
   it('拒绝非法状态、优先级、排序字段、排序方向与超长关键词', () => {
@@ -109,6 +122,9 @@ describe('updateTaskSchema', () => {
       description: null,
       dueAt: null,
     })
+    expect(updateTaskSchema.parse({ projectId: null })).toEqual({ projectId: null })
+    expect(updateTaskSchema.parse({ projectId: 'p1' })).toEqual({ projectId: 'p1' })
+    expect(updateTaskSchema.safeParse({ projectId: 123 }).success).toBe(false)
     expect(updateTaskSchema.safeParse({ title: null }).success).toBe(false)
     expect(updateTaskSchema.safeParse({ status: null }).success).toBe(false)
     expect(updateTaskSchema.safeParse({ priority: null }).success).toBe(false)

@@ -2,6 +2,7 @@ import { TASK_PRIORITIES, TASK_STATUSES } from '@repo/shared'
 import { sql } from 'drizzle-orm'
 import { check, index, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { user } from './auth.js'
+import { project } from './project.js'
 
 // 枚举值统一取自 @repo/shared，保证前后端校验与数据库约束一致
 export const taskStatusEnum = pgEnum('task_status', TASK_STATUSES)
@@ -15,6 +16,8 @@ export const task = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
+    // 为空即个人任务，仅创建者可见；非空为项目任务，随项目删除级联清理
+    projectId: text('project_id').references(() => project.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
     description: text('description'),
     status: taskStatusEnum('status').default('todo').notNull(),
@@ -29,6 +32,7 @@ export const task = pgTable(
     index('task_user_id_created_at_idx').on(table.userId, table.createdAt),
     index('task_user_id_status_idx').on(table.userId, table.status),
     index('task_user_id_priority_idx').on(table.userId, table.priority),
+    index('task_project_id_created_at_idx').on(table.projectId, table.createdAt),
     // 数据库层兜底空白标题，不能只依赖前端或服务端校验
     check('task_title_non_empty', sql`char_length(btrim(${table.title})) > 0`),
   ],

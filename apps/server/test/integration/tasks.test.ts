@@ -1,10 +1,13 @@
 import { fileURLToPath } from 'node:url'
 import { createDatabase, schema } from '@repo/db'
 import { createTaskSchema, ErrorCode, MessageKey, taskListQuerySchema } from '@repo/shared'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { translate } from '../../src/common/i18n/translate.js'
+import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
+import { ProjectService } from '../../src/modules/projects/project.service.js'
+import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import {
@@ -15,7 +18,11 @@ import {
 
 const databaseUrl = loadTasksTestDatabaseUrl()
 const { db, pool } = createDatabase(databaseUrl)
-const service = new TaskService(new TaskRepository(db))
+const projectService = new ProjectService(
+  new ProjectRepository(db),
+  new ProjectMemberRepository(db),
+)
+const service = new TaskService(new TaskRepository(db), projectService)
 
 beforeAll(async () => {
   await recreateTasksTestDatabase(databaseUrl)
@@ -25,10 +32,13 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE TABLE "task", "user" RESTART IDENTITY CASCADE`)
+  await db.execute(
+    sql`TRUNCATE TABLE "project_member", "project", "task", "user" RESTART IDENTITY CASCADE`,
+  )
   await db.insert(schema.user).values([
     { id: 'u1', name: 'User 1', email: 'u1@example.com' },
     { id: 'u2', name: 'User 2', email: 'u2@example.com' },
+    { id: 'u3', name: 'User 3', email: 'u3@example.com' },
   ])
 })
 
@@ -239,6 +249,7 @@ describe('TaskService.get 集成', () => {
       status: 'todo',
       priority: 'medium',
       dueAt: null,
+      projectId: null,
       createdAt: '2026-12-19T12:00:00.000Z',
       updatedAt: '2026-12-19T12:00:00.000Z',
     })
@@ -459,5 +470,152 @@ describe('TaskService.remove 集成', () => {
 
     const rows = await db.select().from(schema.task)
     expect(rows.map((row) => row.id).sort()).toEqual(['t1', 't2'])
+  })
+})
+
+async function seedProjects(): Promise<void> {
+  await db.insert(schema.project).values([
+    { id: 'p1', ownerId: 'u1', name: '项目一' },
+    { id: 'p2', ownerId: 'u3', name: 'u3 的项目' },
+  ])
+  await db.insert(schema.projectMember).values([
+    { projectId: 'p1', userId: 'u1', role: 'owner' },
+    { projectId: 'p1', userId: 'u2', role: 'member' },
+    { projectId: 'p2', userId: 'u3', role: 'owner' },
+  ])
+}
+
+async function seedProjectTasks(): Promise<void> {
+  await db.insert(schema.task).values([
+    { id: 't-p1-a', userId: 'u1', projectId: 'p1', title: '项目任务 A' },
+    { id: 't-p1-b', userId: 'u2', projectId: 'p1', title: '项目任务 B' },
+    { id: 't-personal', userId: 'u1', title: '个人任务' },
+    { id: 't-p2', userId: 'u3', projectId: 'p2', title: '其他项目任务' },
+  ])
+}
+
+describe('TaskService 项目权限集成', () => {
+  beforeEach(async () => {
+    await seedProjects()
+    await seedProjectTasks()
+  })
+
+  it('项目成员可列出、查看、更新、删除项目任务；非成员不可见且访问返回 404', async () => {
+    const u1List = await service.list('u1', taskListQuerySchema.parse({}))
+    expect(u1List.items.map((item) => item.id).sort()).toEqual(['t-p1-a', 't-p1-b', 't-personal'])
+
+    const u2List = await service.list('u2', taskListQuerySchema.parse({}))
+    expect(u2List.items.map((item) => item.id).sort()).toEqual(['t-p1-a', 't-p1-b'])
+
+    const u3List = await service.list('u3', taskListQuerySchema.parse({}))
+    expect(u3List.items.map((item) => item.id)).toEqual(['t-p2'])
+
+    await expect(service.get('u2', 't-p1-a')).resolves.toMatchObject({
+      id: 't-p1-a',
+      projectId: 'p1',
+    })
+    await expect(service.update('u2', 't-p1-a', { title: '成员改名' })).resolves.toMatchObject({
+      id: 't-p1-a',
+      title: '成员改名',
+    })
+    await expect(service.remove('u2', 't-p1-b')).resolves.toBeUndefined()
+
+    for (const call of [
+      () => service.get('u3', 't-p1-a'),
+      () => service.update('u3', 't-p1-a', { title: 'hack' }),
+      () => service.remove('u3', 't-p1-a'),
+    ]) {
+      await expect(call()).rejects.toMatchObject({
+        code: ErrorCode.NotFound,
+        messageKey: MessageKey.TaskNotFound,
+        status: 404,
+      })
+    }
+    const remaining = await db.select().from(schema.task).where(eq(schema.task.id, 't-p1-a'))
+    expect(remaining[0]?.title).toBe('成员改名')
+  })
+
+  it('创建任务带合法 projectId 成功且写入 DTO；非成员创建返回项目 404 且不写库', async () => {
+    const created = await service.create('u2', {
+      title: '新项目任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: 'p1',
+    })
+    expect(created).toMatchObject({ userId: 'u2', projectId: 'p1', title: '新项目任务' })
+
+    const before = await db.select().from(schema.task)
+    await expect(
+      service.create('u3', {
+        title: '越权任务',
+        status: 'todo',
+        priority: 'medium',
+        projectId: 'p1',
+      }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+    const after = await db.select().from(schema.task)
+    expect(after).toHaveLength(before.length)
+  })
+
+  it('list 带 projectId 只返回该项目任务；非成员按项目筛选返回项目 404', async () => {
+    const result = await service.list('u1', taskListQuerySchema.parse({ projectId: 'p1' }))
+    expect(result.items.map((item) => item.id).sort()).toEqual(['t-p1-a', 't-p1-b'])
+    expect(result.total).toBe(2)
+
+    await expect(
+      service.list('u3', taskListQuerySchema.parse({ projectId: 'p1' })),
+    ).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+  })
+
+  it('update 可迁移任务项目归属，移出项目后原项目成员不再可见', async () => {
+    const movedIn = await service.update('u1', 't-personal', { projectId: 'p1' })
+    expect(movedIn.projectId).toBe('p1')
+
+    const movedOut = await service.update('u2', 't-p1-b', { projectId: null })
+    expect(movedOut).toMatchObject({ projectId: null, userId: 'u2' })
+
+    await expect(service.get('u1', 't-p1-b')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: 404,
+    })
+    const u1List = await service.list('u1', taskListQuerySchema.parse({}))
+    expect(u1List.items.map((item) => item.id).sort()).toEqual(['t-p1-a', 't-personal'])
+
+    await expect(service.get('u2', 't-p1-b')).resolves.toMatchObject({
+      id: 't-p1-b',
+      projectId: null,
+    })
+  })
+
+  it('非成员不能把个人任务移动到目标项目', async () => {
+    await db.insert(schema.task).values({
+      id: 't-u3-personal',
+      userId: 'u3',
+      title: 'u3 个人任务',
+    })
+
+    await expect(service.update('u3', 't-u3-personal', { projectId: 'p1' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: 404,
+    })
+    const rows = await db.select().from(schema.task).where(eq(schema.task.id, 't-u3-personal'))
+    expect(rows[0]?.projectId).toBeNull()
+  })
+
+  it('删除项目级联删除其任务', async () => {
+    await expect(projectService.remove('u1', 'p1')).resolves.toBeUndefined()
+
+    const rows = await db.select().from(schema.task)
+    expect(rows.map((row) => row.id).sort()).toEqual(['t-p2', 't-personal'])
   })
 })

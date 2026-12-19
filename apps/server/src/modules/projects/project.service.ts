@@ -15,10 +15,8 @@ import {
 import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
-// biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
 import { ProjectRepository } from './project.repository.js'
 import type { ProjectMemberRow } from './project-member.repository.js'
-// biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
 import { ProjectMemberRepository } from './project-member.repository.js'
 
 function toProjectDto(row: ProjectWithRoleRow): ProjectDto {

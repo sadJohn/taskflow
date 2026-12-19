@@ -20,6 +20,7 @@ export const taskSchema = z.object({
   status: taskStatusSchema,
   priority: taskPrioritySchema,
   dueAt: z.iso.datetime().nullable(),
+  projectId: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 })
@@ -30,6 +31,7 @@ export const createTaskSchema = z.object({
   status: taskStatusSchema.default('todo'),
   priority: taskPrioritySchema.default('medium'),
   dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  projectId: z.string().nullable().optional(),
 })
 
 export const updateTaskSchema = z
@@ -39,6 +41,7 @@ export const updateTaskSchema = z
     status: taskStatusSchema.optional(),
     priority: taskPrioritySchema.optional(),
     dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
+    projectId: z.string().nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0)
 
@@ -46,6 +49,7 @@ export const taskListQuerySchema = paginationQuerySchema.extend({
   status: taskStatusSchema.optional(),
   priority: taskPrioritySchema.optional(),
   q: z.string().trim().max(100).optional(),
+  projectId: z.string().optional(),
   sortBy: z.enum(['createdAt', 'updatedAt', 'dueAt']).default('createdAt'),
   sortOrder: sortOrderSchema.default('desc'),
 })
