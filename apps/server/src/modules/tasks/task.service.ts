@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 import {
   type CreateTaskInput,
+  canTransitionTaskStatus,
   ErrorCode,
   MessageKey,
   type Paginated,
@@ -79,6 +80,20 @@ export class TaskService {
   }
 
   async update(userId: string, id: string, input: UpdateTaskInput): Promise<TaskDto> {
+    if (input.status !== undefined) {
+      const current = await this.repository.findOwnedById(id, userId)
+      if (!current) {
+        throw this.taskNotFound()
+      }
+      if (!canTransitionTaskStatus(current.status, input.status)) {
+        throw new BusinessException(
+          ErrorCode.InvalidTaskStatusTransition,
+          MessageKey.InvalidTaskStatusTransition,
+          { from: current.status, to: input.status },
+          HttpStatus.CONFLICT,
+        )
+      }
+    }
     const row = await this.repository.updateOwned(id, userId, toUpdateRecord(input))
     if (!row) {
       throw this.taskNotFound()

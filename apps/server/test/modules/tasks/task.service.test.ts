@@ -199,6 +199,7 @@ describe('TaskService.get', () => {
 
 describe('TaskService.update', () => {
   beforeEach(() => {
+    findOwnedByIdMock.mockReset()
     updateOwnedMock.mockReset()
   })
 
@@ -229,12 +230,13 @@ describe('TaskService.update', () => {
     })
   })
 
-  it('未传的字段不会出现在 patch 中', async () => {
+  it('未传的字段不会出现在 patch 中，未传 status 时不查询当前状态', async () => {
     updateOwnedMock.mockResolvedValue(baseRow)
 
     await service.update('u1', 't1', { title: '新标题' })
 
     expect(updateOwnedMock).toHaveBeenCalledWith('t1', 'u1', { title: '新标题' })
+    expect(findOwnedByIdMock).not.toHaveBeenCalled()
   })
 
   it('任务不存在或非本人任务时抛出 404 TaskNotFound', async () => {
@@ -245,6 +247,53 @@ describe('TaskService.update', () => {
       messageKey: MessageKey.TaskNotFound,
       status: HttpStatus.NOT_FOUND,
     })
+  })
+
+  it.each([
+    ['todo', 'in_progress'],
+    ['todo', 'completed'],
+    ['in_progress', 'completed'],
+    ['completed', 'in_progress'],
+  ] as const)('允许状态流转 %s -> %s 并调用更新', async (from, to) => {
+    findOwnedByIdMock.mockResolvedValue({ ...baseRow, status: from })
+    updateOwnedMock.mockImplementation(
+      async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
+        ...baseRow,
+        ...patch,
+      }),
+    )
+
+    const dto = await service.update('u1', 't1', { status: to })
+
+    expect(findOwnedByIdMock).toHaveBeenCalledWith('t1', 'u1')
+    expect(updateOwnedMock).toHaveBeenCalledWith('t1', 'u1', { status: to })
+    expect(dto.status).toBe(to)
+  })
+
+  it.each([
+    ['in_progress', 'todo'],
+    ['completed', 'todo'],
+  ] as const)('不允许状态流转 %s -> %s 时抛出 409 且不调用更新', async (from, to) => {
+    findOwnedByIdMock.mockResolvedValue({ ...baseRow, status: from })
+
+    await expect(service.update('u1', 't1', { status: to })).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskStatusTransition,
+      messageKey: MessageKey.InvalidTaskStatusTransition,
+      params: { from, to },
+      status: HttpStatus.CONFLICT,
+    })
+    expect(updateOwnedMock).not.toHaveBeenCalled()
+  })
+
+  it('改状态时任务不存在或非本人任务抛出 404', async () => {
+    findOwnedByIdMock.mockResolvedValue(null)
+
+    await expect(service.update('u2', 't1', { status: 'in_progress' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(updateOwnedMock).not.toHaveBeenCalled()
   })
 })
 

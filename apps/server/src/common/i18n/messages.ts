@@ -25,6 +25,7 @@ export const messages: Record<Language, Record<string, string>> = {
     'validation.invalid_element': '数组元素无效',
     'validation.custom': '字段校验失败',
     'task.error.not_found': '任务不存在',
+    'task.error.invalid_status_transition': '任务状态不能从 {from} 变为 {to}',
   },
   'en-US': {
     'common.ok': 'Operation succeeded',
@@ -45,5 +46,6 @@ export const messages: Record<Language, Record<string, string>> = {
     'validation.invalid_element': 'Invalid array element',
     'validation.custom': 'Field validation failed',
     'task.error.not_found': 'Task not found',
+    'task.error.invalid_status_transition': 'Task status cannot transition from {from} to {to}',
   },
 }

@@ -341,6 +341,85 @@ describe('TaskService.update 集成', () => {
   })
 })
 
+describe('TaskService.update 状态流转集成', () => {
+  beforeEach(async () => {
+    await db.insert(schema.task).values({
+      id: 't1',
+      userId: 'u1',
+      title: '流转任务',
+      status: 'todo',
+      priority: 'medium',
+    })
+  })
+
+  it('todo → in_progress → completed 成功，completed → in_progress 可重新打开', async () => {
+    const inProgress = await service.update('u1', 't1', { status: 'in_progress' })
+    expect(inProgress.status).toBe('in_progress')
+
+    const completed = await service.update('u1', 't1', { status: 'completed' })
+    expect(completed.status).toBe('completed')
+
+    const reopened = await service.update('u1', 't1', { status: 'in_progress' })
+    expect(reopened.status).toBe('in_progress')
+  })
+
+  it('in_progress → todo 与 completed → todo 抛出 409 且数据库状态不变', async () => {
+    await service.update('u1', 't1', { status: 'in_progress' })
+    await expect(service.update('u1', 't1', { status: 'todo' })).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskStatusTransition,
+      messageKey: MessageKey.InvalidTaskStatusTransition,
+      params: { from: 'in_progress', to: 'todo' },
+      status: 409,
+    })
+    const afterInProgress = await db.select().from(schema.task)
+    expect(afterInProgress[0]?.status).toBe('in_progress')
+
+    await service.update('u1', 't1', { status: 'completed' })
+    await expect(service.update('u1', 't1', { status: 'todo' })).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskStatusTransition,
+      messageKey: MessageKey.InvalidTaskStatusTransition,
+      params: { from: 'completed', to: 'todo' },
+      status: 409,
+    })
+    const afterCompleted = await db.select().from(schema.task)
+    expect(afterCompleted[0]?.status).toBe('completed')
+  })
+
+  it('重复更新为相同状态成功', async () => {
+    const sameTodo = await service.update('u1', 't1', { status: 'todo' })
+    expect(sameTodo.status).toBe('todo')
+
+    await service.update('u1', 't1', { status: 'completed' })
+    const sameCompleted = await service.update('u1', 't1', { status: 'completed' })
+    expect(sameCompleted.status).toBe('completed')
+  })
+
+  it('其他用户修改状态返回 404 且状态不变', async () => {
+    await expect(service.update('u2', 't1', { status: 'in_progress' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: 404,
+    })
+    const rows = await db.select().from(schema.task)
+    expect(rows[0]?.status).toBe('todo')
+  })
+
+  it('按语言翻译非法状态流转文案并插值 from / to', () => {
+    expect(
+      translate(MessageKey.InvalidTaskStatusTransition, {
+        lang: 'zh-CN',
+        params: { from: 'completed', to: 'todo' },
+      }),
+    ).toBe('任务状态不能从 completed 变为 todo')
+    expect(
+      translate(MessageKey.InvalidTaskStatusTransition, {
+        lang: 'en-US',
+        params: { from: 'completed', to: 'todo' },
+      }),
+    ).toBe('Task status cannot transition from completed to todo')
+  })
+})
+
 describe('TaskService.remove 集成', () => {
   beforeEach(async () => {
     await db.insert(schema.task).values([

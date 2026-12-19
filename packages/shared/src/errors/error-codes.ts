@@ -8,6 +8,7 @@ export const ErrorCode = {
   Unauthorized: 'UNAUTHORIZED',
   Forbidden: 'FORBIDDEN',
   NotFound: 'NOT_FOUND',
+  InvalidTaskStatusTransition: 'INVALID_TASK_STATUS_TRANSITION',
   ServiceUnavailable: 'SERVICE_UNAVAILABLE',
 } as const
 

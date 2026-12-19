@@ -10,6 +10,7 @@ export const MessageKey = {
   NotFound: 'common.not_found',
   ServiceUnavailable: 'common.service_unavailable',
   TaskNotFound: 'task.error.not_found',
+  InvalidTaskStatusTransition: 'task.error.invalid_status_transition',
 } as const
 
 export type MessageKey = (typeof MessageKey)[keyof typeof MessageKey]
