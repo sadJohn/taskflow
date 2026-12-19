@@ -1,12 +1,15 @@
-import { Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable } from '@nestjs/common'
 import {
   type CreateTaskInput,
+  ErrorCode,
+  MessageKey,
   type Paginated,
   paginate,
   type TaskDto,
   type TaskListQuery,
 } from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
+import { BusinessException } from '../../common/exceptions/business.exception.js'
 import type { TaskRow } from './task.repository.js'
 // biome-ignore lint/style/useImportType: emitDecoratorMetadata 依赖运行时引用供 NestJS 注入
 import { TaskRepository } from './task.repository.js'
@@ -45,5 +48,22 @@ export class TaskService {
   async list(userId: string, query: TaskListQuery): Promise<Paginated<TaskDto>> {
     const { items, total } = await this.repository.listByOwner(userId, query)
     return paginate(items.map(toTaskDto), total, query)
+  }
+
+  private taskNotFound(): BusinessException {
+    return new BusinessException(
+      ErrorCode.NotFound,
+      MessageKey.TaskNotFound,
+      undefined,
+      HttpStatus.NOT_FOUND,
+    )
+  }
+
+  async get(userId: string, id: string): Promise<TaskDto> {
+    const row = await this.repository.findOwnedById(id, userId)
+    if (!row) {
+      throw this.taskNotFound()
+    }
+    return toTaskDto(row)
   }
 }

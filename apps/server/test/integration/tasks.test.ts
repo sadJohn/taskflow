@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url'
 import { createDatabase, schema } from '@repo/db'
-import { createTaskSchema, taskListQuerySchema } from '@repo/shared'
+import { createTaskSchema, ErrorCode, MessageKey, taskListQuerySchema } from '@repo/shared'
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { translate } from '../../src/common/i18n/translate.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import {
@@ -210,5 +211,54 @@ describe('TaskService.list 集成', () => {
     const result = await service.list('u2', taskListQuerySchema.parse({}))
     expect(result.items.map((item) => item.id)).toEqual(['t4'])
     expect(result.total).toBe(1)
+  })
+})
+
+describe('TaskService.get 集成', () => {
+  beforeEach(async () => {
+    await db.insert(schema.task).values({
+      id: 't1',
+      userId: 'u1',
+      title: '详情任务',
+      description: null,
+      status: 'todo',
+      priority: 'medium',
+      dueAt: null,
+      createdAt: new Date('2026-12-19T12:00:00.000Z'),
+      updatedAt: new Date('2026-12-19T12:00:00.000Z'),
+    })
+  })
+
+  it('返回自己的任务详情（字段齐全且可空字段为 null）', async () => {
+    const dto = await service.get('u1', 't1')
+    expect(dto).toEqual({
+      id: 't1',
+      userId: 'u1',
+      title: '详情任务',
+      description: null,
+      status: 'todo',
+      priority: 'medium',
+      dueAt: null,
+      createdAt: '2026-12-19T12:00:00.000Z',
+      updatedAt: '2026-12-19T12:00:00.000Z',
+    })
+  })
+
+  it('跨用户访问与任务不存在均返回 404 TaskNotFound', async () => {
+    for (const [userId, id] of [
+      ['u2', 't1'],
+      ['u1', 'missing-id'],
+    ] as const) {
+      await expect(service.get(userId, id)).rejects.toMatchObject({
+        code: ErrorCode.NotFound,
+        messageKey: MessageKey.TaskNotFound,
+        status: 404,
+      })
+    }
+  })
+
+  it('全局过滤器按语言翻译任务不存在文案', () => {
+    expect(translate(MessageKey.TaskNotFound, { lang: 'zh-CN' })).toBe('任务不存在')
+    expect(translate(MessageKey.TaskNotFound, { lang: 'en-US' })).toBe('Task not found')
   })
 })

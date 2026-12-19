@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common'
 import {
   type CreateTaskInput,
   createTaskSchema,
@@ -33,5 +33,10 @@ export class TaskController {
     @Query(new ZodValidationPipe(taskListQuerySchema)) query: TaskListQuery,
   ): Promise<Paginated<TaskDto>> {
     return this.taskService.list(user.id, query)
+  }
+
+  @Get(':id')
+  async get(@CurrentUser() user: SessionUser, @Param('id') id: string): Promise<TaskDto> {
+    return this.taskService.get(user.id, id)
   }
 }

@@ -9,6 +9,7 @@ export const MessageKey = {
   Forbidden: 'common.forbidden',
   NotFound: 'common.not_found',
   ServiceUnavailable: 'common.service_unavailable',
+  TaskNotFound: 'task.error.not_found',
 } as const
 
 export type MessageKey = (typeof MessageKey)[keyof typeof MessageKey]

@@ -1,4 +1,11 @@
-import type { CreateTaskInput, TaskDto, TaskListQuery } from '@repo/shared'
+import { HttpStatus } from '@nestjs/common'
+import {
+  type CreateTaskInput,
+  ErrorCode,
+  MessageKey,
+  type TaskDto,
+  type TaskListQuery,
+} from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CreateTaskRecord,
@@ -7,13 +14,15 @@ import type {
 } from '../../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../../src/modules/tasks/task.service.js'
 
-const { createMock, listByOwnerMock } = vi.hoisted(() => ({
+const { createMock, listByOwnerMock, findOwnedByIdMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
   listByOwnerMock: vi.fn(),
+  findOwnedByIdMock: vi.fn(),
 }))
 const repository = {
   create: createMock,
   listByOwner: listByOwnerMock,
+  findOwnedById: findOwnedByIdMock,
 } as unknown as TaskRepository
 const service = new TaskService(repository)
 
@@ -139,5 +148,44 @@ describe('TaskService.list', () => {
       page: 2,
       pageSize: 2,
     })
+  })
+})
+
+describe('TaskService.get', () => {
+  beforeEach(() => {
+    findOwnedByIdMock.mockReset()
+  })
+
+  it('查询自己的任务返回完整 DTO（可空字段为 null）', async () => {
+    findOwnedByIdMock.mockResolvedValue({
+      id: 't1',
+      userId: 'u1',
+      title: '任务',
+      description: null,
+      status: 'todo',
+      priority: 'medium',
+      dueAt: null,
+      createdAt: new Date('2026-12-19T12:00:00.000Z'),
+      updatedAt: new Date('2026-12-19T12:00:00.000Z'),
+    })
+
+    await expect(service.get('u1', 't1')).resolves.toMatchObject({
+      id: 't1',
+      description: null,
+      dueAt: null,
+      createdAt: '2026-12-19T12:00:00.000Z',
+    })
+    expect(findOwnedByIdMock).toHaveBeenCalledWith('t1', 'u1')
+  })
+
+  it('任务不存在或不属于当前用户时抛出 404 TaskNotFound', async () => {
+    findOwnedByIdMock.mockResolvedValue(null)
+
+    await expect(service.get('u1', 'missing')).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.TaskNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(findOwnedByIdMock).toHaveBeenCalledWith('missing', 'u1')
   })
 })

@@ -80,4 +80,13 @@ export class TaskRepository {
 
     return { items, total }
   }
+
+  async findOwnedById(id: string, userId: string): Promise<TaskRow | null> {
+    const [row] = await this.db
+      .select()
+      .from(schema.task)
+      .where(and(eq(schema.task.id, id), eq(schema.task.userId, userId)))
+      .limit(1)
+    return row ?? null
+  }
 }
