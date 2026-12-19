@@ -1,5 +1,6 @@
 import type { CreateTaskInput, TaskListQuery, UpdateTaskInput } from '@repo/shared'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { activityKeys } from '@/features/activities/activity-hooks'
 import { createTask, getTask, listTasks, removeTask, updateTask } from './task-api'
 
 export const taskKeys = {
@@ -21,7 +22,12 @@ export function useCreateTask() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: CreateTaskInput) => createTask(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+        // 创建任务会写入 task_created 活动，刷新任务与项目活动流
+        queryClient.invalidateQueries({ queryKey: activityKeys.all }),
+      ]),
   })
 }
 
@@ -31,7 +37,11 @@ export function useUpdateTask() {
     mutationFn: ({ id, input }: { id: string; input: UpdateTaskInput }) => updateTask(id, input),
     onSuccess: (updated, { id }) => {
       queryClient.setQueryData(taskKeys.detail(id), updated)
-      queryClient.invalidateQueries({ queryKey: taskKeys.lists() })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+        // 更新任务会写入 task_updated 活动（含负责人变更），刷新任务与项目活动流
+        queryClient.invalidateQueries({ queryKey: activityKeys.all }),
+      ])
     },
   })
 }
@@ -49,7 +59,11 @@ export function useDeleteTask() {
     mutationFn: (id: string) => removeTask(id),
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: taskKeys.detail(id) })
-      return queryClient.invalidateQueries({ queryKey: taskKeys.lists() })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+        // 删除任务会写入 task_deleted 活动，刷新项目活动流
+        queryClient.invalidateQueries({ queryKey: activityKeys.all }),
+      ])
     },
   })
 }

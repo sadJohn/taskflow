@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TaskActivitySection } from '@/features/activities/components/task-activity-section'
+import { TaskComments } from '@/features/comments/components/task-comments'
 import { useProject } from '@/features/projects/project-hooks'
 import { TaskAssigneeSelect } from '@/features/tasks/components/task-assignee-select'
 import { TaskDeleteDialog } from '@/features/tasks/components/task-delete-dialog'
@@ -183,6 +185,9 @@ function TaskDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      <TaskComments taskId={task.id} />
+      <TaskActivitySection taskId={task.id} />
 
       <TaskFormDialog open={editOpen} onOpenChange={setEditOpen} task={task} />
       <TaskDeleteDialog task={task} open={deleteOpen} onOpenChange={setDeleteOpen} />

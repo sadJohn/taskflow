@@ -281,6 +281,42 @@
       "create": "新建任务"
     }
   },
+  "comments": {
+    "title": "评论",
+    "empty": "暂无评论",
+    "placeholder": "输入评论内容",
+    "submit": "发表评论",
+    "loadError": "加载评论失败",
+    "validation": {
+      "contentRequired": "请输入评论内容",
+      "contentTooLong": "评论不能超过 2000 个字符"
+    },
+    "toast": {
+      "created": "评论已发表"
+    }
+  },
+  "activities": {
+    "taskTitle": "活动记录",
+    "projectTitle": "项目动态",
+    "empty": "暂无活动记录",
+    "loadError": "加载活动记录失败",
+    "fieldsChanged": "变更字段：{{fields}}",
+    "type": {
+      "task_created": "创建了任务“{{title}}”",
+      "task_updated": "更新了任务“{{title}}”",
+      "task_deleted": "删除了任务“{{title}}”",
+      "comment_created": "评论了任务“{{title}}”"
+    },
+    "fields": {
+      "title": "标题",
+      "description": "描述",
+      "status": "状态",
+      "priority": "优先级",
+      "dueAt": "截止时间",
+      "projectId": "所属项目",
+      "assigneeId": "负责人"
+    }
+  },
   "common": {
     "ok": "操作成功",
     "loading": "加载中...",

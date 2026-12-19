@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ProjectActivitySection } from '@/features/activities/components/project-activity-section'
 import { ProjectDeleteDialog } from '@/features/projects/components/project-delete-dialog'
 import { ProjectFormDialog } from '@/features/projects/components/project-form-dialog'
 import { ProjectMembersPanel } from '@/features/projects/components/project-members-panel'
@@ -180,6 +181,8 @@ function ProjectDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <ProjectActivitySection projectId={project.id} />
 
       <TaskFormDialog
         open={createTaskOpen}

@@ -281,6 +281,42 @@
       "create": "New task"
     }
   },
+  "comments": {
+    "title": "Comments",
+    "empty": "No comments yet",
+    "placeholder": "Write a comment",
+    "submit": "Post comment",
+    "loadError": "Failed to load comments",
+    "validation": {
+      "contentRequired": "Please enter a comment",
+      "contentTooLong": "Comment must be at most 2000 characters"
+    },
+    "toast": {
+      "created": "Comment posted"
+    }
+  },
+  "activities": {
+    "taskTitle": "Activity",
+    "projectTitle": "Project activity",
+    "empty": "No activity yet",
+    "loadError": "Failed to load activity",
+    "fieldsChanged": "Changed fields: {{fields}}",
+    "type": {
+      "task_created": "created task \"{{title}}\"",
+      "task_updated": "updated task \"{{title}}\"",
+      "task_deleted": "deleted task \"{{title}}\"",
+      "comment_created": "commented on task \"{{title}}\""
+    },
+    "fields": {
+      "title": "Title",
+      "description": "Description",
+      "status": "Status",
+      "priority": "Priority",
+      "dueAt": "Due date",
+      "projectId": "Project",
+      "assigneeId": "Assignee"
+    }
+  },
   "common": {
     "ok": "Operation succeeded",
     "loading": "Loading...",
