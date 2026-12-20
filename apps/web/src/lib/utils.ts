@@ -10,6 +10,12 @@ export function cn(...inputs: ClassValue[]): string {
 
 const DEFAULT_REDIRECT_PATH = '/tasks'
 
+export function getAvatarInitials(name: string): string {
+  const trimmed = name.trim()
+  if (!trimmed) return '?'
+  return Array.from(trimmed)[0]?.toUpperCase() ?? '?'
+}
+
 /**
  * 校验并规范化跳转地址，仅允许站内路径，防止开放重定向。
  * 外站地址、协议相对地址、路径穿越或包含控制字符的输入统一回退到 fallback。

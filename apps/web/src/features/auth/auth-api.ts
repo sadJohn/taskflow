@@ -1,12 +1,9 @@
+import type { UserProfileDto } from '@repo/shared'
 import { translateKey } from '@/i18n'
-import { ApiError } from '@/lib/api-error'
+import { request } from '@/lib/api-client'
+import { ApiError, isApiErrorStatus } from '@/lib/api-error'
 import { authClient } from './auth-client'
 import { getAuthErrorMessageKey } from './auth-errors'
-
-export interface SessionUser {
-  id: string
-  email: string
-}
 
 export interface SignInInput {
   email: string
@@ -37,14 +34,13 @@ function toApiError(error: AuthClientError): ApiError {
   })
 }
 
-export async function fetchSession(): Promise<SessionUser | null> {
-  const { data, error } = await authClient.getSession()
-  if (error) {
-    if (error.status === 401) return null
-    throw toApiError(error)
+export async function fetchSession(): Promise<UserProfileDto | null> {
+  try {
+    return await request<UserProfileDto>('me')
+  } catch (error) {
+    if (isApiErrorStatus(error, 401)) return null
+    throw error
   }
-  if (!data?.user) return null
-  return { id: data.user.id, email: data.user.email }
 }
 
 export async function signIn(input: SignInInput): Promise<void> {

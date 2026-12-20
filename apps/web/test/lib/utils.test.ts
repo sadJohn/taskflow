@@ -2,11 +2,19 @@ import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { translateKey } from '@/i18n'
 import { ApiError } from '@/lib/api-error'
-import { cn, getSafeRedirect, toastError, toastSuccess } from '@/lib/utils'
+import { cn, getAvatarInitials, getSafeRedirect, toastError, toastSuccess } from '@/lib/utils'
 
 describe('cn', () => {
   it('合并 class 并以后传入的 Tailwind 冲突类为准', () => {
     expect(cn('p-2', false, 'p-4')).toBe('p-4')
+  })
+})
+
+describe('getAvatarInitials', () => {
+  it('取首个非空白字符并大写，空字符串返回问号', () => {
+    expect(getAvatarInitials(' alice ')).toBe('A')
+    expect(getAvatarInitials('张三')).toBe('张')
+    expect(getAvatarInitials('')).toBe('?')
   })
 })
 

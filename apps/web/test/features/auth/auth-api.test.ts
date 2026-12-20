@@ -20,20 +20,41 @@ afterEach(() => {
 })
 
 describe('auth-api', () => {
-  it('fetchSession 返回用户，空会话视为未登录返回 null', async () => {
+  it('fetchSession 请求 GET /api/me，401 返回 null', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(
       jsonResponse({
-        user: { id: 'u1', email: 'a@b.com' },
-        session: { id: 's1' },
+        code: 'SUCCESS',
+        messageKey: 'common.ok',
+        message: 'ok',
+        timestamp: 1,
+        data: { id: 'u1', email: 'a@b.com', name: 'Alice', imageUrl: null, hasPassword: true },
       }),
     )
     vi.stubGlobal('fetch', fetchMock)
-    await expect(fetchSession()).resolves.toEqual({ id: 'u1', email: 'a@b.com' })
-    expect(readRequest(fetchMock.mock.calls[0]).url).toBe(
-      'http://localhost:3000/api/auth/get-session',
-    )
+    await expect(fetchSession()).resolves.toEqual({
+      id: 'u1',
+      email: 'a@b.com',
+      name: 'Alice',
+      imageUrl: null,
+      hasPassword: true,
+    })
+    expect(readRequest(fetchMock.mock.calls[0]).url).toBe('http://localhost:3000/api/me')
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse(null)))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        jsonResponse(
+          {
+            code: 'UNAUTHORIZED',
+            messageKey: 'common.unauthorized',
+            message: 'unauthorized',
+            data: null,
+            timestamp: 1,
+          },
+          401,
+        ),
+      ),
+    )
     await expect(fetchSession()).resolves.toBeNull()
   })
 
