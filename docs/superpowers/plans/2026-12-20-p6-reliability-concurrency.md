@@ -297,7 +297,12 @@ it('活动写入失败时事务回滚，任务与活动都不落库且不通知'
     failingActivity,
     disabledTaskCache,
     new DatabaseTransactionService(db),
-    { enqueue: async () => { enqueueCalls += 1; return true } } as unknown as NotificationEnqueuer,
+    {
+      enqueue: async () => {
+        enqueueCalls += 1
+        return true
+      },
+    } as unknown as NotificationEnqueuer,
   )
 
   await expect(
@@ -498,10 +503,7 @@ it('并发更新同一任务时后到请求基于最新状态校验，非法回�
     release = resolve
   })
   const firstRequest = db.transaction(async (tx) => {
-    await tx
-      .update(schema.task)
-      .set({ status: 'in_progress' })
-      .where(eq(schema.task.id, task.id))
+    await tx.update(schema.task).set({ status: 'in_progress' }).where(eq(schema.task.id, task.id))
     markUpdated()
     await gate
   })
@@ -593,10 +595,7 @@ it('并发移除成员与分配任务后不会留下非成员负责人', async (
     .select()
     .from(schema.projectMember)
     .where(
-      and(
-        eq(schema.projectMember.projectId, project.id),
-        eq(schema.projectMember.userId, 'u2'),
-      ),
+      and(eq(schema.projectMember.projectId, project.id), eq(schema.projectMember.userId, 'u2')),
     )
   expect(members).toHaveLength(0)
 })
@@ -761,6 +760,7 @@ async create(userId: string, input: CreateProjectInput): Promise<ProjectDto> {
 - [ ] **Step 3: 更新评论 / 项目单元测试**
 
 `comment.service.test.ts` 加入事务桩（同 Task 1 模式）并传入构造函数；断言 `create` / `findWithAuthorById` / `activityCreate` 均收到 `tx`；新增：
+
 - 「活动写入失败时评论事务回滚、不通知入队」：`activityCreateMock.mockRejectedValueOnce(...)`，`expect(service.create(...)).rejects...`，断言 `enqueueMock` 未调用。
 - 「通知入队在事务完成后执行」：deferred `transactions.run`，提交前 `enqueueMock` 未调用，resolve 后调用一次（两位接收者则两次）。
 
@@ -792,14 +792,21 @@ it('评论活动写入失败时评论与活动都不落库且不发送通知', a
     new CommentRepository(db),
     failingCommentActivity,
     new DatabaseTransactionService(db),
-    { enqueue: async () => { enqueueCalls += 1; return true } } as unknown as NotificationEnqueuer,
+    {
+      enqueue: async () => {
+        enqueueCalls += 1
+        return true
+      },
+    } as unknown as NotificationEnqueuer,
   )
 
   await expect(
     failingCommentService.create('u2', task.id, { content: '回滚评论' }),
   ).rejects.toThrow('activity insert failed')
   expect(await db.select().from(schema.comment)).toHaveLength(0)
-  expect(await db.select().from(schema.activity).where(eq(schema.activity.type, 'comment_created'))).toHaveLength(0)
+  expect(
+    await db.select().from(schema.activity).where(eq(schema.activity.type, 'comment_created')),
+  ).toHaveLength(0)
   expect(enqueueCalls).toBe(0)
 })
 ```
@@ -892,10 +899,7 @@ Create `packages/shared/test/schemas/idempotency.test.ts`：
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import {
-  IDEMPOTENCY_KEY_MAX_LENGTH,
-  idempotencyKeySchema,
-} from '../../src/schemas/idempotency.js'
+import { IDEMPOTENCY_KEY_MAX_LENGTH, idempotencyKeySchema } from '../../src/schemas/idempotency.js'
 
 describe('idempotencyKeySchema', () => {
   it('接受 UUID 并去除首尾空白', () => {
@@ -907,9 +911,9 @@ describe('idempotencyKeySchema', () => {
   it('拒绝空值、超长与非可见 ASCII', () => {
     expect(idempotencyKeySchema.safeParse('').success).toBe(false)
     expect(idempotencyKeySchema.safeParse('   ').success).toBe(false)
-    expect(
-      idempotencyKeySchema.safeParse('a'.repeat(IDEMPOTENCY_KEY_MAX_LENGTH + 1)).success,
-    ).toBe(false)
+    expect(idempotencyKeySchema.safeParse('a'.repeat(IDEMPOTENCY_KEY_MAX_LENGTH + 1)).success).toBe(
+      false,
+    )
     expect(idempotencyKeySchema.safeParse('a b').success).toBe(false)
     expect(idempotencyKeySchema.safeParse('a\nb').success).toBe(false)
   })
@@ -944,11 +948,7 @@ export const idempotencyKey = pgTable(
   },
   (table) => [
     // 同一用户同一作用域同一幂等键只允许一条记录，并发提交由唯一索引串行化
-    uniqueIndex('idempotency_key_user_scope_key_uidx').on(
-      table.userId,
-      table.scope,
-      table.key,
-    ),
+    uniqueIndex('idempotency_key_user_scope_key_uidx').on(table.userId, table.scope, table.key),
     index('idempotency_key_created_at_idx').on(table.createdAt),
   ],
 )
@@ -1446,12 +1446,7 @@ export const RateLimit = (options: RateLimitOptions) =>
 Create `apps/server/src/common/guards/rate-limit.guard.ts`：
 
 ```ts
-import {
-  type CanActivate,
-  type ExecutionContext,
-  HttpStatus,
-  Injectable,
-} from '@nestjs/common'
+import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import type { NodeResponse } from '@nestjs/platform-node'
 import { ErrorCode, MessageKey } from '@repo/shared'
@@ -1492,9 +1487,7 @@ export class RateLimitGuard implements CanActivate {
     const bucketKey = `${options.name}:${subject}`
     const existing = this.buckets.get(bucketKey)
     const bucket =
-      existing && now < existing.resetAt
-        ? existing
-        : { count: 0, resetAt: now + options.windowMs }
+      existing && now < existing.resetAt ? existing : { count: 0, resetAt: now + options.windowMs }
 
     if (bucket.count >= options.limit) {
       const retryAfterSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))
@@ -1657,9 +1650,7 @@ export const notificationOutbox = pgTable(
     publishedAt: timestamp('published_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
-    index('notification_outbox_pending_idx').on(table.publishedAt, table.createdAt),
-  ],
+  (table) => [index('notification_outbox_pending_idx').on(table.publishedAt, table.createdAt)],
 )
 ```
 
@@ -1718,7 +1709,10 @@ export class NotificationOutboxRepository {
       .where(inArray(schema.notificationOutbox.id, ids))
   }
 
-  async listPending(limit: number, executor: DbExecutor = this.db): Promise<NotificationOutboxRow[]> {
+  async listPending(
+    limit: number,
+    executor: DbExecutor = this.db,
+  ): Promise<NotificationOutboxRow[]> {
     return executor
       .select()
       .from(schema.notificationOutbox)
@@ -1736,10 +1730,7 @@ export class NotificationOutboxRepository {
       .update(schema.notificationOutbox)
       .set({ publishedAt, lastError: null })
       .where(
-        and(
-          eq(schema.notificationOutbox.id, id),
-          isNull(schema.notificationOutbox.publishedAt),
-        ),
+        and(eq(schema.notificationOutbox.id, id), isNull(schema.notificationOutbox.publishedAt)),
       )
       .returning({ id: schema.notificationOutbox.id })
     return rows.length > 0
@@ -1799,9 +1790,7 @@ export class NotificationOutboxService {
     }
   }
 
-  async flushPending(
-    limit = OUTBOX_BATCH_LIMIT,
-  ): Promise<{ published: number; failed: number }> {
+  async flushPending(limit = OUTBOX_BATCH_LIMIT): Promise<{ published: number; failed: number }> {
     const rows = await this.repository.listPending(limit)
     return this.deliver(rows)
   }
