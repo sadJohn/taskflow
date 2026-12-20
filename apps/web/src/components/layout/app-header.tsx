@@ -5,6 +5,7 @@ import { UserMenu } from '@/components/layout/user-menu'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@/features/auth/auth-hooks'
+import { NotificationBell } from '@/features/notifications/components/notification-bell'
 
 export function AppHeader() {
   const { t } = useTranslation()
@@ -29,6 +30,7 @@ export function AppHeader() {
           ) : null}
         </div>
         <div className="flex items-center gap-2">
+          {session.data ? <NotificationBell /> : null}
           <LanguageSwitch />
           {session.isPending ? (
             <Skeleton className="h-8 w-24" />
