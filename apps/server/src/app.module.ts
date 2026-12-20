@@ -16,6 +16,7 @@ import { ProjectModule } from './modules/projects/project.module.js'
 import { RealtimeModule } from './modules/realtime/realtime.module.js'
 import { RedisModule } from './modules/redis/redis.module.js'
 import { ScheduleQueueModule } from './modules/schedules/schedule-queue.module.js'
+import { StorageModule } from './modules/storage/storage.module.js'
 import { TaskModule } from './modules/tasks/task.module.js'
 
 @Module({
@@ -32,6 +33,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
     CommentModule,
     NotificationsModule,
     RealtimeModule,
+    StorageModule,
   ],
   controllers: [AppController, MeController],
   providers: [

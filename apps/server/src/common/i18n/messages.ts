@@ -36,6 +36,12 @@ export const messages: Record<Language, Record<string, string>> = {
     'project.error.member_exists': '该用户已是项目成员',
     'project.error.owner_cannot_be_removed': '项目所有者不能被移除',
     'idempotency.error.key_conflict': '幂等键已被使用且请求内容不一致',
+    'storage.error.invalid_avatar_type': '头像文件类型不支持，仅支持 WebP、JPEG、PNG',
+    'storage.error.avatar_too_large': '头像文件大小超过 512KB 限制',
+    'storage.error.avatar_not_found': '头像文件不存在',
+    'storage.error.invalid_avatar_key': '头像对象 key 无效',
+    'storage.error.unavailable': '对象存储服务不可用，请稍后重试',
+    'me.error.confirmation_mismatch': '确认邮箱不匹配，无法注销账号',
   },
   'en-US': {
     'common.ok': 'Operation succeeded',
@@ -68,5 +74,12 @@ export const messages: Record<Language, Record<string, string>> = {
     'project.error.owner_cannot_be_removed': 'Project owner cannot be removed',
     'idempotency.error.key_conflict':
       'The idempotency key was already used with a different request',
+    'storage.error.invalid_avatar_type':
+      'Unsupported avatar file type. Only WebP, JPEG, and PNG are allowed',
+    'storage.error.avatar_too_large': 'Avatar file size exceeds the 512KB limit',
+    'storage.error.avatar_not_found': 'Avatar file not found',
+    'storage.error.invalid_avatar_key': 'Invalid avatar object key',
+    'storage.error.unavailable': 'Object storage service is unavailable, please try again later',
+    'me.error.confirmation_mismatch': 'Confirmation email does not match',
   },
 }

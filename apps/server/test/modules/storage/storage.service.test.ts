@@ -1,0 +1,137 @@
+import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ConfigService } from '../../../src/config/config.service.js'
+import { StorageService } from '../../../src/modules/storage/storage.service.js'
+
+const { getSignedUrlMock } = vi.hoisted(() => ({
+  getSignedUrlMock: vi.fn(),
+}))
+
+vi.mock('@aws-sdk/s3-request-presigner', () => ({
+  getSignedUrl: getSignedUrlMock,
+}))
+
+const fullConfig = {
+  S3_ENDPOINT: 'http://localhost:9000',
+  S3_REGION: 'us-east-1',
+  S3_BUCKET: 'taskflow-media',
+  S3_ACCESS_KEY_ID: 'minioadmin',
+  S3_SECRET_ACCESS_KEY: 'minioadmin',
+  S3_FORCE_PATH_STYLE: true,
+  S3_PUBLIC_URL: 'http://localhost:9000/taskflow-media',
+}
+
+function createService(config: Record<string, unknown> = fullConfig): StorageService {
+  return new StorageService({
+    get: (key: string) => config[key],
+  } as unknown as ConfigService)
+}
+
+describe('StorageService', () => {
+  const sendSpy = vi.spyOn(S3Client.prototype, 'send')
+
+  beforeEach(() => {
+    getSignedUrlMock.mockReset()
+    sendSpy.mockReset()
+    sendSpy.mockResolvedValue({} as never)
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('存储未配置时抛出 StorageUnavailable', async () => {
+    const service = createService({})
+    await expect(service.createAvatarUploadUrl('u1', 'image/webp')).rejects.toMatchObject({
+      code: 'STORAGE_UNAVAILABLE',
+      messageKey: 'storage.error.unavailable',
+    })
+  })
+
+  it('生成预签名上传地址并返回 300 秒有效期', async () => {
+    const service = createService()
+    getSignedUrlMock.mockResolvedValueOnce('https://upload.test/signed')
+    await expect(service.createAvatarUploadUrl('u1', 'image/webp')).resolves.toMatchObject({
+      uploadUrl: 'https://upload.test/signed',
+      expiresIn: 300,
+      objectKey: expect.stringMatching(/^avatars\/u1\/.+\.webp$/),
+    })
+    const [, command, options] = getSignedUrlMock.mock.calls[0] as [
+      S3Client,
+      PutObjectCommand,
+      { expiresIn: number },
+    ]
+    expect(command).toBeInstanceOf(PutObjectCommand)
+    expect(command.input).toMatchObject({
+      Bucket: 'taskflow-media',
+      ContentType: 'image/webp',
+    })
+    expect(options).toEqual({ expiresIn: 300 })
+  })
+
+  it('verifyAvatarObject 拒绝非本人 key，且不发起 HeadObject', async () => {
+    const service = createService()
+    await expect(service.verifyAvatarObject('u1', 'avatars/u2/a.webp')).rejects.toMatchObject({
+      code: 'INVALID_AVATAR_KEY',
+    })
+    expect(sendSpy).not.toHaveBeenCalled()
+  })
+
+  it('verifyAvatarObject 在 HeadObject 404 时抛出 AVATAR_NOT_FOUND', async () => {
+    const service = createService()
+    sendSpy.mockRejectedValueOnce(
+      Object.assign(new Error('NotFound'), {
+        name: 'NotFound',
+        $metadata: { httpStatusCode: 404 },
+      }),
+    )
+    await expect(service.verifyAvatarObject('u1', 'avatars/u1/a.webp')).rejects.toMatchObject({
+      code: 'AVATAR_NOT_FOUND',
+      messageKey: 'storage.error.avatar_not_found',
+    })
+  })
+
+  it('verifyAvatarObject 对不合法的元数据抛出对应错误码', async () => {
+    const service = createService()
+    sendSpy.mockResolvedValueOnce({ ContentType: 'text/html', ContentLength: 1024 } as never)
+    await expect(service.verifyAvatarObject('u1', 'avatars/u1/a.webp')).rejects.toMatchObject({
+      code: 'INVALID_AVATAR_TYPE',
+      messageKey: 'storage.error.invalid_avatar_type',
+    })
+
+    sendSpy.mockResolvedValueOnce({
+      ContentType: 'image/webp',
+      ContentLength: 512 * 1024 + 1,
+    } as never)
+    await expect(service.verifyAvatarObject('u1', 'avatars/u1/a.webp')).rejects.toMatchObject({
+      code: 'AVATAR_TOO_LARGE',
+      messageKey: 'storage.error.avatar_too_large',
+    })
+
+    sendSpy.mockResolvedValueOnce({ ContentType: 'image/webp', ContentLength: 0 } as never)
+    await expect(service.verifyAvatarObject('u1', 'avatars/u1/a.webp')).rejects.toMatchObject({
+      code: 'AVATAR_NOT_FOUND',
+    })
+  })
+
+  it('verifyAvatarObject 对合法对象不抛出异常，并发送 HeadObject 命令', async () => {
+    const service = createService()
+    sendSpy.mockResolvedValueOnce({ ContentType: 'image/webp', ContentLength: 1024 } as never)
+    await expect(service.verifyAvatarObject('u1', 'avatars/u1/a.webp')).resolves.toBeUndefined()
+    expect(sendSpy.mock.calls[0]?.[0]).toBeInstanceOf(HeadObjectCommand)
+  })
+
+  it('tryDeleteObject 在 S3 报错时只 warn 不抛出', async () => {
+    const service = createService()
+    sendSpy.mockRejectedValueOnce(new Error('s3 down'))
+    await expect(service.tryDeleteObject('avatars/u1/a.webp')).resolves.toBeUndefined()
+  })
+
+  it('toPublicUrl 按公共访问地址拼接并处理空值', () => {
+    const service = createService()
+    expect(service.toPublicUrl('avatars/u1/a.webp')).toBe(
+      'http://localhost:9000/taskflow-media/avatars/u1/a.webp',
+    )
+    expect(service.toPublicUrl(null)).toBeNull()
+  })
+})

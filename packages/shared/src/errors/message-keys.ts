@@ -21,6 +21,12 @@ export const MessageKey = {
   ProjectMemberExists: 'project.error.member_exists',
   ProjectOwnerCannotBeRemoved: 'project.error.owner_cannot_be_removed',
   IdempotencyKeyConflict: 'idempotency.error.key_conflict',
+  InvalidAvatarType: 'storage.error.invalid_avatar_type',
+  AvatarTooLarge: 'storage.error.avatar_too_large',
+  AvatarNotFound: 'storage.error.avatar_not_found',
+  InvalidAvatarKey: 'storage.error.invalid_avatar_key',
+  StorageUnavailable: 'storage.error.unavailable',
+  ConfirmationMismatch: 'me.error.confirmation_mismatch',
 } as const
 
 export type MessageKey = (typeof MessageKey)[keyof typeof MessageKey]

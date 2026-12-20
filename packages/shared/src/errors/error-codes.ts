@@ -15,6 +15,12 @@ export const ErrorCode = {
   ServiceUnavailable: 'SERVICE_UNAVAILABLE',
   TooManyRequests: 'TOO_MANY_REQUESTS',
   IdempotencyKeyConflict: 'IDEMPOTENCY_KEY_CONFLICT',
+  InvalidAvatarType: 'INVALID_AVATAR_TYPE',
+  AvatarTooLarge: 'AVATAR_TOO_LARGE',
+  AvatarNotFound: 'AVATAR_NOT_FOUND',
+  InvalidAvatarKey: 'INVALID_AVATAR_KEY',
+  StorageUnavailable: 'STORAGE_UNAVAILABLE',
+  ConfirmationMismatch: 'CONFIRMATION_MISMATCH',
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]
