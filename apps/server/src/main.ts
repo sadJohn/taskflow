@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
 import { type NestNodeApplication, NodeAdapter } from '@nestjs/platform-node'
+import { IDEMPOTENCY_KEY_HEADER } from '@repo/shared'
 import { toNodeHandler } from 'better-auth/node'
 import { AppModule } from './app.module.js'
 import { registerGlobalMiddleware } from './common/middleware/register-global-middleware.js'
@@ -21,8 +22,8 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : env.NODE_ENV !== 'production',
     credentials: true,
-    exposedHeaders: [REQUEST_ID_HEADER],
-    allowedHeaders: ['Content-Type', 'Authorization', REQUEST_ID_HEADER],
+    exposedHeaders: [REQUEST_ID_HEADER, 'Retry-After'],
+    allowedHeaders: ['Content-Type', 'Authorization', REQUEST_ID_HEADER, IDEMPOTENCY_KEY_HEADER],
   })
   app.enableShutdownHooks()
 

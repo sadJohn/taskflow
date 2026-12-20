@@ -25,8 +25,15 @@ export function listProjects(query: ProjectListQuery): Promise<Paginated<Project
   })
 }
 
-export function createProject(input: CreateProjectInput): Promise<ProjectDto> {
-  return request<ProjectDto>('projects', { method: 'POST', json: input })
+export function createProject(
+  input: CreateProjectInput,
+  idempotencyKey: string,
+): Promise<ProjectDto> {
+  return request<ProjectDto>('projects', {
+    method: 'POST',
+    json: input,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
 }
 
 export function getProject(id: string): Promise<ProjectDto> {

@@ -21,6 +21,7 @@ import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
+import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
 import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
 import { ProjectRepository } from './project.repository.js'
 import type { ProjectMemberRow } from './project-member.repository.js'
@@ -68,10 +69,15 @@ export class ProjectService {
     private readonly activityRepository: ActivityRepository,
     private readonly taskCache: TaskCacheService,
     private readonly transactions: DatabaseTransactionService,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
-  async create(userId: string, input: CreateProjectInput): Promise<ProjectDto> {
-    return this.transactions.run(async (tx) => {
+  async create(
+    userId: string,
+    input: CreateProjectInput,
+    idempotencyKey?: string,
+  ): Promise<ProjectDto> {
+    const createInTx = async (tx: DbExecutor): Promise<ProjectDto> => {
       const row = await this.repository.createWithOwner(
         {
           id: uuidv7(),
@@ -83,7 +89,18 @@ export class ProjectService {
         tx,
       )
       return toProjectDto({ ...row, role: 'owner' })
+    }
+    if (idempotencyKey === undefined) {
+      return this.transactions.run(createInTx)
+    }
+    const result = await this.idempotency.execute({
+      userId,
+      scope: IDEMPOTENCY_SCOPES.ProjectCreate,
+      key: idempotencyKey,
+      request: input,
+      run: createInTx,
     })
+    return result.value
   }
 
   async list(userId: string, query: ProjectListQuery): Promise<Paginated<ProjectDto>> {

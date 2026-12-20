@@ -185,6 +185,11 @@
       "assignee_not_member": "负责人必须是项目成员"
     }
   },
+  "idempotency": {
+    "error": {
+      "key_conflict": "请求内容不一致，请刷新后重试"
+    }
+  },
   "project": {
     "error": {
       "not_found": "项目不存在",

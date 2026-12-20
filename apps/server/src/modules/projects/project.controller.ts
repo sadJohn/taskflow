@@ -7,6 +7,7 @@ import {
   addProjectMemberSchema,
   type CreateProjectInput,
   createProjectSchema,
+  idempotencyKeySchema,
   type Paginated,
   type ProjectDto,
   type ProjectListQuery,
@@ -16,6 +17,7 @@ import {
   updateProjectSchema,
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
+import { ValidatedHeaders } from '../../common/decorators/validated-headers.decorator.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import type { SessionUser } from '../auth/auth.service.js'
@@ -29,9 +31,11 @@ export class ProjectController {
   @Post()
   async create(
     @CurrentUser() user: SessionUser,
+    @ValidatedHeaders('idempotency-key', new ZodValidationPipe(idempotencyKeySchema.optional()))
+    idempotencyKey: string | undefined,
     @Body(new ZodValidationPipe(createProjectSchema)) body: CreateProjectInput,
   ): Promise<ProjectDto> {
-    return this.projectService.create(user.id, body)
+    return this.projectService.create(user.id, body, idempotencyKey)
   }
 
   @Get()

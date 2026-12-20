@@ -293,7 +293,7 @@ describe('定时任务端到端', () => {
     expect(summaryRows).toHaveLength(2)
   })
 
-  it('调度器重复注册后队列中仅保留两个固定 id', async () => {
+  it('调度器重复注册后队列中仅保留三个固定 id', async () => {
     const scheduleQueue = new Queue(SCHEDULE_QUEUE, {
       connection: parseBullConnection(redisUrl),
     })
@@ -303,9 +303,13 @@ describe('定时任务端到端', () => {
       await scheduler.onApplicationBootstrap()
 
       const schedulers = await scheduleQueue.getJobSchedulers()
-      expect(schedulers).toHaveLength(2)
+      expect(schedulers).toHaveLength(3)
       expect(schedulers.map((item) => item.key).sort()).toEqual(
-        [SCHEDULER_IDS.DueTaskScan, SCHEDULER_IDS.DailySummary].sort(),
+        [
+          SCHEDULER_IDS.DueTaskScan,
+          SCHEDULER_IDS.DailySummary,
+          SCHEDULER_IDS.IdempotencyCleanup,
+        ].sort(),
       )
     } finally {
       await scheduleQueue.close()

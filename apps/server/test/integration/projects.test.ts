@@ -19,6 +19,8 @@ import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../src/modules/comments/comment.service.js'
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
+import { IdempotencyRepository } from '../../src/modules/idempotency/idempotency.repository.js'
+import { IdempotencyService } from '../../src/modules/idempotency/idempotency.service.js'
 import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
@@ -38,12 +40,17 @@ const activityRepository = new ActivityRepository(db)
 const disabledTaskCache = new TaskCacheService(
   new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
 )
+const idempotencyService = new IdempotencyService(
+  new IdempotencyRepository(db),
+  new DatabaseTransactionService(db),
+)
 const service = new ProjectService(
   new ProjectRepository(db),
   new ProjectMemberRepository(db),
   activityRepository,
   disabledTaskCache,
   new DatabaseTransactionService(db),
+  idempotencyService,
 )
 const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
 const taskService = new TaskService(
@@ -52,6 +59,7 @@ const taskService = new TaskService(
   activityRepository,
   disabledTaskCache,
   new DatabaseTransactionService(db),
+  idempotencyService,
   notificationEnqueuer,
 )
 const commentService = new CommentService(
@@ -71,7 +79,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE TABLE "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE "idempotency_key", "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
   )
   await db.insert(schema.user).values([
     { id: 'u1', name: 'User 1', email: 'u1@example.com' },
@@ -590,5 +598,29 @@ describe('ProjectService 并发成员写入集成', () => {
     })
     const members = await db.select().from(schema.projectMember)
     expect(members.filter((item) => item.userId === 'u2')).toHaveLength(1)
+  })
+})
+
+describe('ProjectService 创建幂等集成', () => {
+  it('同 key 同请求返回同一项目且只落库一条项目', async () => {
+    const input = { name: '幂等项目', status: 'active' as const }
+    const first = await service.create('u1', input, 'project-create-key-1')
+    const second = await service.create('u1', input, 'project-create-key-1')
+
+    expect(second.id).toBe(first.id)
+    expect(await db.select().from(schema.project)).toHaveLength(1)
+    expect(await db.select().from(schema.idempotencyKey)).toHaveLength(1)
+  })
+
+  it('同 key 不同名称创建返回 409 且不新增项目', async () => {
+    await service.create('u1', { name: '原名称', status: 'active' }, 'project-create-key-2')
+
+    await expect(
+      service.create('u1', { name: '新名称', status: 'active' }, 'project-create-key-2'),
+    ).rejects.toMatchObject({
+      code: ErrorCode.IdempotencyKeyConflict,
+      status: HttpStatus.CONFLICT,
+    })
+    expect(await db.select().from(schema.project)).toHaveLength(1)
   })
 })

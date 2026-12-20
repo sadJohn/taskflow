@@ -185,6 +185,11 @@
       "assignee_not_member": "The assignee must be a member of the project"
     }
   },
+  "idempotency": {
+    "error": {
+      "key_conflict": "Request content changed, please refresh and retry"
+    }
+  },
   "project": {
     "error": {
       "not_found": "Project not found",

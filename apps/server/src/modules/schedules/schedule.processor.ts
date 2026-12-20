@@ -4,6 +4,7 @@ import { type Job, UnrecoverableError } from 'bullmq'
 import { withJobTimeout } from '../jobs/job-timeout.js'
 import { DailySummaryService } from './daily-summary.service.js'
 import { DueTaskScanService } from './due-task-scan.service.js'
+import { IdempotencyCleanupService } from './idempotency-cleanup.service.js'
 import {
   SCHEDULE_JOB_NAMES,
   SCHEDULE_QUEUE,
@@ -17,6 +18,7 @@ export class ScheduleProcessor extends WorkerHost {
   constructor(
     private readonly dueTaskScan: DueTaskScanService,
     private readonly dailySummary: DailySummaryService,
+    private readonly idempotencyCleanup: IdempotencyCleanupService,
   ) {
     super()
   }
@@ -33,6 +35,13 @@ export class ScheduleProcessor extends WorkerHost {
         await withJobTimeout(this.dailySummary.run(jobTime, date), SCHEDULED_JOB_TIMEOUT_MS, label)
         return
       }
+      case SCHEDULE_JOB_NAMES.IdempotencyCleanup:
+        await withJobTimeout(
+          this.idempotencyCleanup.run(new Date()),
+          SCHEDULED_JOB_TIMEOUT_MS,
+          label,
+        )
+        return
       default:
         throw new UnrecoverableError(`未知定时作业名称: ${job.name}`)
     }

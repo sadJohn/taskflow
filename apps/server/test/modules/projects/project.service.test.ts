@@ -8,6 +8,7 @@ import type {
 } from '../../../src/modules/activities/activity.repository.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
+import type { IdempotencyService } from '../../../src/modules/idempotency/idempotency.service.js'
 import type {
   CreateProjectRecord,
   ProjectRepository,
@@ -75,12 +76,14 @@ const tx = { id: 'tx' } as unknown as DbTransaction
 const transactions = {
   run: vi.fn(async (fn: (t: DbTransaction) => Promise<unknown>) => fn(tx)),
 } as unknown as DatabaseTransactionService
+const idempotency = {} as unknown as IdempotencyService
 const service = new ProjectService(
   repository,
   memberRepository,
   activityRepository,
   taskCache,
   transactions,
+  idempotency,
 )
 
 beforeEach(() => {

@@ -21,6 +21,7 @@ import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
+import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
 import {
   NOTIFICATION_ENQUEUER,
   type NotificationEnqueuer,
@@ -90,17 +91,18 @@ export class TaskService {
     private readonly activityRepository: ActivityRepository,
     private readonly taskCache: TaskCacheService,
     private readonly transactions: DatabaseTransactionService,
+    private readonly idempotency: IdempotencyService,
     @Inject(NOTIFICATION_ENQUEUER) private readonly notifications: NotificationEnqueuer,
   ) {}
 
-  private async enqueueTaskAssignedNotification(actorId: string, row: TaskRow): Promise<void> {
-    if (row.assigneeId === null || row.assigneeId === actorId) return
+  private async enqueueTaskAssignedNotification(actorId: string, task: TaskDto): Promise<void> {
+    if (task.assigneeId === null || task.assigneeId === actorId) return
     await this.notifications.enqueue({
-      recipientId: row.assigneeId,
+      recipientId: task.assigneeId,
       type: 'task_assigned',
-      taskId: row.id,
-      dedupeKey: `task_assigned:${row.id}:${row.updatedAt.toISOString()}`,
-      data: { taskId: row.id, title: row.title, actorId },
+      taskId: task.id,
+      dedupeKey: `task_assigned:${task.id}:${task.updatedAt}`,
+      data: { taskId: task.id, title: task.title, actorId },
     })
   }
 
@@ -124,10 +126,10 @@ export class TaskService {
     }
   }
 
-  async create(userId: string, input: CreateTaskInput): Promise<TaskDto> {
-    const projectId = input.projectId ?? null
-    const assigneeId = input.assigneeId ?? null
-    const row = await this.transactions.run(async (tx) => {
+  async create(userId: string, input: CreateTaskInput, idempotencyKey?: string): Promise<TaskDto> {
+    const createInTx = async (tx: DbExecutor): Promise<TaskDto> => {
+      const projectId = input.projectId ?? null
+      const assigneeId = input.assigneeId ?? null
       if (projectId !== null) {
         await this.projectService.assertMember(projectId, userId, tx)
       }
@@ -157,11 +159,27 @@ export class TaskService {
         },
         tx,
       )
-      return created
-    })
-    await this.invalidateTaskCaches([userId], [row.projectId])
-    await this.enqueueTaskAssignedNotification(userId, row)
-    return toTaskDto(row)
+      return toTaskDto(created)
+    }
+
+    let dto: TaskDto
+    if (idempotencyKey !== undefined) {
+      const result = await this.idempotency.execute({
+        userId,
+        scope: IDEMPOTENCY_SCOPES.TaskCreate,
+        key: idempotencyKey,
+        request: input,
+        run: createInTx,
+      })
+      // 重放请求只返回首次结果，不重复执行缓存失效与通知等后置副作用
+      if (result.replayed) return result.value
+      dto = result.value
+    } else {
+      dto = await this.transactions.run(createInTx)
+    }
+    await this.invalidateTaskCaches([userId], [dto.projectId])
+    await this.enqueueTaskAssignedNotification(userId, dto)
+    return dto
   }
 
   // 负责人规则：仅项目任务可分配，且负责人必须是该项目成员
@@ -269,11 +287,12 @@ export class TaskService {
       }
       return { current, row }
     })
+    const dto = toTaskDto(row)
     await this.invalidateTaskCaches([userId, current.userId], [current.projectId, row.projectId])
     if (row.assigneeId !== current.assigneeId) {
-      await this.enqueueTaskAssignedNotification(userId, row)
+      await this.enqueueTaskAssignedNotification(userId, dto)
     }
-    return toTaskDto(row)
+    return dto
   }
 
   async remove(userId: string, id: string): Promise<void> {

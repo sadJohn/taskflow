@@ -3,17 +3,20 @@ import { UnrecoverableError } from 'bullmq'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DailySummaryService } from '../../../src/modules/schedules/daily-summary.service.js'
 import type { DueTaskScanService } from '../../../src/modules/schedules/due-task-scan.service.js'
+import type { IdempotencyCleanupService } from '../../../src/modules/schedules/idempotency-cleanup.service.js'
 import { SCHEDULE_JOB_NAMES } from '../../../src/modules/schedules/schedule.constants.js'
 import { ScheduleProcessor } from '../../../src/modules/schedules/schedule.processor.js'
 
-const { dueTaskScanRunMock, dailySummaryRunMock } = vi.hoisted(() => ({
+const { dueTaskScanRunMock, dailySummaryRunMock, idempotencyCleanupRunMock } = vi.hoisted(() => ({
   dueTaskScanRunMock: vi.fn(),
   dailySummaryRunMock: vi.fn(),
+  idempotencyCleanupRunMock: vi.fn(),
 }))
 
 const processor = new ScheduleProcessor(
   { run: dueTaskScanRunMock } as unknown as DueTaskScanService,
   { run: dailySummaryRunMock } as unknown as DailySummaryService,
+  { run: idempotencyCleanupRunMock } as unknown as IdempotencyCleanupService,
 )
 const jobOf = (name: string): Job =>
   ({
@@ -26,8 +29,10 @@ const jobOf = (name: string): Job =>
 beforeEach(() => {
   dueTaskScanRunMock.mockReset()
   dailySummaryRunMock.mockReset()
+  idempotencyCleanupRunMock.mockReset()
   dueTaskScanRunMock.mockResolvedValue({ scanned: 0, enqueued: 0 })
   dailySummaryRunMock.mockResolvedValue({ users: 0, enqueued: 0 })
+  idempotencyCleanupRunMock.mockResolvedValue({ deleted: 0 })
 })
 
 describe('ScheduleProcessor.process', () => {
@@ -45,6 +50,16 @@ describe('ScheduleProcessor.process', () => {
       '2026-12-19',
     )
     expect(dueTaskScanRunMock).not.toHaveBeenCalled()
+  })
+
+  it('idempotency-cleanup 调用幂等记录清理服务一次', async () => {
+    await expect(
+      processor.process(jobOf(SCHEDULE_JOB_NAMES.IdempotencyCleanup)),
+    ).resolves.toBeUndefined()
+    expect(idempotencyCleanupRunMock).toHaveBeenCalledTimes(1)
+    expect(idempotencyCleanupRunMock.mock.calls[0]?.[0]).toBeInstanceOf(Date)
+    expect(dueTaskScanRunMock).not.toHaveBeenCalled()
+    expect(dailySummaryRunMock).not.toHaveBeenCalled()
   })
 
   it('未知作业名称抛 UnrecoverableError', async () => {

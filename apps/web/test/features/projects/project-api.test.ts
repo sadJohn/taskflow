@@ -92,11 +92,12 @@ describe('createProject / updateProject', () => {
     })
     vi.stubGlobal('fetch', createMock)
     await expect(
-      createProject({ name: '项目一', description: null, status: 'active' }),
+      createProject({ name: '项目一', description: null, status: 'active' }, 'project-key-1'),
     ).resolves.toEqual(project)
     const createRequest = readRequest(createMock.mock.calls[0])
     expect(createRequest.method).toBe('POST')
     expect(createRequest.url).toBe('http://localhost:3000/api/projects')
+    expect(createRequest.headers.get('Idempotency-Key')).toBe('project-key-1')
     expect(createBody).toEqual({
       name: '项目一',
       description: null,

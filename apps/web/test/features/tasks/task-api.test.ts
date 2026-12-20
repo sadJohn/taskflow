@@ -91,17 +91,21 @@ it('createTask / updateTask 发送正确的方法、路径与 JSON 体，并解�
   const fetchMock = vi.fn().mockResolvedValueOnce(envelope(created))
   vi.stubGlobal('fetch', fetchMock)
   await expect(
-    createTask({
-      title: '任务',
-      description: null,
-      status: 'todo',
-      priority: 'medium',
-      dueAt: null,
-    }),
+    createTask(
+      {
+        title: '任务',
+        description: null,
+        status: 'todo',
+        priority: 'medium',
+        dueAt: null,
+      },
+      'task-key-1',
+    ),
   ).resolves.toEqual(created)
   const createRequest = readRequest(fetchMock.mock.calls[0])
   expect(createRequest.method).toBe('POST')
   expect(createRequest.url).toBe('http://localhost:3000/api/tasks')
+  expect(createRequest.headers.get('Idempotency-Key')).toBe('task-key-1')
 
   const updateMock = vi.fn().mockResolvedValueOnce(envelope({ ...created, status: 'in_progress' }))
   vi.stubGlobal('fetch', updateMock)
@@ -156,13 +160,16 @@ it('createTask 原样发送 projectId 与 assigneeId', async () => {
   })
   vi.stubGlobal('fetch', fetchMock)
 
-  await createTask({
-    title: '项目任务',
-    status: 'todo',
-    priority: 'medium',
-    projectId: 'p1',
-    assigneeId: 'u2',
-  })
+  await createTask(
+    {
+      title: '项目任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: 'p1',
+      assigneeId: 'u2',
+    },
+    'task-key-2',
+  )
 
   const request = readRequest(fetchMock.mock.calls[0])
   expect(request.method).toBe('POST')

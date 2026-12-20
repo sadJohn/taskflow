@@ -44,7 +44,13 @@ export function useProject(id: string | null) {
 export function useCreateProject() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateProjectInput) => createProject(input),
+    mutationFn: ({
+      input,
+      idempotencyKey,
+    }: {
+      input: CreateProjectInput
+      idempotencyKey: string
+    }) => createProject(input, idempotencyKey),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),
   })
 }

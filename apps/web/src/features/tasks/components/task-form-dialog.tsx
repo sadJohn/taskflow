@@ -7,7 +7,7 @@ import {
   type TaskStatus,
 } from '@repo/shared'
 import { Loader2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useProjectList, useProjectMembers } from '@/features/projects/project-hooks'
 import { PROJECT_OPTIONS_QUERY } from '@/features/projects/project-query'
 import { type TranslationKey, translateKey } from '@/i18n'
+import { type PendingSubmission, resolveIdempotencyKey } from '@/lib/idempotency'
 import { toastError, toastSuccess } from '@/lib/utils'
 import {
   emptyTaskFormValues,
@@ -70,6 +71,7 @@ export function TaskFormDialog({
   const updateMutation = useUpdateTask()
   const isEdit = task !== undefined
   const projectsQuery = useProjectList(PROJECT_OPTIONS_QUERY)
+  const pendingKeyRef = useRef<PendingSubmission | null>(null)
 
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
@@ -109,7 +111,11 @@ export function TaskFormDialog({
         await updateMutation.mutateAsync({ id: task.id, input: toUpdateTaskInput(values) })
         toastSuccess('tasks.toast.updated')
       } else {
-        await createMutation.mutateAsync(toCreateTaskInput(values))
+        const input = toCreateTaskInput(values)
+        const submission = resolveIdempotencyKey(pendingKeyRef.current, JSON.stringify(input))
+        pendingKeyRef.current = submission
+        await createMutation.mutateAsync({ input, idempotencyKey: submission.key })
+        pendingKeyRef.current = null
         toastSuccess('tasks.toast.created')
       }
       onOpenChange(false)

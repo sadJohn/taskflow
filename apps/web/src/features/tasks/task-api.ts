@@ -27,8 +27,12 @@ export function listTasks(query: TaskListQuery): Promise<Paginated<TaskDto>> {
   return request<Paginated<TaskDto>>('tasks', { searchParams: toTaskListSearchParams(query) })
 }
 
-export function createTask(input: CreateTaskInput): Promise<TaskDto> {
-  return request<TaskDto>('tasks', { method: 'POST', json: input })
+export function createTask(input: CreateTaskInput, idempotencyKey: string): Promise<TaskDto> {
+  return request<TaskDto>('tasks', {
+    method: 'POST',
+    json: input,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
 }
 
 export function updateTask(id: string, input: UpdateTaskInput): Promise<TaskDto> {

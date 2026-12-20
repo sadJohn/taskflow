@@ -19,6 +19,8 @@ import {
   taskDetailCacheKey,
 } from '../../src/modules/cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
+import { IdempotencyRepository } from '../../src/modules/idempotency/idempotency.repository.js'
+import { IdempotencyService } from '../../src/modules/idempotency/idempotency.service.js'
 import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
@@ -41,12 +43,17 @@ const redis = new Redis(loadTestRedisUrl(13))
 const cache = new CacheService({ enabled: true, getClient: () => redis } as unknown as RedisService)
 const taskCache = new TaskCacheService(cache)
 const activityRepository = new ActivityRepository(db)
+const idempotencyService = new IdempotencyService(
+  new IdempotencyRepository(db),
+  new DatabaseTransactionService(db),
+)
 const projectService = new ProjectService(
   new ProjectRepository(db),
   new ProjectMemberRepository(db),
   activityRepository,
   taskCache,
   new DatabaseTransactionService(db),
+  idempotencyService,
 )
 const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
 const taskService = new TaskService(
@@ -55,6 +62,7 @@ const taskService = new TaskService(
   activityRepository,
   taskCache,
   new DatabaseTransactionService(db),
+  idempotencyService,
   notificationEnqueuer,
 )
 
@@ -276,6 +284,7 @@ describe('任务缓存写路径一致性集成', () => {
       activityRepository,
       disabledTaskCache,
       new DatabaseTransactionService(db),
+      idempotencyService,
     )
     const disabledTaskService = new TaskService(
       new TaskRepository(db),
@@ -283,6 +292,7 @@ describe('任务缓存写路径一致性集成', () => {
       activityRepository,
       disabledTaskCache,
       new DatabaseTransactionService(db),
+      idempotencyService,
       notificationEnqueuer,
     )
 

@@ -5,6 +5,7 @@ import {
   activityListQuerySchema,
   type CreateTaskInput,
   createTaskSchema,
+  idempotencyKeySchema,
   type Paginated,
   type TaskDto,
   type TaskListQuery,
@@ -13,6 +14,7 @@ import {
   updateTaskSchema,
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
+import { ValidatedHeaders } from '../../common/decorators/validated-headers.decorator.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import type { SessionUser } from '../auth/auth.service.js'
@@ -26,9 +28,11 @@ export class TaskController {
   @Post()
   async create(
     @CurrentUser() user: SessionUser,
+    @ValidatedHeaders('idempotency-key', new ZodValidationPipe(idempotencyKeySchema.optional()))
+    idempotencyKey: string | undefined,
     @Body(new ZodValidationPipe(createTaskSchema)) body: CreateTaskInput,
   ): Promise<TaskDto> {
-    return this.taskService.create(user.id, body)
+    return this.taskService.create(user.id, body, idempotencyKey)
   }
 
   @Get()

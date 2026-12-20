@@ -15,6 +15,7 @@ import type {
 } from '../../../src/modules/activities/activity.repository.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
+import type { IdempotencyService } from '../../../src/modules/idempotency/idempotency.service.js'
 import type { NotificationEnqueuer } from '../../../src/modules/notifications/queue/notification-enqueuer.js'
 import type { ProjectService } from '../../../src/modules/projects/project.service.js'
 import type {
@@ -80,6 +81,7 @@ const taskCache = {
   readList: readListMock,
   invalidateUsers: invalidateUsersMock,
 } as unknown as TaskCacheService
+const idempotency = {} as unknown as IdempotencyService
 const notificationEnqueuer = { enqueue: enqueueMock } as unknown as NotificationEnqueuer
 const tx = { id: 'tx' } as unknown as DbTransaction
 const transactions = {
@@ -91,6 +93,7 @@ const service = new TaskService(
   activityRepository,
   taskCache,
   transactions,
+  idempotency,
   notificationEnqueuer,
 )
 

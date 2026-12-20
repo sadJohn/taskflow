@@ -12,6 +12,8 @@ import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../src/modules/comments/comment.service.js'
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
+import { IdempotencyRepository } from '../../src/modules/idempotency/idempotency.repository.js'
+import { IdempotencyService } from '../../src/modules/idempotency/idempotency.service.js'
 import { parseBullConnection } from '../../src/modules/jobs/bull-connection.js'
 import { DEFAULT_JOB_OPTIONS } from '../../src/modules/jobs/jobs.constants.js'
 import { NotificationRepository } from '../../src/modules/notifications/notification.repository.js'
@@ -55,12 +57,17 @@ const notificationQueueService = new NotificationQueueService(queue)
 const disabledTaskCache = new TaskCacheService(
   new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
 )
+const idempotencyService = new IdempotencyService(
+  new IdempotencyRepository(db),
+  new DatabaseTransactionService(db),
+)
 const projectService = new ProjectService(
   new ProjectRepository(db),
   new ProjectMemberRepository(db),
   activityRepository,
   disabledTaskCache,
   new DatabaseTransactionService(db),
+  idempotencyService,
 )
 const taskService = new TaskService(
   new TaskRepository(db),
@@ -68,6 +75,7 @@ const taskService = new TaskService(
   activityRepository,
   disabledTaskCache,
   new DatabaseTransactionService(db),
+  idempotencyService,
   notificationQueueService,
 )
 const commentService = new CommentService(

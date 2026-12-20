@@ -19,6 +19,7 @@ export const MessageKey = {
   ProjectMemberNotFound: 'project.error.member_not_found',
   ProjectMemberExists: 'project.error.member_exists',
   ProjectOwnerCannotBeRemoved: 'project.error.owner_cannot_be_removed',
+  IdempotencyKeyConflict: 'idempotency.error.key_conflict',
 } as const
 
 export type MessageKey = (typeof MessageKey)[keyof typeof MessageKey]

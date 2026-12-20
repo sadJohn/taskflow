@@ -2,10 +2,12 @@ import { BullModule } from '@nestjs/bullmq'
 import { type DynamicModule, Module } from '@nestjs/common'
 import { Queue } from 'bullmq'
 import { env } from '../../config/env.js'
+import { IdempotencyModule } from '../idempotency/idempotency.module.js'
 import { parseBullProducerConnection } from '../jobs/bull-connection.js'
 import { NotificationsModule } from '../notifications/notifications.module.js'
 import { DailySummaryService } from './daily-summary.service.js'
 import { DueTaskScanService } from './due-task-scan.service.js'
+import { IdempotencyCleanupService } from './idempotency-cleanup.service.js'
 import { JobSchedulerService } from './job-scheduler.service.js'
 import { SCHEDULE_PRODUCER_QUEUE, SCHEDULE_QUEUE } from './schedule.constants.js'
 import { ScheduleProcessor } from './schedule.processor.js'
@@ -22,7 +24,11 @@ export class ScheduleQueueModule {
     return {
       global: true,
       module: ScheduleQueueModule,
-      imports: [BullModule.registerQueue({ name: SCHEDULE_QUEUE }), NotificationsModule],
+      imports: [
+        BullModule.registerQueue({ name: SCHEDULE_QUEUE }),
+        NotificationsModule,
+        IdempotencyModule,
+      ],
       providers: [
         {
           provide: SCHEDULE_PRODUCER_QUEUE,
@@ -33,6 +39,7 @@ export class ScheduleQueueModule {
         },
         DueTaskScanService,
         DailySummaryService,
+        IdempotencyCleanupService,
         ScheduleProcessor,
         JobSchedulerService,
       ],
