@@ -8,7 +8,9 @@ import { ConfigModule } from './config/config.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { CommentModule } from './modules/comments/comment.module.js'
 import { DatabaseModule } from './modules/database/database.module.js'
+import { JobsModule } from './modules/jobs/jobs.module.js'
 import { MeController } from './modules/me/me.controller.js'
+import { NotificationQueueModule } from './modules/notifications/notification-queue.module.js'
 import { ProjectModule } from './modules/projects/project.module.js'
 import { RedisModule } from './modules/redis/redis.module.js'
 import { TaskModule } from './modules/tasks/task.module.js'
@@ -18,6 +20,8 @@ import { TaskModule } from './modules/tasks/task.module.js'
     ConfigModule,
     DatabaseModule,
     RedisModule,
+    JobsModule.register(),
+    NotificationQueueModule.register(),
     AuthModule,
     TaskModule,
     ProjectModule,

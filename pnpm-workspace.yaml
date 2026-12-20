@@ -4,3 +4,7 @@ packages:
 
 # pnpm 12 默认隔离 24 小时内新发布的包；本项目按需引入并使用当时最新版本，不启用该策略
 minimumReleaseAge: 0
+
+# msgpackr-extract 为 bullmq 依赖 msgpackr 的可选原生加速器，未构建时自动回退纯 JS 实现
+allowBuilds:
+  msgpackr-extract: false
