@@ -2,6 +2,8 @@ import type { BetterAuthRateLimitOptions } from 'better-auth'
 
 export const AUTH_SIGN_IN_RATE_LIMIT = { window: 60, max: 5 } as const
 export const AUTH_SIGN_UP_RATE_LIMIT = { window: 60, max: 3 } as const
+export const AUTH_CHANGE_PASSWORD_RATE_LIMIT = { window: 60, max: 5 } as const
+export const AUTH_SOCIAL_SIGN_IN_RATE_LIMIT = { window: 60, max: 10 } as const
 
 export function resolveAuthRateLimitOptions(): BetterAuthRateLimitOptions {
   return {
@@ -14,6 +16,8 @@ export function resolveAuthRateLimitOptions(): BetterAuthRateLimitOptions {
     customRules: {
       '/sign-in/email': { ...AUTH_SIGN_IN_RATE_LIMIT },
       '/sign-up/email': { ...AUTH_SIGN_UP_RATE_LIMIT },
+      '/change-password': { ...AUTH_CHANGE_PASSWORD_RATE_LIMIT },
+      '/sign-in/social': { ...AUTH_SOCIAL_SIGN_IN_RATE_LIMIT },
     },
   }
 }
@@ -42,6 +46,19 @@ export function resolveDefaultCookieAttributes(baseUrl: string): AuthCookieAttri
     secure: new URL(baseUrl).protocol === 'https:',
     path: '/',
   }
+}
+
+export interface GithubProviderEnv {
+  GITHUB_CLIENT_ID?: string
+  GITHUB_CLIENT_SECRET?: string
+}
+
+export function resolveGithubProvider(
+  env: GithubProviderEnv,
+): { github: { clientId: string; clientSecret: string } } | undefined {
+  const { GITHUB_CLIENT_ID: clientId, GITHUB_CLIENT_SECRET: clientSecret } = env
+  if (!clientId || !clientSecret) return undefined
+  return { github: { clientId, clientSecret } }
 }
 
 export function resolveSessionCookieName(baseUrl: string): string {

@@ -6,8 +6,11 @@ import { db } from '../database/database.client.js'
 import {
   resolveAuthRateLimitOptions,
   resolveDefaultCookieAttributes,
+  resolveGithubProvider,
   resolveTrustedOrigins,
 } from './auth-config.js'
+
+const socialProviders = resolveGithubProvider(env)
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -20,6 +23,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  ...(socialProviders ? { socialProviders } : {}),
   rateLimit: resolveAuthRateLimitOptions(),
   advanced: {
     defaultCookieAttributes: resolveDefaultCookieAttributes(env.BETTER_AUTH_URL),

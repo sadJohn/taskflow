@@ -22,6 +22,9 @@ export const envSchema = z.object({
   DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
+  // GitHub OAuth 可选：两者同时配置时才启用 GitHub 登录，不阻断未配置时的启动
+  GITHUB_CLIENT_ID: optionalString(),
+  GITHUB_CLIENT_SECRET: optionalString(),
   REDIS_URL: z.url().optional(),
   // 允许的跨域来源，逗号分隔；留空时开发环境放行所有、生产环境默认关闭跨域
   CORS_ORIGINS: corsOriginsSchema,

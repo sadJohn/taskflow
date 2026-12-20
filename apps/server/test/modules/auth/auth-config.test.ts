@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AUTH_CHANGE_PASSWORD_RATE_LIMIT,
   AUTH_SIGN_IN_RATE_LIMIT,
   AUTH_SIGN_UP_RATE_LIMIT,
+  AUTH_SOCIAL_SIGN_IN_RATE_LIMIT,
   buildExpiredSessionCookie,
   resolveAuthRateLimitOptions,
   resolveDefaultCookieAttributes,
+  resolveGithubProvider,
   resolveTrustedOrigins,
 } from '../../../src/modules/auth/auth-config.js'
 
@@ -76,9 +79,13 @@ describe('resolveAuthRateLimitOptions', () => {
     expect(options.customRules).toEqual({
       '/sign-in/email': { window: 60, max: 5 },
       '/sign-up/email': { window: 60, max: 3 },
+      '/change-password': { window: 60, max: 5 },
+      '/sign-in/social': { window: 60, max: 10 },
     })
     expect(AUTH_SIGN_IN_RATE_LIMIT).toEqual({ window: 60, max: 5 })
     expect(AUTH_SIGN_UP_RATE_LIMIT).toEqual({ window: 60, max: 3 })
+    expect(AUTH_CHANGE_PASSWORD_RATE_LIMIT).toEqual({ window: 60, max: 5 })
+    expect(AUTH_SOCIAL_SIGN_IN_RATE_LIMIT).toEqual({ window: 60, max: 10 })
   })
 
   it('每次调用返回独立对象，避免调用方修改污染后续配置', () => {
@@ -86,5 +93,21 @@ describe('resolveAuthRateLimitOptions', () => {
     const second = resolveAuthRateLimitOptions()
     expect(first).not.toBe(second)
     expect(first.customRules).not.toBe(second.customRules)
+  })
+})
+
+describe('resolveGithubProvider', () => {
+  it('同时配置 clientId 与 clientSecret 时返回 github provider', () => {
+    expect(
+      resolveGithubProvider({ GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 'secret' }),
+    ).toEqual({
+      github: { clientId: 'id', clientSecret: 'secret' },
+    })
+  })
+
+  it('缺少任一配置时返回 undefined', () => {
+    expect(resolveGithubProvider({ GITHUB_CLIENT_ID: 'id' })).toBeUndefined()
+    expect(resolveGithubProvider({ GITHUB_CLIENT_SECRET: 'secret' })).toBeUndefined()
+    expect(resolveGithubProvider({})).toBeUndefined()
   })
 })
