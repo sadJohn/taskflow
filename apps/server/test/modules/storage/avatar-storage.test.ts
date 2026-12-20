@@ -47,4 +47,10 @@ describe('avatar-storage', () => {
     )
     expect(toPublicImageUrl('avatars/u1/a.webp', undefined)).toBeNull()
   })
+
+  it('外部头像绝对地址原样返回', () => {
+    const githubUrl = 'https://avatars.githubusercontent.com/u/1?v=4'
+    expect(toPublicImageUrl(githubUrl, 'http://localhost:9000/taskflow-media')).toBe(githubUrl)
+    expect(toPublicImageUrl(githubUrl, undefined)).toBe(githubUrl)
+  })
 })

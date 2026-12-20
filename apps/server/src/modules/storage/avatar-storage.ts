@@ -47,11 +47,23 @@ export function isOwnedAvatarKey(userId: string, objectKey: string): boolean {
   )
 }
 
+const EXTERNAL_IMAGE_URL_PATTERN = /^https?:\/\//i
+
+export function isExternalImageUrl(value: string): boolean {
+  return EXTERNAL_IMAGE_URL_PATTERN.test(value)
+}
+
+/**
+ * 兼容两类头像值：OAuth 登录写入的外部绝对地址直接返回；
+ * 本地上传的对象 key 拼接公共访问地址。
+ */
 export function toPublicImageUrl(
   objectKey: string | null,
   publicUrl: string | undefined,
 ): string | null {
-  if (!objectKey || !publicUrl) return null
+  if (!objectKey) return null
+  if (isExternalImageUrl(objectKey)) return objectKey
+  if (!publicUrl) return null
   return `${publicUrl.replace(/\/+$/, '')}/${objectKey.replace(/^\/+/, '')}`
 }
 

@@ -127,10 +127,21 @@ describe('StorageService', () => {
     await expect(service.tryDeleteObject('avatars/u1/a.webp')).resolves.toBeUndefined()
   })
 
+  it('tryDeleteObject 跳过外部头像 URL，不发送 S3 请求', async () => {
+    const service = createService()
+    await expect(
+      service.tryDeleteObject('https://avatars.githubusercontent.com/u/1?v=4'),
+    ).resolves.toBeUndefined()
+    expect(sendSpy).not.toHaveBeenCalled()
+  })
+
   it('toPublicUrl 按公共访问地址拼接并处理空值', () => {
     const service = createService()
     expect(service.toPublicUrl('avatars/u1/a.webp')).toBe(
       'http://localhost:9000/taskflow-media/avatars/u1/a.webp',
+    )
+    expect(service.toPublicUrl('https://avatars.githubusercontent.com/u/1?v=4')).toBe(
+      'https://avatars.githubusercontent.com/u/1?v=4',
     )
     expect(service.toPublicUrl(null)).toBeNull()
   })

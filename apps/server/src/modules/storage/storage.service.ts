@@ -18,6 +18,7 @@ import { BusinessException } from '../../common/exceptions/business.exception.js
 import { ConfigService } from '../../config/config.service.js'
 import {
   buildAvatarObjectKey,
+  isExternalImageUrl,
   isOwnedAvatarKey,
   toPublicImageUrl,
   validateAvatarMetadata,
@@ -126,7 +127,8 @@ export class StorageService {
   }
 
   async tryDeleteObject(objectKey: string | null): Promise<void> {
-    if (!objectKey || !this.client || !this.bucket) return
+    // OAuth 头像的 image 字段是外部 URL，不属于对象存储，跳过删除
+    if (!objectKey || !this.client || !this.bucket || isExternalImageUrl(objectKey)) return
     try {
       await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: objectKey }))
     } catch (error) {
