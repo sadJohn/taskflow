@@ -13,6 +13,7 @@ import { MeController } from './modules/me/me.controller.js'
 import { NotificationsModule } from './modules/notifications/notifications.module.js'
 import { NotificationQueueModule } from './modules/notifications/queue/notification-queue.module.js'
 import { ProjectModule } from './modules/projects/project.module.js'
+import { RealtimeModule } from './modules/realtime/realtime.module.js'
 import { RedisModule } from './modules/redis/redis.module.js'
 import { ScheduleQueueModule } from './modules/schedules/schedule-queue.module.js'
 import { TaskModule } from './modules/tasks/task.module.js'
@@ -30,6 +31,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
     ProjectModule,
     CommentModule,
     NotificationsModule,
+    RealtimeModule,
   ],
   controllers: [AppController, MeController],
   providers: [

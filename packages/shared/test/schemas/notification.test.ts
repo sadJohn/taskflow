@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   markAllReadResultSchema,
+  NOTIFICATION_REALTIME_EVENT,
   notificationDtoSchema,
   notificationJobPayloadSchema,
   notificationListQuerySchema,
@@ -45,6 +46,12 @@ describe('通知响应契约', () => {
     expect(unreadCountSchema.parse({ count: 3 }).count).toBe(3)
     expect(markAllReadResultSchema.parse({ updated: 0 }).updated).toBe(0)
     expect(unreadCountSchema.safeParse({ count: -1 }).success).toBe(false)
+  })
+})
+
+describe('NOTIFICATION_REALTIME_EVENT', () => {
+  it('前后端共享的通知推送事件名保持为 notification:new', () => {
+    expect(NOTIFICATION_REALTIME_EVENT).toBe('notification:new')
   })
 })
 

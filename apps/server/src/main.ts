@@ -6,6 +6,7 @@ import { toNodeHandler } from 'better-auth/node'
 import { AppModule } from './app.module.js'
 import { registerGlobalMiddleware } from './common/middleware/register-global-middleware.js'
 import { REQUEST_ID_HEADER } from './common/middleware/request-id.middleware.js'
+import { resolveAllowedCorsOrigin } from './config/cors.js'
 import { env } from './config/env.js'
 import { auth } from './modules/auth/auth.js'
 
@@ -20,7 +21,7 @@ async function bootstrap(): Promise<void> {
   registerGlobalMiddleware(app)
   // 跨域来源来自 CORS_ORIGINS；留空时开发放行所有、生产默认关闭
   app.enableCors({
-    origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : env.NODE_ENV !== 'production',
+    origin: resolveAllowedCorsOrigin({ corsOrigins: env.CORS_ORIGINS, nodeEnv: env.NODE_ENV }),
     credentials: true,
     exposedHeaders: [REQUEST_ID_HEADER, 'Retry-After'],
     allowedHeaders: ['Content-Type', 'Authorization', REQUEST_ID_HEADER, IDEMPOTENCY_KEY_HEADER],
