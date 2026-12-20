@@ -12,6 +12,7 @@ import {
   DAILY_SUMMARY_TZ,
   DUE_TASK_SCAN_INTERVAL_MS,
   IDEMPOTENCY_CLEANUP_PATTERN,
+  OUTBOX_RELAY_INTERVAL_MS,
   SCHEDULE_JOB_NAMES,
   SCHEDULE_PRODUCER_QUEUE,
   SCHEDULER_IDS,
@@ -44,6 +45,11 @@ export class JobSchedulerService implements OnApplicationBootstrap, OnModuleDest
         SCHEDULER_IDS.IdempotencyCleanup,
         { pattern: IDEMPOTENCY_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
         { name: SCHEDULE_JOB_NAMES.IdempotencyCleanup, opts: DEFAULT_JOB_OPTIONS },
+      )
+      await this.queue.upsertJobScheduler(
+        SCHEDULER_IDS.OutboxRelay,
+        { every: OUTBOX_RELAY_INTERVAL_MS },
+        { name: SCHEDULE_JOB_NAMES.OutboxRelay, opts: DEFAULT_JOB_OPTIONS },
       )
       this.logger.log('定时任务调度器已注册')
     } catch (error) {

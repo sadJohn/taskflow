@@ -21,7 +21,7 @@ import {
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import { IdempotencyRepository } from '../../src/modules/idempotency/idempotency.repository.js'
 import { IdempotencyService } from '../../src/modules/idempotency/idempotency.service.js'
-import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
+import type { NotificationOutboxService } from '../../src/modules/notifications/outbox/notification-outbox.service.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
@@ -55,7 +55,10 @@ const projectService = new ProjectService(
   new DatabaseTransactionService(db),
   idempotencyService,
 )
-const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
+const outbox = {
+  stage: async () => 'outbox-id',
+  publish: async () => undefined,
+} as unknown as NotificationOutboxService
 const taskService = new TaskService(
   new TaskRepository(db),
   projectService,
@@ -63,7 +66,7 @@ const taskService = new TaskService(
   taskCache,
   new DatabaseTransactionService(db),
   idempotencyService,
-  notificationEnqueuer,
+  outbox,
 )
 
 beforeAll(async () => {
@@ -293,7 +296,7 @@ describe('任务缓存写路径一致性集成', () => {
       disabledTaskCache,
       new DatabaseTransactionService(db),
       idempotencyService,
-      notificationEnqueuer,
+      outbox,
     )
 
     const task = await disabledTaskService.create(

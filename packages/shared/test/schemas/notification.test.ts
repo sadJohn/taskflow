@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   markAllReadResultSchema,
   notificationDtoSchema,
+  notificationJobPayloadSchema,
   notificationListQuerySchema,
   unreadCountSchema,
 } from '../../src/schemas/notification.js'
@@ -44,5 +45,28 @@ describe('通知响应契约', () => {
     expect(unreadCountSchema.parse({ count: 3 }).count).toBe(3)
     expect(markAllReadResultSchema.parse({ updated: 0 }).updated).toBe(0)
     expect(unreadCountSchema.safeParse({ count: -1 }).success).toBe(false)
+  })
+})
+
+describe('notificationJobPayloadSchema', () => {
+  const payload = {
+    recipientId: 'u2',
+    type: 'task_assigned',
+    taskId: 't1',
+    dedupeKey: 'task_assigned:t1:2026-12-19T10:00:00.000Z',
+    data: { taskId: 't1', title: '任务', actorId: 'u1' },
+  }
+
+  it('解析合法的通知作业负载', () => {
+    expect(notificationJobPayloadSchema.parse(payload)).toEqual(payload)
+    expect(notificationJobPayloadSchema.parse({ ...payload, taskId: null }).taskId).toBeNull()
+  })
+
+  it('拒绝缺少 recipientId 或非法 type 的负载', () => {
+    const { recipientId: _omitted, ...missingRecipient } = payload
+    expect(notificationJobPayloadSchema.safeParse(missingRecipient).success).toBe(false)
+    expect(
+      notificationJobPayloadSchema.safeParse({ ...payload, type: 'unknown_type' }).success,
+    ).toBe(false)
   })
 })

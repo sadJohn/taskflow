@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common'
+import type { NotificationJobPayload } from '@repo/shared'
 import type { Queue } from 'bullmq'
 import { DEFAULT_JOB_OPTIONS } from '../../jobs/jobs.constants.js'
 import type { NotificationEnqueuer } from './notification-enqueuer.js'
-import type { NotificationJobPayload } from './notification-job.schema.js'
 import {
   NOTIFICATION_JOB_NAMES,
   NOTIFICATION_PRODUCER_QUEUE,
@@ -24,7 +24,7 @@ export class NotificationQueueService implements NotificationEnqueuer, OnModuleD
       await this.queue.add(NOTIFICATION_JOB_NAMES.SendNotification, payload, DEFAULT_JOB_OPTIONS)
       return true
     } catch (error) {
-      // 入队失败不能阻断业务主流程；消息丢失风险由 P6.5 评估 Outbox 兜底
+      // 入队失败不能阻断业务主流程；事务型事件的可靠投递由 Outbox 即时发布与定时 relay 重试保障
       this.logger.warn(
         `通知入队失败 (${payload.type}, recipient=${payload.recipientId}): ${
           error instanceof Error ? error.message : String(error)

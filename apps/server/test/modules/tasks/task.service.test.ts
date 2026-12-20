@@ -16,7 +16,7 @@ import type {
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
 import type { IdempotencyService } from '../../../src/modules/idempotency/idempotency.service.js'
-import type { NotificationEnqueuer } from '../../../src/modules/notifications/queue/notification-enqueuer.js'
+import type { NotificationOutboxService } from '../../../src/modules/notifications/outbox/notification-outbox.service.js'
 import type { ProjectService } from '../../../src/modules/projects/project.service.js'
 import type {
   CreateTaskRecord,
@@ -41,7 +41,8 @@ const {
   readDetailMock,
   readListMock,
   invalidateUsersMock,
-  enqueueMock,
+  stageMock,
+  publishMock,
 } = vi.hoisted(() => ({
   createMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
@@ -57,7 +58,8 @@ const {
   readDetailMock: vi.fn(),
   readListMock: vi.fn(),
   invalidateUsersMock: vi.fn(),
-  enqueueMock: vi.fn(),
+  stageMock: vi.fn(),
+  publishMock: vi.fn(),
 }))
 const repository = {
   create: createMock,
@@ -82,7 +84,7 @@ const taskCache = {
   invalidateUsers: invalidateUsersMock,
 } as unknown as TaskCacheService
 const idempotency = {} as unknown as IdempotencyService
-const notificationEnqueuer = { enqueue: enqueueMock } as unknown as NotificationEnqueuer
+const outbox = { stage: stageMock, publish: publishMock } as unknown as NotificationOutboxService
 const tx = { id: 'tx' } as unknown as DbTransaction
 const transactions = {
   run: vi.fn(async (fn: (t: DbTransaction) => Promise<unknown>) => fn(tx)),
@@ -94,7 +96,7 @@ const service = new TaskService(
   taskCache,
   transactions,
   idempotency,
-  notificationEnqueuer,
+  outbox,
 )
 
 beforeEach(() => {
@@ -102,8 +104,10 @@ beforeEach(() => {
   readListMock.mockReset()
   invalidateUsersMock.mockReset()
   listMemberIdsMock.mockReset()
-  enqueueMock.mockReset()
-  enqueueMock.mockResolvedValue(true)
+  stageMock.mockReset()
+  publishMock.mockReset()
+  stageMock.mockResolvedValue('outbox-1')
+  publishMock.mockResolvedValue(undefined)
   vi.mocked(transactions.run).mockReset()
   vi.mocked(transactions.run).mockImplementation(async (fn) => fn(tx))
   readListMock.mockImplementation(async (_userId, _query, loader) => loader())
@@ -637,7 +641,8 @@ describe('TaskService.update', () => {
     })
     expect(updateAccessibleMock).not.toHaveBeenCalled()
     expect(activityCreateMock).not.toHaveBeenCalled()
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(publishMock).not.toHaveBeenCalled()
   })
 
   it('改状态时任务不存在或无权访问抛出 404 且不调用更新', async () => {
@@ -686,7 +691,8 @@ describe('TaskService.update', () => {
     })
     expect(updateAccessibleMock).not.toHaveBeenCalled()
     expect(activityCreateMock).not.toHaveBeenCalled()
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(publishMock).not.toHaveBeenCalled()
   })
 
   it('仅改 projectId 时自动清空原负责人且不校验原负责人', async () => {
@@ -916,11 +922,13 @@ describe('TaskService 通知触发', () => {
     assertMemberMock.mockReset()
     isMemberMock.mockReset()
     activityCreateMock.mockReset()
-    enqueueMock.mockReset()
-    enqueueMock.mockResolvedValue(true)
+    stageMock.mockReset()
+    publishMock.mockReset()
+    stageMock.mockResolvedValue('outbox-1')
+    publishMock.mockResolvedValue(undefined)
   })
 
-  it('create 分配项目任务给他人时入队 task_assigned', async () => {
+  it('create 分配项目任务给他人时在事务内暂存 task_assigned 并在提交后发布', async () => {
     assertMemberMock.mockResolvedValue('owner')
     isMemberMock.mockResolvedValue(true)
     createMock.mockImplementation(async (record: CreateTaskRecord) => ({ ...baseRow, ...record }))
@@ -933,17 +941,18 @@ describe('TaskService 通知触发', () => {
       assigneeId: 'u2',
     })
 
-    expect(enqueueMock).toHaveBeenCalledTimes(1)
-    expect(enqueueMock).toHaveBeenCalledWith({
+    expect(stageMock).toHaveBeenCalledTimes(1)
+    expect(stageMock).toHaveBeenCalledWith(tx, {
       recipientId: 'u2',
       type: 'task_assigned',
       taskId: dto.id,
       dedupeKey: `task_assigned:${dto.id}:${baseRow.updatedAt.toISOString()}`,
       data: { taskId: dto.id, title: '写计划', actorId: 'u1' },
     })
+    expect(publishMock).toHaveBeenCalledWith(['outbox-1'])
   })
 
-  it('create 未分配或负责人为创建者自身时不入队', async () => {
+  it('create 未分配或负责人为创建者自身时不暂存通知，提交后以空列表发布', async () => {
     assertMemberMock.mockResolvedValue('owner')
     isMemberMock.mockResolvedValue(true)
     createMock.mockImplementation(async (record: CreateTaskRecord) => ({ ...baseRow, ...record }))
@@ -955,18 +964,21 @@ describe('TaskService 通知触发', () => {
       projectId: 'p1',
       assigneeId: 'u1',
     })
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(publishMock).toHaveBeenCalledWith([])
 
+    publishMock.mockClear()
     await service.create('u1', {
       title: '未分配任务',
       status: 'todo',
       priority: 'medium',
       projectId: 'p1',
     })
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(publishMock).toHaveBeenCalledWith([])
   })
 
-  it('update 仅在新负责人非空、发生变化且非操作者时入队 task_assigned', async () => {
+  it('update 仅在新负责人非空、发生变化且非操作者时暂存并发布 task_assigned', async () => {
     const current = { ...baseRow, projectId: 'p1', assigneeId: null }
     findAccessibleByIdForUpdateMock.mockResolvedValue(current)
     isMemberMock.mockResolvedValue(true)
@@ -979,48 +991,29 @@ describe('TaskService 通知触发', () => {
     )
 
     const dto = await service.update('u1', 't1', { assigneeId: 'u2' })
-    expect(enqueueMock).toHaveBeenCalledTimes(1)
-    expect(enqueueMock).toHaveBeenCalledWith({
+    expect(stageMock).toHaveBeenCalledTimes(1)
+    expect(stageMock).toHaveBeenCalledWith(tx, {
       recipientId: 'u2',
       type: 'task_assigned',
       taskId: 't1',
       dedupeKey: `task_assigned:t1:${dto.updatedAt}`,
       data: { taskId: 't1', title: baseRow.title, actorId: 'u1' },
     })
+    expect(publishMock).toHaveBeenCalledWith(['outbox-1'])
 
-    enqueueMock.mockClear()
+    stageMock.mockClear()
+    publishMock.mockClear()
     findAccessibleByIdForUpdateMock.mockResolvedValue({ ...current, assigneeId: 'u2' })
     await service.update('u1', 't1', { assigneeId: 'u2' })
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(publishMock).toHaveBeenCalledWith([])
 
     await service.update('u1', 't1', { assigneeId: null })
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(stageMock).not.toHaveBeenCalled()
 
     findAccessibleByIdForUpdateMock.mockResolvedValue(current)
     await service.update('u1', 't1', { assigneeId: 'u1' })
-    expect(enqueueMock).not.toHaveBeenCalled()
-  })
-
-  it('入队返回 false 时 update 仍返回更新后的 DTO', async () => {
-    findAccessibleByIdForUpdateMock.mockResolvedValue({
-      ...baseRow,
-      projectId: 'p1',
-      assigneeId: null,
-    })
-    isMemberMock.mockResolvedValue(true)
-    updateAccessibleMock.mockImplementation(
-      async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
-        ...baseRow,
-        projectId: 'p1',
-        ...patch,
-      }),
-    )
-    enqueueMock.mockResolvedValue(false)
-
-    await expect(service.update('u1', 't1', { assigneeId: 'u2' })).resolves.toMatchObject({
-      id: 't1',
-      assigneeId: 'u2',
-    })
+    expect(stageMock).not.toHaveBeenCalled()
   })
 })
 
@@ -1150,8 +1143,10 @@ describe('TaskService 事务边界', () => {
     activityCreateMock.mockReset()
     invalidateUsersMock.mockReset()
     invalidateUsersMock.mockResolvedValue(undefined)
-    enqueueMock.mockReset()
-    enqueueMock.mockResolvedValue(true)
+    stageMock.mockReset()
+    publishMock.mockReset()
+    stageMock.mockResolvedValue('outbox-1')
+    publishMock.mockResolvedValue(undefined)
   })
 
   it('create / update / remove 的业务写入与活动写入共享同一事务执行器', async () => {
@@ -1175,7 +1170,7 @@ describe('TaskService 事务边界', () => {
     expect(activityCreateMock.mock.calls[0]?.[1]).toBe(tx)
   })
 
-  it('事务内活动写入失败时不执行缓存失效与通知入队', async () => {
+  it('事务内活动写入失败时不执行缓存失效与 Outbox 暂存、发布', async () => {
     assertMemberMock.mockResolvedValue('owner')
     isMemberMock.mockResolvedValue(true)
     createMock.mockImplementation(async (record: CreateTaskRecord) => ({ ...baseRow, ...record }))
@@ -1191,7 +1186,8 @@ describe('TaskService 事务边界', () => {
       }),
     ).rejects.toThrow('activity failed')
     expect(invalidateUsersMock).not.toHaveBeenCalled()
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(publishMock).not.toHaveBeenCalled()
 
     findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
     isMemberMock.mockResolvedValue(true)
@@ -1202,10 +1198,11 @@ describe('TaskService 事务边界', () => {
       'activity failed',
     )
     expect(invalidateUsersMock).not.toHaveBeenCalled()
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(publishMock).not.toHaveBeenCalled()
   })
 
-  it('外部副作用在事务完成后才执行', async () => {
+  it('Outbox 暂存在事务内执行，缓存失效与发布在事务完成后才执行', async () => {
     let release!: () => void
     const gate = new Promise<void>((resolve) => {
       release = resolve
@@ -1227,13 +1224,14 @@ describe('TaskService 事务边界', () => {
       assigneeId: 'u2',
     })
     await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(stageMock).toHaveBeenCalledTimes(1)
     expect(invalidateUsersMock).not.toHaveBeenCalled()
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(publishMock).not.toHaveBeenCalled()
 
     release()
     await expect(promise).resolves.toMatchObject({ title: '延迟提交' })
     expect(invalidateUsersMock).toHaveBeenCalledTimes(1)
-    expect(enqueueMock).toHaveBeenCalledTimes(1)
+    expect(publishMock).toHaveBeenCalledTimes(1)
   })
 
   it('非法状态流转不写活动与不触发副作用', async () => {
@@ -1245,6 +1243,7 @@ describe('TaskService 事务边界', () => {
     expect(updateAccessibleMock).not.toHaveBeenCalled()
     expect(activityCreateMock).not.toHaveBeenCalled()
     expect(invalidateUsersMock).not.toHaveBeenCalled()
-    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(publishMock).not.toHaveBeenCalled()
   })
 })

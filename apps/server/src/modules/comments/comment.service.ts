@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 import {
   type CommentDto,
   type CommentListQuery,
@@ -9,10 +9,7 @@ import {
 import { uuidv7 } from 'uuidv7'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
-import {
-  NOTIFICATION_ENQUEUER,
-  type NotificationEnqueuer,
-} from '../notifications/queue/notification-enqueuer.js'
+import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service.js'
 import { TaskService } from '../tasks/task.service.js'
 import type { CommentWithAuthorRow } from './comment.repository.js'
 import { CommentRepository } from './comment.repository.js'
@@ -36,11 +33,12 @@ export class CommentService {
     private readonly repository: CommentRepository,
     private readonly activityRepository: ActivityRepository,
     private readonly transactions: DatabaseTransactionService,
-    @Inject(NOTIFICATION_ENQUEUER) private readonly notifications: NotificationEnqueuer,
+    private readonly outbox: NotificationOutboxService,
   ) {}
 
   async create(userId: string, taskId: string, input: CreateCommentInput): Promise<CommentDto> {
     const task = await this.taskService.get(userId, taskId)
+    const outboxIds: string[] = []
     const row = await this.transactions.run(async (tx) => {
       const created = await this.repository.create(
         {
@@ -70,26 +68,28 @@ export class CommentService {
         },
         tx,
       )
+      // Outbox 与评论、活动同事务写入；提交后再发布，避免在事务中做外部网络请求
+      const recipients = new Set([task.userId, ...(task.assigneeId ? [task.assigneeId] : [])])
+      recipients.delete(userId)
+      for (const recipientId of recipients) {
+        const outboxId = await this.outbox.stage(tx, {
+          recipientId,
+          type: 'task_commented',
+          taskId: task.id,
+          dedupeKey: `task_commented:${row.id}`,
+          data: {
+            taskId: task.id,
+            title: task.title,
+            commentId: row.id,
+            actorId: userId,
+          },
+        })
+        outboxIds.push(outboxId)
+      }
       return row
     })
 
-    // 事务提交后再执行通知入队，避免在事务中做网络请求
-    const recipients = new Set([task.userId, ...(task.assigneeId ? [task.assigneeId] : [])])
-    recipients.delete(userId)
-    for (const recipientId of recipients) {
-      await this.notifications.enqueue({
-        recipientId,
-        type: 'task_commented',
-        taskId: task.id,
-        dedupeKey: `task_commented:${row.id}`,
-        data: {
-          taskId: task.id,
-          title: task.title,
-          commentId: row.id,
-          actorId: userId,
-        },
-      })
-    }
+    await this.outbox.publish(outboxIds)
     return toCommentDto(row)
   }
 

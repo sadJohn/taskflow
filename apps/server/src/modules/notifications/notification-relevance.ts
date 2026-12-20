@@ -1,5 +1,5 @@
+import type { NotificationJobPayload } from '@repo/shared'
 import type { NotificationTaskState } from './notification-job.repository.js'
-import type { NotificationJobPayload } from './queue/notification-job.schema.js'
 
 /**
  * 投递前校验通知是否仍然有效：通知可能在队列中重试、延迟，或扫描后任务已被修改。

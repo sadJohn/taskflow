@@ -7,6 +7,7 @@ import {
   DAILY_SUMMARY_TZ,
   DUE_TASK_SCAN_INTERVAL_MS,
   IDEMPOTENCY_CLEANUP_PATTERN,
+  OUTBOX_RELAY_INTERVAL_MS,
   SCHEDULE_JOB_NAMES,
   SCHEDULER_IDS,
 } from '../../../src/modules/schedules/schedule.constants.js'
@@ -24,11 +25,11 @@ beforeEach(() => {
 })
 
 describe('JobSchedulerService.onApplicationBootstrap', () => {
-  it('重复启动时以固定 id 覆盖注册三个调度器', async () => {
+  it('重复启动时以固定 id 覆盖注册四个调度器', async () => {
     await service.onApplicationBootstrap()
     await service.onApplicationBootstrap()
 
-    expect(upsertJobSchedulerMock).toHaveBeenCalledTimes(6)
+    expect(upsertJobSchedulerMock).toHaveBeenCalledTimes(8)
     expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
       1,
       SCHEDULER_IDS.DueTaskScan,
@@ -49,21 +50,33 @@ describe('JobSchedulerService.onApplicationBootstrap', () => {
     )
     expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
       4,
+      SCHEDULER_IDS.OutboxRelay,
+      { every: OUTBOX_RELAY_INTERVAL_MS },
+      { name: SCHEDULE_JOB_NAMES.OutboxRelay, opts: DEFAULT_JOB_OPTIONS },
+    )
+    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
+      5,
       SCHEDULER_IDS.DueTaskScan,
       { every: DUE_TASK_SCAN_INTERVAL_MS },
       { name: SCHEDULE_JOB_NAMES.DueTaskScan, opts: DEFAULT_JOB_OPTIONS },
     )
     expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      5,
+      6,
       SCHEDULER_IDS.DailySummary,
       { pattern: DAILY_SUMMARY_PATTERN, tz: DAILY_SUMMARY_TZ },
       { name: SCHEDULE_JOB_NAMES.DailySummary, opts: DEFAULT_JOB_OPTIONS },
     )
     expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      6,
+      7,
       SCHEDULER_IDS.IdempotencyCleanup,
       { pattern: IDEMPOTENCY_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
       { name: SCHEDULE_JOB_NAMES.IdempotencyCleanup, opts: DEFAULT_JOB_OPTIONS },
+    )
+    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
+      8,
+      SCHEDULER_IDS.OutboxRelay,
+      { every: OUTBOX_RELAY_INTERVAL_MS },
+      { name: SCHEDULE_JOB_NAMES.OutboxRelay, opts: DEFAULT_JOB_OPTIONS },
     )
   })
 

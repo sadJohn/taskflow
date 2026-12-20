@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { createDatabase, schema } from '@repo/db'
-import { createProjectSchema } from '@repo/shared'
+import { createProjectSchema, type NotificationJobPayload } from '@repo/shared'
 import { type Job, Queue, Worker } from 'bullmq'
 import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
@@ -19,8 +19,9 @@ import { DEFAULT_JOB_OPTIONS } from '../../src/modules/jobs/jobs.constants.js'
 import { NotificationRepository } from '../../src/modules/notifications/notification.repository.js'
 import { NotificationService } from '../../src/modules/notifications/notification.service.js'
 import { NotificationJobRepository } from '../../src/modules/notifications/notification-job.repository.js'
+import { NotificationOutboxRepository } from '../../src/modules/notifications/outbox/notification-outbox.repository.js'
+import { NotificationOutboxService } from '../../src/modules/notifications/outbox/notification-outbox.service.js'
 import { NotificationProcessor } from '../../src/modules/notifications/queue/notification.processor.js'
-import type { NotificationJobPayload } from '../../src/modules/notifications/queue/notification-job.schema.js'
 import {
   NOTIFICATION_JOB_NAMES,
   NOTIFICATION_QUEUE,
@@ -54,6 +55,10 @@ const notificationService = new NotificationService(notificationRepository)
 const notificationJobRepository = new NotificationJobRepository(db)
 const processor = new NotificationProcessor(notificationService, notificationJobRepository)
 const notificationQueueService = new NotificationQueueService(queue)
+const notificationOutboxService = new NotificationOutboxService(
+  new NotificationOutboxRepository(db),
+  notificationQueueService,
+)
 const disabledTaskCache = new TaskCacheService(
   new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
 )
@@ -76,14 +81,14 @@ const taskService = new TaskService(
   disabledTaskCache,
   new DatabaseTransactionService(db),
   idempotencyService,
-  notificationQueueService,
+  notificationOutboxService,
 )
 const commentService = new CommentService(
   taskService,
   new CommentRepository(db),
   activityRepository,
   new DatabaseTransactionService(db),
-  notificationQueueService,
+  notificationOutboxService,
 )
 
 let worker: Worker
@@ -108,7 +113,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE TABLE "notification", "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE "notification_outbox", "notification", "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
   )
   await db.insert(schema.user).values([
     { id: 'u1', name: 'User 1', email: 'u1@example.com' },

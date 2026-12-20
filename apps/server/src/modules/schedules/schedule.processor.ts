@@ -2,6 +2,7 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq'
 import { Logger } from '@nestjs/common'
 import { type Job, UnrecoverableError } from 'bullmq'
 import { withJobTimeout } from '../jobs/job-timeout.js'
+import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service.js'
 import { DailySummaryService } from './daily-summary.service.js'
 import { DueTaskScanService } from './due-task-scan.service.js'
 import { IdempotencyCleanupService } from './idempotency-cleanup.service.js'
@@ -19,6 +20,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly dueTaskScan: DueTaskScanService,
     private readonly dailySummary: DailySummaryService,
     private readonly idempotencyCleanup: IdempotencyCleanupService,
+    private readonly outbox: NotificationOutboxService,
   ) {
     super()
   }
@@ -41,6 +43,9 @@ export class ScheduleProcessor extends WorkerHost {
           SCHEDULED_JOB_TIMEOUT_MS,
           label,
         )
+        return
+      case SCHEDULE_JOB_NAMES.OutboxRelay:
+        await withJobTimeout(this.outbox.flushPending(), SCHEDULED_JOB_TIMEOUT_MS, label)
         return
       default:
         throw new UnrecoverableError(`未知定时作业名称: ${job.name}`)

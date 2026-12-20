@@ -1,3 +1,4 @@
+import type { NotificationJobPayload } from '@repo/shared'
 import type { Job } from 'bullmq'
 import { UnrecoverableError } from 'bullmq'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -5,7 +6,6 @@ import type { NotificationService } from '../../../src/modules/notifications/not
 import type { NotificationJobRepository } from '../../../src/modules/notifications/notification-job.repository.js'
 import { isNotificationRelevant } from '../../../src/modules/notifications/notification-relevance.js'
 import { NotificationProcessor } from '../../../src/modules/notifications/queue/notification.processor.js'
-import type { NotificationJobPayload } from '../../../src/modules/notifications/queue/notification-job.schema.js'
 
 const { createMock, findTaskStateMock } = vi.hoisted(() => ({
   createMock: vi.fn(),

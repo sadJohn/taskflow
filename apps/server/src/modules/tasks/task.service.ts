@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common'
+import { HttpStatus, Injectable, Logger } from '@nestjs/common'
 import type { DbExecutor } from '@repo/db'
 import {
   ACTIVITY_CHANGE_FIELDS,
@@ -22,10 +22,7 @@ import { ActivityRepository } from '../activities/activity.repository.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
-import {
-  NOTIFICATION_ENQUEUER,
-  type NotificationEnqueuer,
-} from '../notifications/queue/notification-enqueuer.js'
+import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service.js'
 import { ProjectService } from '../projects/project.service.js'
 import type { TaskRow, UpdateTaskRecord } from './task.repository.js'
 import { TaskRepository } from './task.repository.js'
@@ -92,12 +89,16 @@ export class TaskService {
     private readonly taskCache: TaskCacheService,
     private readonly transactions: DatabaseTransactionService,
     private readonly idempotency: IdempotencyService,
-    @Inject(NOTIFICATION_ENQUEUER) private readonly notifications: NotificationEnqueuer,
+    private readonly outbox: NotificationOutboxService,
   ) {}
 
-  private async enqueueTaskAssignedNotification(actorId: string, task: TaskDto): Promise<void> {
-    if (task.assigneeId === null || task.assigneeId === actorId) return
-    await this.notifications.enqueue({
+  private async stageTaskAssigned(
+    tx: DbExecutor,
+    actorId: string,
+    task: TaskDto,
+  ): Promise<string | null> {
+    if (task.assigneeId === null || task.assigneeId === actorId) return null
+    return this.outbox.stage(tx, {
       recipientId: task.assigneeId,
       type: 'task_assigned',
       taskId: task.id,
@@ -127,6 +128,7 @@ export class TaskService {
   }
 
   async create(userId: string, input: CreateTaskInput, idempotencyKey?: string): Promise<TaskDto> {
+    const outboxIds: string[] = []
     const createInTx = async (tx: DbExecutor): Promise<TaskDto> => {
       const projectId = input.projectId ?? null
       const assigneeId = input.assigneeId ?? null
@@ -159,7 +161,10 @@ export class TaskService {
         },
         tx,
       )
-      return toTaskDto(created)
+      const dto = toTaskDto(created)
+      const outboxId = await this.stageTaskAssigned(tx, userId, dto)
+      if (outboxId !== null) outboxIds.push(outboxId)
+      return dto
     }
 
     let dto: TaskDto
@@ -178,7 +183,7 @@ export class TaskService {
       dto = await this.transactions.run(createInTx)
     }
     await this.invalidateTaskCaches([userId], [dto.projectId])
-    await this.enqueueTaskAssignedNotification(userId, dto)
+    await this.outbox.publish(outboxIds)
     return dto
   }
 
@@ -238,6 +243,7 @@ export class TaskService {
   }
 
   async update(userId: string, id: string, input: UpdateTaskInput): Promise<TaskDto> {
+    const outboxIds: string[] = []
     const { current, row } = await this.transactions.run(async (tx) => {
       // 先锁定任务行，串行化同一任务的并发更新；后续校验基于锁后最新状态
       const current = await this.repository.findAccessibleByIdForUpdate(id, userId, tx)
@@ -285,13 +291,15 @@ export class TaskService {
           tx,
         )
       }
+      if (row.assigneeId !== current.assigneeId) {
+        const outboxId = await this.stageTaskAssigned(tx, userId, toTaskDto(row))
+        if (outboxId !== null) outboxIds.push(outboxId)
+      }
       return { current, row }
     })
     const dto = toTaskDto(row)
     await this.invalidateTaskCaches([userId, current.userId], [current.projectId, row.projectId])
-    if (row.assigneeId !== current.assigneeId) {
-      await this.enqueueTaskAssignedNotification(userId, dto)
-    }
+    await this.outbox.publish(outboxIds)
     return dto
   }
 

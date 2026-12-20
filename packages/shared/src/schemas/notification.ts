@@ -36,6 +36,14 @@ export const notificationDtoSchema = z.object({
   createdAt: z.iso.datetime(),
 })
 
+export const notificationJobPayloadSchema = z.object({
+  recipientId: z.string().min(1),
+  type: notificationTypeSchema,
+  taskId: z.string().min(1).nullable(),
+  dedupeKey: z.string().min(1).max(200),
+  data: notificationDataSchema,
+})
+
 export const notificationListQuerySchema = paginationQuerySchema.extend({
   // query string 只接受 "true" / "false"；用 z.coerce.boolean 会把 "false" 误判为 true
   unreadOnly: z
@@ -56,6 +64,7 @@ export type NotificationType = z.infer<typeof notificationTypeSchema>
 export type NotificationSummary = z.infer<typeof notificationSummarySchema>
 export type NotificationData = z.infer<typeof notificationDataSchema>
 export type NotificationDto = z.infer<typeof notificationDtoSchema>
+export type NotificationJobPayload = z.infer<typeof notificationJobPayloadSchema>
 export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>
 export type UnreadCountDto = z.infer<typeof unreadCountSchema>
 export type MarkAllReadResultDto = z.infer<typeof markAllReadResultSchema>

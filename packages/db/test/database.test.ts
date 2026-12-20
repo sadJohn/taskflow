@@ -84,6 +84,7 @@ describe('PostgreSQL 基础能力', () => {
       'comment',
       'idempotency_key',
       'notification',
+      'notification_outbox',
       'project',
       'project_member',
       'session',
@@ -102,7 +103,8 @@ describe('PostgreSQL 基础能力', () => {
     expect(migrationNames).toContain('20261220043124_heavy_old_lace')
     expect(migrationNames).toContain('20261220062414_tense_blink')
     expect(migrationNames).toContain('20261220085717_overjoyed_risque')
-    expect(migrationNames).toHaveLength(9)
+    expect(migrationNames).toContain('20261220130722_fresh_gressill')
+    expect(migrationNames).toHaveLength(10)
   })
 
   it('重复执行迁移幂等且保留已有数据', async () => {

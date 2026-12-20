@@ -1,22 +1,26 @@
 import type { Job } from 'bullmq'
 import { UnrecoverableError } from 'bullmq'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { NotificationOutboxService } from '../../../src/modules/notifications/outbox/notification-outbox.service.js'
 import type { DailySummaryService } from '../../../src/modules/schedules/daily-summary.service.js'
 import type { DueTaskScanService } from '../../../src/modules/schedules/due-task-scan.service.js'
 import type { IdempotencyCleanupService } from '../../../src/modules/schedules/idempotency-cleanup.service.js'
 import { SCHEDULE_JOB_NAMES } from '../../../src/modules/schedules/schedule.constants.js'
 import { ScheduleProcessor } from '../../../src/modules/schedules/schedule.processor.js'
 
-const { dueTaskScanRunMock, dailySummaryRunMock, idempotencyCleanupRunMock } = vi.hoisted(() => ({
-  dueTaskScanRunMock: vi.fn(),
-  dailySummaryRunMock: vi.fn(),
-  idempotencyCleanupRunMock: vi.fn(),
-}))
+const { dueTaskScanRunMock, dailySummaryRunMock, idempotencyCleanupRunMock, flushPendingMock } =
+  vi.hoisted(() => ({
+    dueTaskScanRunMock: vi.fn(),
+    dailySummaryRunMock: vi.fn(),
+    idempotencyCleanupRunMock: vi.fn(),
+    flushPendingMock: vi.fn(),
+  }))
 
 const processor = new ScheduleProcessor(
   { run: dueTaskScanRunMock } as unknown as DueTaskScanService,
   { run: dailySummaryRunMock } as unknown as DailySummaryService,
   { run: idempotencyCleanupRunMock } as unknown as IdempotencyCleanupService,
+  { flushPending: flushPendingMock } as unknown as NotificationOutboxService,
 )
 const jobOf = (name: string): Job =>
   ({
@@ -30,9 +34,11 @@ beforeEach(() => {
   dueTaskScanRunMock.mockReset()
   dailySummaryRunMock.mockReset()
   idempotencyCleanupRunMock.mockReset()
+  flushPendingMock.mockReset()
   dueTaskScanRunMock.mockResolvedValue({ scanned: 0, enqueued: 0 })
   dailySummaryRunMock.mockResolvedValue({ users: 0, enqueued: 0 })
   idempotencyCleanupRunMock.mockResolvedValue({ deleted: 0 })
+  flushPendingMock.mockResolvedValue({ published: 0, failed: 0 })
 })
 
 describe('ScheduleProcessor.process', () => {
@@ -60,6 +66,14 @@ describe('ScheduleProcessor.process', () => {
     expect(idempotencyCleanupRunMock.mock.calls[0]?.[0]).toBeInstanceOf(Date)
     expect(dueTaskScanRunMock).not.toHaveBeenCalled()
     expect(dailySummaryRunMock).not.toHaveBeenCalled()
+  })
+
+  it('outbox-relay 调用 flushPending 补发待发布事件一次', async () => {
+    await expect(processor.process(jobOf(SCHEDULE_JOB_NAMES.OutboxRelay))).resolves.toBeUndefined()
+    expect(flushPendingMock).toHaveBeenCalledTimes(1)
+    expect(dueTaskScanRunMock).not.toHaveBeenCalled()
+    expect(dailySummaryRunMock).not.toHaveBeenCalled()
+    expect(idempotencyCleanupRunMock).not.toHaveBeenCalled()
   })
 
   it('未知作业名称抛 UnrecoverableError', async () => {

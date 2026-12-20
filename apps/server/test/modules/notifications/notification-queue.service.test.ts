@@ -1,8 +1,8 @@
+import type { NotificationJobPayload } from '@repo/shared'
 import type { Queue } from 'bullmq'
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_JOB_OPTIONS } from '../../../src/modules/jobs/jobs.constants.js'
 import { disabledNotificationEnqueuer } from '../../../src/modules/notifications/queue/notification-enqueuer.js'
-import type { NotificationJobPayload } from '../../../src/modules/notifications/queue/notification-job.schema.js'
 import { NOTIFICATION_JOB_NAMES } from '../../../src/modules/notifications/queue/notification-queue.constants.js'
 import { NotificationQueueService } from '../../../src/modules/notifications/queue/notification-queue.service.js'
 

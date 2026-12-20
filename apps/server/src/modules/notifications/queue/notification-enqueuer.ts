@@ -1,4 +1,4 @@
-import type { NotificationJobPayload } from './notification-job.schema.js'
+import type { NotificationJobPayload } from '@repo/shared'
 
 export const NOTIFICATION_ENQUEUER = Symbol('NOTIFICATION_ENQUEUER')
 

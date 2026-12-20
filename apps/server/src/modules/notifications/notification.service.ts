@@ -4,6 +4,7 @@ import {
   type MarkAllReadResultDto,
   MessageKey,
   type NotificationDto,
+  type NotificationJobPayload,
   type NotificationListQuery,
   type Paginated,
   paginate,
@@ -13,7 +14,6 @@ import {
 import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { NotificationRepository, type NotificationRow } from './notification.repository.js'
-import type { NotificationJobPayload } from './queue/notification-job.schema.js'
 
 function toNotificationDto(row: NotificationRow): NotificationDto {
   return {

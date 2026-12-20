@@ -1,12 +1,12 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq'
 import { Logger } from '@nestjs/common'
+import { notificationJobPayloadSchema } from '@repo/shared'
 import { type Job, UnrecoverableError } from 'bullmq'
 import { withJobTimeout } from '../../jobs/job-timeout.js'
 import { JOB_TIMEOUT_MS } from '../../jobs/jobs.constants.js'
 import { NotificationService } from '../notification.service.js'
 import { NotificationJobRepository } from '../notification-job.repository.js'
 import { isNotificationRelevant } from '../notification-relevance.js'
-import { notificationJobPayloadSchema } from './notification-job.schema.js'
 import {
   NOTIFICATION_JOB_NAMES,
   NOTIFICATION_QUEUE,

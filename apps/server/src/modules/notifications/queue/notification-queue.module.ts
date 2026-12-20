@@ -4,6 +4,7 @@ import { Queue } from 'bullmq'
 import { env } from '../../../config/env.js'
 import { parseBullProducerConnection } from '../../jobs/bull-connection.js'
 import { NotificationsModule } from '../notifications.module.js'
+import { NotificationOutboxService } from '../outbox/notification-outbox.service.js'
 import { NotificationProcessor } from './notification.processor.js'
 import { disabledNotificationEnqueuer, NOTIFICATION_ENQUEUER } from './notification-enqueuer.js'
 import { NOTIFICATION_PRODUCER_QUEUE, NOTIFICATION_QUEUE } from './notification-queue.constants.js'
@@ -18,8 +19,12 @@ export class NotificationQueueModule {
       return {
         global: true,
         module: NotificationQueueModule,
-        providers: [{ provide: NOTIFICATION_ENQUEUER, useValue: disabledNotificationEnqueuer }],
-        exports: [NOTIFICATION_ENQUEUER],
+        imports: [NotificationsModule],
+        providers: [
+          NotificationOutboxService,
+          { provide: NOTIFICATION_ENQUEUER, useValue: disabledNotificationEnqueuer },
+        ],
+        exports: [NOTIFICATION_ENQUEUER, NotificationOutboxService],
       }
     }
 
@@ -37,9 +42,10 @@ export class NotificationQueueModule {
         },
         NotificationQueueService,
         NotificationProcessor,
+        NotificationOutboxService,
         { provide: NOTIFICATION_ENQUEUER, useExisting: NotificationQueueService },
       ],
-      exports: [NOTIFICATION_ENQUEUER],
+      exports: [NOTIFICATION_ENQUEUER, NotificationOutboxService],
     }
   }
 }

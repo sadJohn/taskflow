@@ -22,7 +22,7 @@ import { CommentService } from '../../src/modules/comments/comment.service.js'
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import { IdempotencyRepository } from '../../src/modules/idempotency/idempotency.repository.js'
 import { IdempotencyService } from '../../src/modules/idempotency/idempotency.service.js'
-import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
+import type { NotificationOutboxService } from '../../src/modules/notifications/outbox/notification-outbox.service.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
@@ -53,7 +53,10 @@ const projectService = new ProjectService(
   new DatabaseTransactionService(db),
   idempotencyService,
 )
-const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
+const outbox = {
+  stage: async () => 'outbox-id',
+  publish: async () => undefined,
+} as unknown as NotificationOutboxService
 const service = new TaskService(
   new TaskRepository(db),
   projectService,
@@ -61,14 +64,14 @@ const service = new TaskService(
   disabledTaskCache,
   new DatabaseTransactionService(db),
   idempotencyService,
-  notificationEnqueuer,
+  outbox,
 )
 const commentService = new CommentService(
   service,
   new CommentRepository(db),
   activityRepository,
   new DatabaseTransactionService(db),
-  notificationEnqueuer,
+  outbox,
 )
 
 beforeAll(async () => {
@@ -1079,8 +1082,9 @@ describe('TaskService 事务回滚集成', () => {
     } as unknown as ActivityRepository
   }
 
-  it('活动写入失败时事务回滚，任务与活动都不落库且不通知', async () => {
-    let enqueueCalls = 0
+  it('活动写入失败时事务回滚，任务与活动都不落库且不暂存、发布通知', async () => {
+    let stageCalls = 0
+    let publishCalls = 0
     const failingService = new TaskService(
       new TaskRepository(db),
       projectService,
@@ -1089,11 +1093,14 @@ describe('TaskService 事务回滚集成', () => {
       new DatabaseTransactionService(db),
       idempotencyService,
       {
-        enqueue: async () => {
-          enqueueCalls += 1
-          return true
+        stage: async () => {
+          stageCalls += 1
+          return 'outbox-id'
         },
-      } as unknown as NotificationEnqueuer,
+        publish: async () => {
+          publishCalls += 1
+        },
+      } as unknown as NotificationOutboxService,
     )
 
     await expect(
@@ -1102,7 +1109,8 @@ describe('TaskService 事务回滚集成', () => {
 
     expect(await db.select().from(schema.task)).toHaveLength(0)
     expect(await db.select().from(schema.activity)).toHaveLength(0)
-    expect(enqueueCalls).toBe(0)
+    expect(stageCalls).toBe(0)
+    expect(publishCalls).toBe(0)
   })
 
   it('更新时活动写入失败事务回滚，任务标题保持原值且无 task_updated 活动', async () => {
@@ -1118,7 +1126,7 @@ describe('TaskService 事务回滚集成', () => {
       disabledTaskCache,
       new DatabaseTransactionService(db),
       idempotencyService,
-      notificationEnqueuer,
+      outbox,
     )
 
     await expect(
@@ -1278,7 +1286,8 @@ describe('CommentService 事务回滚集成', () => {
       priority: 'medium',
       projectId: project.id,
     })
-    let enqueueCalls = 0
+    let stageCalls = 0
+    let publishCalls = 0
     const failingCommentActivity = {
       create: async () => {
         throw new Error('activity insert failed')
@@ -1292,11 +1301,14 @@ describe('CommentService 事务回滚集成', () => {
       failingCommentActivity,
       new DatabaseTransactionService(db),
       {
-        enqueue: async () => {
-          enqueueCalls += 1
-          return true
+        stage: async () => {
+          stageCalls += 1
+          return 'outbox-id'
         },
-      } as unknown as NotificationEnqueuer,
+        publish: async () => {
+          publishCalls += 1
+        },
+      } as unknown as NotificationOutboxService,
     )
 
     await expect(
@@ -1307,7 +1319,8 @@ describe('CommentService 事务回滚集成', () => {
     expect(
       await db.select().from(schema.activity).where(eq(schema.activity.type, 'comment_created')),
     ).toHaveLength(0)
-    expect(enqueueCalls).toBe(0)
+    expect(stageCalls).toBe(0)
+    expect(publishCalls).toBe(0)
   })
 })
 

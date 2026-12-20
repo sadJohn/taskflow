@@ -21,7 +21,7 @@ import { CommentService } from '../../src/modules/comments/comment.service.js'
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import { IdempotencyRepository } from '../../src/modules/idempotency/idempotency.repository.js'
 import { IdempotencyService } from '../../src/modules/idempotency/idempotency.service.js'
-import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
+import type { NotificationOutboxService } from '../../src/modules/notifications/outbox/notification-outbox.service.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
@@ -52,7 +52,10 @@ const service = new ProjectService(
   new DatabaseTransactionService(db),
   idempotencyService,
 )
-const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
+const outbox = {
+  stage: async () => 'outbox-id',
+  publish: async () => undefined,
+} as unknown as NotificationOutboxService
 const taskService = new TaskService(
   new TaskRepository(db),
   service,
@@ -60,14 +63,14 @@ const taskService = new TaskService(
   disabledTaskCache,
   new DatabaseTransactionService(db),
   idempotencyService,
-  notificationEnqueuer,
+  outbox,
 )
 const commentService = new CommentService(
   taskService,
   new CommentRepository(db),
   activityRepository,
   new DatabaseTransactionService(db),
-  notificationEnqueuer,
+  outbox,
 )
 
 beforeAll(async () => {
