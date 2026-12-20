@@ -10,6 +10,7 @@ import { CommentModule } from './modules/comments/comment.module.js'
 import { DatabaseModule } from './modules/database/database.module.js'
 import { JobsModule } from './modules/jobs/jobs.module.js'
 import { MeController } from './modules/me/me.controller.js'
+import { NotificationsModule } from './modules/notifications/notifications.module.js'
 import { NotificationQueueModule } from './modules/notifications/queue/notification-queue.module.js'
 import { ProjectModule } from './modules/projects/project.module.js'
 import { RedisModule } from './modules/redis/redis.module.js'
@@ -28,6 +29,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
     TaskModule,
     ProjectModule,
     CommentModule,
+    NotificationsModule,
   ],
   controllers: [AppController, MeController],
   providers: [

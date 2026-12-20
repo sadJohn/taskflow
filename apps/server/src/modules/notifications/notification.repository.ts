@@ -1,8 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { type Database, schema } from '@repo/db'
 import type { NotificationData, NotificationType } from '@repo/shared'
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
+
+export type NotificationRow = typeof schema.notification.$inferSelect
 
 export interface CreateNotificationRecord {
   id: string
@@ -11,6 +13,12 @@ export interface CreateNotificationRecord {
   taskId: string | null
   data: NotificationData
   dedupeKey: string
+}
+
+export interface ListNotificationsOptions {
+  unreadOnly: boolean
+  limit: number
+  offset: number
 }
 
 @Injectable()
@@ -35,5 +43,65 @@ export class NotificationRepository {
       )
       .limit(1)
     return row !== undefined
+  }
+
+  async listByUser(
+    userId: string,
+    options: ListNotificationsOptions,
+  ): Promise<{ items: NotificationRow[]; total: number }> {
+    const where = options.unreadOnly
+      ? and(eq(schema.notification.userId, userId), isNull(schema.notification.readAt))
+      : eq(schema.notification.userId, userId)
+    const [items, countRows] = await Promise.all([
+      this.db
+        .select()
+        .from(schema.notification)
+        .where(where)
+        .orderBy(desc(schema.notification.createdAt), desc(schema.notification.id))
+        .limit(options.limit)
+        .offset(options.offset),
+      this.db.select({ count: sql<number>`count(*)::int` }).from(schema.notification).where(where),
+    ])
+    return { items, total: countRows[0]?.count ?? 0 }
+  }
+
+  async countUnread(userId: string): Promise<number> {
+    const [row] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.notification)
+      .where(and(eq(schema.notification.userId, userId), isNull(schema.notification.readAt)))
+    return row?.count ?? 0
+  }
+
+  async markRead(userId: string, id: string, readAt: Date): Promise<NotificationRow | null> {
+    const [updated] = await this.db
+      .update(schema.notification)
+      .set({ readAt })
+      .where(
+        and(
+          eq(schema.notification.id, id),
+          eq(schema.notification.userId, userId),
+          isNull(schema.notification.readAt),
+        ),
+      )
+      .returning()
+    if (updated) return updated
+
+    // 已读通知重复标记时保留原 readAt，仅返回当前行保持幂等
+    const [existing] = await this.db
+      .select()
+      .from(schema.notification)
+      .where(and(eq(schema.notification.id, id), eq(schema.notification.userId, userId)))
+      .limit(1)
+    return existing ?? null
+  }
+
+  async markAllRead(userId: string, readAt: Date): Promise<number> {
+    const rows = await this.db
+      .update(schema.notification)
+      .set({ readAt })
+      .where(and(eq(schema.notification.userId, userId), isNull(schema.notification.readAt)))
+      .returning({ id: schema.notification.id })
+    return rows.length
   }
 }
