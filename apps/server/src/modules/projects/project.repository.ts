@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { type Database, schema } from '@repo/db'
+import { type Database, type DbExecutor, schema } from '@repo/db'
 import {
   type ProjectListQuery,
   type ProjectRole,
@@ -111,8 +111,12 @@ export class ProjectRepository {
     return row ?? null
   }
 
-  async findRole(projectId: string, userId: string): Promise<ProjectRole | null> {
-    const [row] = await this.db
+  async findRole(
+    projectId: string,
+    userId: string,
+    executor: DbExecutor = this.db,
+  ): Promise<ProjectRole | null> {
+    const [row] = await executor
       .select({ role: schema.projectMember.role })
       .from(schema.projectMember)
       .where(

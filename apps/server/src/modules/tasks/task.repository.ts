@@ -123,6 +123,20 @@ export class TaskRepository {
     return row ?? null
   }
 
+  async findAccessibleByIdForUpdate(
+    id: string,
+    userId: string,
+    executor: DbExecutor,
+  ): Promise<TaskRow | null> {
+    const [row] = await executor
+      .select()
+      .from(schema.task)
+      .where(and(eq(schema.task.id, id), this.visibleToUserCondition(userId)))
+      .limit(1)
+      .for('update')
+    return row ?? null
+  }
+
   async updateAccessible(
     id: string,
     userId: string,

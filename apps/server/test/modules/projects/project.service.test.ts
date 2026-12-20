@@ -389,7 +389,7 @@ describe('ProjectService.listMembers', () => {
 
     const result = await service.listMembers('u1', 'p1')
 
-    expect(findRoleMock).toHaveBeenCalledWith('p1', 'u1')
+    expect(findRoleMock).toHaveBeenCalledWith('p1', 'u1', undefined)
     expect(listByProjectMock).toHaveBeenCalledWith('p1')
     expect(result).toEqual([
       {
@@ -676,7 +676,7 @@ describe('ProjectService.listActivities', () => {
 
     const result = await service.listActivities('u1', 'p1', query)
 
-    expect(findRoleMock).toHaveBeenCalledWith('p1', 'u1')
+    expect(findRoleMock).toHaveBeenCalledWith('p1', 'u1', undefined)
     expect(listActivitiesByProjectMock).toHaveBeenCalledWith('p1', query)
     expect(result).toEqual({
       items: [

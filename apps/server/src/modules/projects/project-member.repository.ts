@@ -86,6 +86,12 @@ export class ProjectMemberRepository {
         )
         .returning({ userId: schema.projectMember.userId })
       if (deleted.length === 0) return false
+      // 先锁定项目内任务行，与并发的任务分配事务串行化；否则分配事务可能基于删除前快照通过成员校验后写入负责人
+      await tx
+        .select({ id: schema.task.id })
+        .from(schema.task)
+        .where(eq(schema.task.projectId, projectId))
+        .for('update')
       // 移出成员时同步取消其在本项目任务中的负责人，同一事务内保证一致性
       await tx
         .update(schema.task)

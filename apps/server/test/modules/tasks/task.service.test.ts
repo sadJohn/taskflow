@@ -29,6 +29,7 @@ const {
   createMock,
   listVisibleToUserMock,
   findAccessibleByIdMock,
+  findAccessibleByIdForUpdateMock,
   updateAccessibleMock,
   deleteAccessibleMock,
   assertMemberMock,
@@ -44,6 +45,7 @@ const {
   createMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
   findAccessibleByIdMock: vi.fn(),
+  findAccessibleByIdForUpdateMock: vi.fn(),
   updateAccessibleMock: vi.fn(),
   deleteAccessibleMock: vi.fn(),
   assertMemberMock: vi.fn(),
@@ -60,6 +62,7 @@ const repository = {
   create: createMock,
   listVisibleToUser: listVisibleToUserMock,
   findAccessibleById: findAccessibleByIdMock,
+  findAccessibleByIdForUpdate: findAccessibleByIdForUpdateMock,
   updateAccessible: updateAccessibleMock,
   deleteAccessible: deleteAccessibleMock,
 } as unknown as TaskRepository
@@ -223,7 +226,7 @@ describe('TaskService.create', () => {
 
     const dto = await service.create('u1', input)
 
-    expect(assertMemberMock).toHaveBeenCalledWith('p1', 'u1')
+    expect(assertMemberMock).toHaveBeenCalledWith('p1', 'u1', tx)
     expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' }), tx)
     expect(dto.projectId).toBe('p1')
     expect(activityCreateMock).toHaveBeenCalledWith(
@@ -285,7 +288,7 @@ describe('TaskService.create', () => {
       assigneeId: 'u2',
     })
 
-    expect(isMemberMock).toHaveBeenCalledWith('p1', 'u2')
+    expect(isMemberMock).toHaveBeenCalledWith('p1', 'u2', tx)
     expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ assigneeId: 'u2' }), tx)
     expect(dto.assigneeId).toBe('u2')
 
@@ -479,7 +482,7 @@ describe('TaskService.get', () => {
 
 describe('TaskService.update', () => {
   beforeEach(() => {
-    findAccessibleByIdMock.mockReset()
+    findAccessibleByIdForUpdateMock.mockReset()
     updateAccessibleMock.mockReset()
     assertMemberMock.mockReset()
     isMemberMock.mockReset()
@@ -487,7 +490,7 @@ describe('TaskService.update', () => {
   })
 
   it('仅传入出现的字段，转换 dueAt 并返回更新后的 DTO', async () => {
-    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(baseRow)
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
         ...baseRow,
@@ -519,18 +522,18 @@ describe('TaskService.update', () => {
     })
   })
 
-  it('未传的字段不会出现在 patch 中，且始终先查询当前可访问任务', async () => {
-    findAccessibleByIdMock.mockResolvedValue(baseRow)
+  it('未传的字段不会出现在 patch 中，且始终先锁定并查询当前可访问任务', async () => {
+    findAccessibleByIdForUpdateMock.mockResolvedValue(baseRow)
     updateAccessibleMock.mockResolvedValue(baseRow)
 
     await service.update('u1', 't1', { title: '新标题' })
 
-    expect(findAccessibleByIdMock).toHaveBeenCalledWith('t1', 'u1', tx)
+    expect(findAccessibleByIdForUpdateMock).toHaveBeenCalledWith('t1', 'u1', tx)
     expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', { title: '新标题' }, tx)
   })
 
   it('任务不存在或无权访问时抛出 404 TaskNotFound', async () => {
-    findAccessibleByIdMock.mockResolvedValue(null)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(null)
 
     await expect(service.update('u2', 't1', { title: 'hack' })).rejects.toMatchObject({
       code: ErrorCode.NotFound,
@@ -541,7 +544,7 @@ describe('TaskService.update', () => {
   })
 
   it('移动任务到另一项目时校验目标项目成员身份并写入新 projectId', async () => {
-    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(baseRow)
     assertMemberMock.mockResolvedValue('member')
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
@@ -552,13 +555,13 @@ describe('TaskService.update', () => {
 
     const dto = await service.update('u1', 't1', { projectId: 'p2' })
 
-    expect(assertMemberMock).toHaveBeenCalledWith('p2', 'u1')
+    expect(assertMemberMock).toHaveBeenCalledWith('p2', 'u1', tx)
     expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', { projectId: 'p2' }, tx)
     expect(dto.projectId).toBe('p2')
   })
 
   it('将任务移出项目（projectId 置 null）时不校验项目成员身份', async () => {
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
         ...baseRow,
@@ -574,7 +577,7 @@ describe('TaskService.update', () => {
   })
 
   it('projectId 与当前值相同时不重复校验成员身份但仍写入 patch', async () => {
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
         ...baseRow,
@@ -602,7 +605,7 @@ describe('TaskService.update', () => {
     ['in_progress', 'completed'],
     ['completed', 'in_progress'],
   ] as const)('允许状态流转 %s -> %s 并调用更新', async (from, to) => {
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, status: from })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, status: from })
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
         ...baseRow,
@@ -612,7 +615,7 @@ describe('TaskService.update', () => {
 
     const dto = await service.update('u1', 't1', { status: to })
 
-    expect(findAccessibleByIdMock).toHaveBeenCalledWith('t1', 'u1', tx)
+    expect(findAccessibleByIdForUpdateMock).toHaveBeenCalledWith('t1', 'u1', tx)
     expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', { status: to }, tx)
     expect(dto.status).toBe(to)
   })
@@ -621,7 +624,7 @@ describe('TaskService.update', () => {
     ['in_progress', 'todo'],
     ['completed', 'todo'],
   ] as const)('不允许状态流转 %s -> %s 时抛出 409 且不调用更新', async (from, to) => {
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, status: from })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, status: from })
 
     await expect(service.update('u1', 't1', { status: to })).rejects.toMatchObject({
       code: ErrorCode.InvalidTaskStatusTransition,
@@ -635,7 +638,7 @@ describe('TaskService.update', () => {
   })
 
   it('改状态时任务不存在或无权访问抛出 404 且不调用更新', async () => {
-    findAccessibleByIdMock.mockResolvedValue(null)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(null)
 
     await expect(service.update('u2', 't1', { status: 'in_progress' })).rejects.toMatchObject({
       code: ErrorCode.NotFound,
@@ -647,7 +650,7 @@ describe('TaskService.update', () => {
 
   it('项目任务改 assigneeId 时校验目标项目成员；取消分配不调用 isMember', async () => {
     const projectRow = { ...baseRow, projectId: 'p1', assigneeId: 'u2' }
-    findAccessibleByIdMock.mockResolvedValue(projectRow)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(projectRow)
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
         ...projectRow,
@@ -657,7 +660,7 @@ describe('TaskService.update', () => {
     isMemberMock.mockResolvedValue(true)
 
     const assigned = await service.update('u1', 't1', { assigneeId: 'u3' })
-    expect(isMemberMock).toHaveBeenCalledWith('p1', 'u3')
+    expect(isMemberMock).toHaveBeenCalledWith('p1', 'u3', tx)
     expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', { assigneeId: 'u3' }, tx)
     expect(assigned.assigneeId).toBe('u3')
 
@@ -669,8 +672,26 @@ describe('TaskService.update', () => {
     expect(cleared.assigneeId).toBeNull()
   })
 
+  it('负责人不再属于项目时返回 400 且不更新', async () => {
+    findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
+    isMemberMock.mockResolvedValue(false)
+
+    await expect(service.update('u1', 't1', { assigneeId: 'u2' })).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskAssignee,
+      messageKey: MessageKey.TaskAssigneeNotMember,
+      status: HttpStatus.BAD_REQUEST,
+    })
+    expect(updateAccessibleMock).not.toHaveBeenCalled()
+    expect(activityCreateMock).not.toHaveBeenCalled()
+    expect(enqueueMock).not.toHaveBeenCalled()
+  })
+
   it('仅改 projectId 时自动清空原负责人且不校验原负责人', async () => {
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', assigneeId: 'u2' })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({
+      ...baseRow,
+      projectId: 'p1',
+      assigneeId: 'u2',
+    })
     assertMemberMock.mockResolvedValue('member')
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
@@ -681,7 +702,7 @@ describe('TaskService.update', () => {
 
     const dto = await service.update('u1', 't1', { projectId: 'p2' })
 
-    expect(assertMemberMock).toHaveBeenCalledWith('p2', 'u1')
+    expect(assertMemberMock).toHaveBeenCalledWith('p2', 'u1', tx)
     expect(isMemberMock).not.toHaveBeenCalled()
     expect(updateAccessibleMock).toHaveBeenCalledWith(
       't1',
@@ -696,7 +717,11 @@ describe('TaskService.update', () => {
   })
 
   it('同时改 projectId 与显式 assigneeId 时按目标项目校验并写入', async () => {
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', assigneeId: 'u2' })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({
+      ...baseRow,
+      projectId: 'p1',
+      assigneeId: 'u2',
+    })
     assertMemberMock.mockResolvedValue('member')
     isMemberMock.mockResolvedValue(true)
     updateAccessibleMock.mockImplementation(
@@ -708,8 +733,8 @@ describe('TaskService.update', () => {
 
     const dto = await service.update('u1', 't1', { projectId: 'p2', assigneeId: 'u3' })
 
-    expect(assertMemberMock).toHaveBeenCalledWith('p2', 'u1')
-    expect(isMemberMock).toHaveBeenCalledWith('p2', 'u3')
+    expect(assertMemberMock).toHaveBeenCalledWith('p2', 'u1', tx)
+    expect(isMemberMock).toHaveBeenCalledWith('p2', 'u3', tx)
     expect(updateAccessibleMock).toHaveBeenCalledWith(
       't1',
       'u1',
@@ -723,7 +748,7 @@ describe('TaskService.update', () => {
   })
 
   it('个人任务仅改 assigneeId 返回 400 assignee_requires_project', async () => {
-    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(baseRow)
 
     await expect(service.update('u1', 't1', { assigneeId: 'u2' })).rejects.toMatchObject({
       code: ErrorCode.InvalidTaskAssignee,
@@ -735,7 +760,7 @@ describe('TaskService.update', () => {
   })
 
   it('更新状态时写入 task_updated 活动并记录真实字段变更', async () => {
-    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(baseRow)
     updateAccessibleMock.mockResolvedValue({ ...baseRow, status: 'in_progress' })
 
     await service.update('u1', 't1', { status: 'in_progress' })
@@ -757,7 +782,7 @@ describe('TaskService.update', () => {
   })
 
   it('更新无实际变化时不写入活动', async () => {
-    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(baseRow)
     updateAccessibleMock.mockResolvedValue(baseRow)
 
     await service.update('u1', 't1', { title: baseRow.title })
@@ -883,6 +908,7 @@ describe('TaskService 通知触发', () => {
   beforeEach(() => {
     createMock.mockReset()
     findAccessibleByIdMock.mockReset()
+    findAccessibleByIdForUpdateMock.mockReset()
     updateAccessibleMock.mockReset()
     assertMemberMock.mockReset()
     isMemberMock.mockReset()
@@ -939,7 +965,7 @@ describe('TaskService 通知触发', () => {
 
   it('update 仅在新负责人非空、发生变化且非操作者时入队 task_assigned', async () => {
     const current = { ...baseRow, projectId: 'p1', assigneeId: null }
-    findAccessibleByIdMock.mockResolvedValue(current)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(current)
     isMemberMock.mockResolvedValue(true)
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
@@ -960,20 +986,24 @@ describe('TaskService 通知触发', () => {
     })
 
     enqueueMock.mockClear()
-    findAccessibleByIdMock.mockResolvedValue({ ...current, assigneeId: 'u2' })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({ ...current, assigneeId: 'u2' })
     await service.update('u1', 't1', { assigneeId: 'u2' })
     expect(enqueueMock).not.toHaveBeenCalled()
 
     await service.update('u1', 't1', { assigneeId: null })
     expect(enqueueMock).not.toHaveBeenCalled()
 
-    findAccessibleByIdMock.mockResolvedValue(current)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(current)
     await service.update('u1', 't1', { assigneeId: 'u1' })
     expect(enqueueMock).not.toHaveBeenCalled()
   })
 
   it('入队返回 false 时 update 仍返回更新后的 DTO', async () => {
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', assigneeId: null })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({
+      ...baseRow,
+      projectId: 'p1',
+      assigneeId: null,
+    })
     isMemberMock.mockResolvedValue(true)
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
@@ -995,6 +1025,7 @@ describe('TaskService 写路径缓存失效', () => {
   beforeEach(() => {
     createMock.mockReset()
     findAccessibleByIdMock.mockReset()
+    findAccessibleByIdForUpdateMock.mockReset()
     updateAccessibleMock.mockReset()
     deleteAccessibleMock.mockReset()
     assertMemberMock.mockReset()
@@ -1036,7 +1067,11 @@ describe('TaskService 写路径缓存失效', () => {
   })
 
   it('update 跨项目迁移时失效原项目与新项目全部成员', async () => {
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', userId: 'u1' })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({
+      ...baseRow,
+      projectId: 'p1',
+      userId: 'u1',
+    })
     assertMemberMock.mockResolvedValue('member')
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
@@ -1088,7 +1123,7 @@ describe('TaskService 写路径缓存失效', () => {
       }),
     ).resolves.toMatchObject({ title: 'x' })
 
-    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(baseRow)
     updateAccessibleMock.mockResolvedValue({ ...baseRow, priority: 'high' })
     invalidateUsersMock.mockRejectedValueOnce(new Error('redis down'))
 
@@ -1102,6 +1137,7 @@ describe('TaskService 事务边界', () => {
   beforeEach(() => {
     createMock.mockReset()
     findAccessibleByIdMock.mockReset()
+    findAccessibleByIdForUpdateMock.mockReset()
     updateAccessibleMock.mockReset()
     deleteAccessibleMock.mockReset()
     assertMemberMock.mockReset()
@@ -1121,7 +1157,7 @@ describe('TaskService 事务边界', () => {
     expect(createMock.mock.calls[0]?.[1]).toBe(tx)
     expect(activityCreateMock.mock.calls[0]?.[1]).toBe(tx)
 
-    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    findAccessibleByIdForUpdateMock.mockResolvedValue(baseRow)
     updateAccessibleMock.mockResolvedValue({ ...baseRow, status: 'in_progress' })
     activityCreateMock.mockClear()
     await service.update('u1', 't1', { status: 'in_progress' })
@@ -1154,7 +1190,7 @@ describe('TaskService 事务边界', () => {
     expect(invalidateUsersMock).not.toHaveBeenCalled()
     expect(enqueueMock).not.toHaveBeenCalled()
 
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
     isMemberMock.mockResolvedValue(true)
     updateAccessibleMock.mockResolvedValue({ ...baseRow, projectId: 'p1', assigneeId: 'u2' })
     activityCreateMock.mockRejectedValueOnce(new Error('activity failed'))
@@ -1198,7 +1234,7 @@ describe('TaskService 事务边界', () => {
   })
 
   it('非法状态流转不写活动与不触发副作用', async () => {
-    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, status: 'in_progress' })
+    findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, status: 'in_progress' })
 
     await expect(service.update('u1', 't1', { status: 'todo' })).rejects.toMatchObject({
       code: ErrorCode.InvalidTaskStatusTransition,

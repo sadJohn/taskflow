@@ -1,14 +1,16 @@
 import { fileURLToPath } from 'node:url'
+import { HttpStatus } from '@nestjs/common'
 import { createDatabase, schema } from '@repo/db'
 import {
   activityListQuerySchema,
   createCommentSchema,
+  createProjectSchema,
   createTaskSchema,
   ErrorCode,
   MessageKey,
   taskListQuerySchema,
 } from '@repo/shared'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { translate } from '../../src/common/i18n/translate.js'
@@ -1117,5 +1119,136 @@ describe('TaskService 事务回滚集成', () => {
     expect(rows[0]?.status).toBe('todo')
     const activities = await db.select().from(schema.activity)
     expect(activities.filter((row) => row.type === 'task_updated')).toHaveLength(0)
+  })
+})
+
+describe('TaskService 并发更新集成', () => {
+  it('并发更新同一任务时后到请求基于最新状态校验，非法回退返回 409', async () => {
+    const task = await service.create('u1', {
+      title: '并发任务',
+      status: 'todo',
+      priority: 'medium',
+    })
+
+    let markUpdated!: () => void
+    const updated = new Promise<void>((resolve) => {
+      markUpdated = resolve
+    })
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const firstRequest = db.transaction(async (tx) => {
+      await tx.update(schema.task).set({ status: 'in_progress' }).where(eq(schema.task.id, task.id))
+      markUpdated()
+      await gate
+    })
+
+    await updated
+    const secondRequest = expect(
+      service.update('u1', task.id, { status: 'todo' }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskStatusTransition,
+      messageKey: MessageKey.InvalidTaskStatusTransition,
+      status: HttpStatus.CONFLICT,
+    })
+    // 给第二个请求时间进入行锁等待
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    release()
+    await firstRequest
+    await secondRequest
+
+    const [row] = await db.select().from(schema.task).where(eq(schema.task.id, task.id))
+    expect(row?.status).toBe('in_progress')
+    const activities = await db
+      .select()
+      .from(schema.activity)
+      .where(eq(schema.activity.taskId, task.id))
+    expect(activities.filter((item) => item.type === 'task_updated')).toHaveLength(0)
+  })
+
+  it('并发部分更新各自只修改传入字段，不互相覆盖', async () => {
+    const created = await service.create('u1', {
+      title: '原标题',
+      status: 'todo',
+      priority: 'medium',
+    })
+
+    await Promise.all([
+      service.update('u1', created.id, { title: '并发新标题' }),
+      service.update('u1', created.id, { priority: 'urgent' }),
+    ])
+
+    await expect(service.get('u1', created.id)).resolves.toMatchObject({
+      title: '并发新标题',
+      priority: 'urgent',
+    })
+  })
+
+  it('并发推进同一状态不破坏状态机且最终状态正确', async () => {
+    const created = await service.create('u1', {
+      title: '状态并发',
+      status: 'todo',
+      priority: 'medium',
+    })
+
+    const results = await Promise.allSettled([
+      service.update('u1', created.id, { status: 'in_progress' }),
+      service.update('u1', created.id, { status: 'in_progress' }),
+    ])
+    expect(results.filter((item) => item.status === 'fulfilled').length).toBeGreaterThanOrEqual(1)
+    await expect(service.get('u1', created.id)).resolves.toMatchObject({ status: 'in_progress' })
+  })
+
+  it('并发移除成员与分配任务后不会留下非成员负责人', async () => {
+    const project = await projectService.create(
+      'u1',
+      createProjectSchema.parse({ name: '并发移除项目' }),
+    )
+    await projectService.addMember('u1', project.id, { email: 'u2@example.com' })
+    const task = await service.create('u1', {
+      title: '并发分配任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: project.id,
+    })
+
+    await Promise.allSettled([
+      projectService.removeMember('u1', project.id, 'u2'),
+      service.update('u1', task.id, { assigneeId: 'u2' }),
+    ])
+
+    const [finalTask] = await db.select().from(schema.task).where(eq(schema.task.id, task.id))
+    expect(finalTask?.assigneeId).toBeNull()
+    const members = await db
+      .select()
+      .from(schema.projectMember)
+      .where(
+        and(eq(schema.projectMember.projectId, project.id), eq(schema.projectMember.userId, 'u2')),
+      )
+    expect(members).toHaveLength(0)
+  })
+
+  it('成员被移除后再分配该用户返回 400 且不更新任务', async () => {
+    const project = await projectService.create(
+      'u1',
+      createProjectSchema.parse({ name: '移除后分配项目' }),
+    )
+    await projectService.addMember('u1', project.id, { email: 'u2@example.com' })
+    const task = await service.create('u1', {
+      title: '移除后分配任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: project.id,
+    })
+    await projectService.removeMember('u1', project.id, 'u2')
+
+    await expect(service.update('u1', task.id, { assigneeId: 'u2' })).rejects.toMatchObject({
+      code: ErrorCode.InvalidTaskAssignee,
+      messageKey: MessageKey.TaskAssigneeNotMember,
+      status: HttpStatus.BAD_REQUEST,
+    })
+    const [row] = await db.select().from(schema.task).where(eq(schema.task.id, task.id))
+    expect(row?.assigneeId).toBeNull()
   })
 })

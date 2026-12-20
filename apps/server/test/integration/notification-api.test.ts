@@ -115,6 +115,17 @@ describe('NotificationService 查询与已读', () => {
     expect(second.readAt).toBe(first.readAt)
   })
 
+  it('并发标记同一未读通知为已读时两次返回相同 readAt', async () => {
+    const [first, second] = await Promise.all([
+      service.markRead('u1', 'n1'),
+      service.markRead('u1', 'n1'),
+    ])
+    expect(first.readAt).not.toBeNull()
+    expect(second.readAt).toBe(first.readAt)
+    const rows = await db.select().from(schema.notification).where(eq(schema.notification.id, 'n1'))
+    expect(rows[0]?.readAt?.toISOString()).toBe(first.readAt)
+  })
+
   it('markRead 对他人通知或不存在通知抛 404 业务异常且不修改数据', async () => {
     await expect(service.markRead('u2', 'n1')).rejects.toMatchObject({
       code: ErrorCode.NotFound,

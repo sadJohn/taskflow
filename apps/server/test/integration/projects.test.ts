@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { HttpStatus } from '@nestjs/common'
 import { createDatabase, schema } from '@repo/db'
 import {
   activityListQuerySchema,
@@ -567,5 +568,25 @@ describe('ProjectService 项目活动流集成', () => {
 
     await service.remove('u1', 'p1')
     expect(await db.select().from(schema.activity)).toHaveLength(0)
+  })
+})
+
+describe('ProjectService 并发成员写入集成', () => {
+  it('并发重复添加同一成员只有一次成功，另一次返回 409', async () => {
+    const project = await service.create('u1', createProjectSchema.parse({ name: '并发成员项目' }))
+
+    const results = await Promise.allSettled([
+      service.addMember('u1', project.id, { email: 'u2@example.com' }),
+      service.addMember('u1', project.id, { email: 'u2@example.com' }),
+    ])
+
+    expect(results.filter((item) => item.status === 'fulfilled')).toHaveLength(1)
+    const rejected = results.find((item) => item.status === 'rejected')
+    expect(rejected).toMatchObject({
+      status: 'rejected',
+      reason: { code: ErrorCode.ProjectMemberExists, status: HttpStatus.CONFLICT },
+    })
+    const members = await db.select().from(schema.projectMember)
+    expect(members.filter((item) => item.userId === 'u2')).toHaveLength(1)
   })
 })

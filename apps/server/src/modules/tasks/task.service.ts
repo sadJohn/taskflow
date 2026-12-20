@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common'
+import type { DbExecutor } from '@repo/db'
 import {
   ACTIVITY_CHANGE_FIELDS,
   type ActivityChange,
@@ -126,11 +127,11 @@ export class TaskService {
   async create(userId: string, input: CreateTaskInput): Promise<TaskDto> {
     const projectId = input.projectId ?? null
     const assigneeId = input.assigneeId ?? null
-    if (projectId !== null) {
-      await this.projectService.assertMember(projectId, userId)
-    }
-    await this.assertValidAssignee(projectId, assigneeId)
     const row = await this.transactions.run(async (tx) => {
+      if (projectId !== null) {
+        await this.projectService.assertMember(projectId, userId, tx)
+      }
+      await this.assertValidAssignee(projectId, assigneeId, tx)
       const created = await this.repository.create(
         {
           id: uuidv7(),
@@ -167,6 +168,7 @@ export class TaskService {
   private async assertValidAssignee(
     projectId: string | null,
     assigneeId: string | null,
+    executor?: DbExecutor,
   ): Promise<void> {
     if (assigneeId === null) return
     if (projectId === null) {
@@ -177,7 +179,7 @@ export class TaskService {
         HttpStatus.BAD_REQUEST,
       )
     }
-    if (!(await this.projectService.isMember(projectId, assigneeId))) {
+    if (!(await this.projectService.isMember(projectId, assigneeId, executor))) {
       throw new BusinessException(
         ErrorCode.InvalidTaskAssignee,
         MessageKey.TaskAssigneeNotMember,
@@ -219,7 +221,8 @@ export class TaskService {
 
   async update(userId: string, id: string, input: UpdateTaskInput): Promise<TaskDto> {
     const { current, row } = await this.transactions.run(async (tx) => {
-      const current = await this.repository.findAccessibleById(id, userId, tx)
+      // 先锁定任务行，串行化同一任务的并发更新；后续校验基于锁后最新状态
+      const current = await this.repository.findAccessibleByIdForUpdate(id, userId, tx)
       if (!current) {
         throw this.taskNotFound()
       }
@@ -231,9 +234,9 @@ export class TaskService {
         nextAssigneeId = null
       }
       if (projectChanged && nextProjectId !== null) {
-        await this.projectService.assertMember(nextProjectId, userId)
+        await this.projectService.assertMember(nextProjectId, userId, tx)
       }
-      await this.assertValidAssignee(nextProjectId, nextAssigneeId)
+      await this.assertValidAssignee(nextProjectId, nextAssigneeId, tx)
       if (input.status !== undefined && !canTransitionTaskStatus(current.status, input.status)) {
         throw new BusinessException(
           ErrorCode.InvalidTaskStatusTransition,

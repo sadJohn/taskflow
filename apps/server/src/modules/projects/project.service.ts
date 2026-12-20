@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common'
+import type { DbExecutor } from '@repo/db'
 import {
   type ActivityDto,
   type ActivityListQuery,
@@ -118,16 +119,20 @@ export class ProjectService {
     return toProjectDto(row)
   }
 
-  async assertMember(projectId: string, userId: string): Promise<ProjectRole> {
-    const role = await this.repository.findRole(projectId, userId)
+  async assertMember(
+    projectId: string,
+    userId: string,
+    executor?: DbExecutor,
+  ): Promise<ProjectRole> {
+    const role = await this.repository.findRole(projectId, userId, executor)
     if (!role) {
       throw this.projectNotFound()
     }
     return role
   }
 
-  async isMember(projectId: string, userId: string): Promise<boolean> {
-    return (await this.repository.findRole(projectId, userId)) !== null
+  async isMember(projectId: string, userId: string, executor?: DbExecutor): Promise<boolean> {
+    return (await this.repository.findRole(projectId, userId, executor)) !== null
   }
 
   async listMemberIds(projectId: string): Promise<string[]> {
