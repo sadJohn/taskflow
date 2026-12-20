@@ -4,7 +4,7 @@
 >
 > 开发策略：先完成可运行的 MVP，再逐步完善工程质量、系统可靠性与高级功能。
 >
-> 当前阶段：P6 可靠性与并发控制已完成 → 下一阶段 P9 — 部署与生产环境（P6 后可选 Socket.IO 实时通知；P7 贯穿所有阶段）。
+> 当前阶段：P6 可靠性与并发控制已完成（含通知中心 Socket.IO 实时推送）→ 下一阶段 P9 — 部署与生产环境（P7 贯穿所有阶段）。
 >
 > 最后更新：2026-12-20
 
@@ -262,9 +262,9 @@ MVP（最小可行产品）需要支持以下核心流程：
 
 这里的优先级描述重要程度，不代表必须按照优先级数字从小到大完成所有工作。
 
-**实际执行顺序（与阶段编号无关）：** P2 → P8 最小前端闭环（已完成 MVP）→ P3 与 P8.5（已完成）→ P4（已完成）→ P5（已完成）→ P5.5（已完成）→ P6（已完成）→ P9（下一步）→ P10；P7 贯穿所有阶段（P6 后可选 Socket.IO 实时通知）。
+**实际执行顺序（与阶段编号无关）：** P2 → P8 最小前端闭环（已完成 MVP）→ P3 与 P8.5（已完成）→ P4（已完成）→ P5（已完成）→ P5.5（已完成）→ P6（已完成）→ 通知中心 Socket.IO 实时推送（已完成）→ P9（下一步）→ P10；P7 贯穿所有阶段。
 
-P1.1 / P1.2 / P1.3、P2、P3、P4、P5、P5.5、P6 与 P8.1–P8.5 已完成，下一步从 P9 开始，不再重复实施上述阶段工作。
+P1.1 / P1.2 / P1.3、P2、P3、P4、P5、P5.5、P6、通知中心 Socket.IO 实时推送与 P8.1–P8.5 已完成，下一步从 P9 开始，不再重复实施上述阶段工作。
 
 ---
 
@@ -1030,15 +1030,15 @@ Worker 可能在业务操作完成后、任务确认前中断。
 
 ## P5.5.2 前端通知中心
 
-- [x] 顶部导航铃铛入口与未读数角标（TanStack Query 30s 轮询）。
+- [x] 顶部导航铃铛入口与未读数角标（Socket.IO 实时推送，连接失败 / 断线保留 TanStack Query 30s 轮询降级）。
 - [x] `/notifications` 通知列表页（全部 / 未读筛选、分页、加载 / 空 / 错误态）。
 - [x] 单条标记已读、全部已读与点击跳转关联任务。
 - [x] 通知类型文案、时间展示与中英文语言包。
 - [x] 退出登录清理通知私有缓存，避免切换用户后残留。
 
-> 后续演进（P6 之后）：将通知中心轮询替换为 Socket.IO 实时推送（后端 Socket.IO 网关 + 前端 `socket.io-client`），复用现有通知查询 API 与 TanStack Query 缓存，并保留轮询作为连接异常时的降级方案；相关依赖按 `AGENTS.md` 白名单按需引入。
+> 已实现（P6 之后）：通知中心已由轮询替换为 Socket.IO 实时推送（后端 `RealtimeModule` + `NotificationRealtimeGateway`，前端 `socket.io-client`），复用现有通知查询 API 与 TanStack Query 缓存，并保留 30s 轮询作为连接失败 / 断线时的降级方案。
 
-实现说明：`readAt` 列迁移、通知查询 / 未读数 / 单条已读 / 全部已读 API 与用户隔离、前端 `features/notifications`、AppHeader 铃铛与 `/notifications` 页面、TanStack Query 30s 轮询与窗口聚焦刷新、退出登录私有缓存清理、测试覆盖。
+实现说明：`readAt` 列迁移、通知查询 / 未读数 / 单条已读 / 全部已读 API 与用户隔离、前端 `features/notifications`、AppHeader 铃铛与 `/notifications` 页面、退出登录私有缓存清理、测试覆盖；实时推送方面包含后端全局 `RealtimeModule` 与 `NotificationRealtimeGateway`（Better Auth 会话 Cookie 握手认证、未认证连接拒绝、连接加入 `user:{userId}` 房间、通知落库后向接收者房间推送 `notification:new`、推送失败仅告警不影响作业）、共享事件常量 `NOTIFICATION_REALTIME_EVENT` 与 `NotificationDto` 负载校验、前端实时订阅（收到事件 invalidate 通知列表 / 未读数查询、连接成功停止 30s 轮询、未连接或断线自动恢复轮询、重连成功后重新拉取补齐断线事件）、窗口聚焦刷新保留；当前使用单实例内存 Adapter，多实例广播需引入 Socket.IO Redis Adapter（留待 P10 评估）。
 
 ### 阶段完成条件
 
@@ -1775,15 +1775,15 @@ Outbox 不应成为项目最开始的必选架构。
 - [x] P5 异步任务与消息处理：BullMQ 基础设施（全局核心配置 + 业务队列内聚、`taskflow-notifications` / `taskflow-schedules` 队列、Worker 阻塞连接与生产者快速失败连接、优雅关闭）、异步通知（`task_assigned` / `task_commented` / 到期提醒 / 每日摘要，`notification` 表唯一约束幂等与相关性校验）、到期扫描与每日摘要（`upsertJobScheduler` 固定 id 幂等注册、UTC 02:00 摘要与 24h 回看延迟补偿）、失败重试（3 次指数退避、`UnrecoverableError`、30s / 60s 超时、failed 保留排查），配套单元测试与真实 Redis 集成测试。
 - [x] P5.5 通知中心：`notification.readAt` 迁移、通知查询 / 未读数 / 单条已读 / 全部已读 API 与用户隔离、前端 `features/notifications`、AppHeader 铃铛与 `/notifications` 页面、TanStack Query 30s 轮询与窗口聚焦刷新、退出登录私有缓存清理，配套共享契约与前后端测试。
 - [x] P6 可靠性与并发控制：任务 / 评论 / 项目写入纳入数据库事务并禁止事务内执行外部网络请求、任务更新行锁与事务内状态机 / 成员校验（成员移除联动加锁）、`Idempotency-Key` 幂等键与 `idempotency_key` 表及每日清理、认证 IP 限流（Better Auth）与敏感操作用户级内存限流（`RateLimitGuard` + `Retry-After`）、`notification_outbox` 表与即时发布 + 每 10s `outbox-relay` 兜底补发，配套 shared / db / server 单测与集成测试及端到端冒烟验证。
+- [x] 通知中心 Socket.IO 实时推送：后端全局 `RealtimeModule` 与 `NotificationRealtimeGateway`（Better Auth 会话 Cookie 握手认证、拒绝未认证连接、`user:{userId}` 房间、通知落库后推送 `notification:new`、推送失败仅告警不影响作业）、共享 `NOTIFICATION_REALTIME_EVENT` 与 `NotificationDto` 校验、前端单例 `socket.io-client` 订阅并 invalidate 现有通知查询（连接成功停止 30s 轮询、连接失败 / 断线恢复轮询、重连补齐断线事件）、单实例内存 Adapter（多实例广播留待 P10），配套网关单测、真实 Socket.IO 集成测试、前端实时模块测试与端到端冒烟验证。
 
 ## 当前阶段：P6 已完成，下一步 P9 部署与生产环境
 
 - [ ] P9：部署与生产环境（下一步）。
-- P6 后可选：将通知中心轮询替换为 Socket.IO 实时推送。
 
 ## 接下来的执行顺序
 
-1. 推进 P9 部署与生产环境，随后按 P10 推进（P7 贯穿所有阶段）；P6 完成后可选引入 Socket.IO 实时通知。
+1. 推进 P9 部署与生产环境，随后按 P10 推进（P7 贯穿所有阶段）。
 2. 保持本路线图勾选状态与代码同步。
 
 具体执行时，应先核对仓库的最新提交，跳过已经完成的工作，不重复实施已有功能。
@@ -1804,7 +1804,7 @@ TaskFlow 采用渐进式开发。
 
 第五步：引入 Redis 和后台任务（P4 与 P5 已完成），并完成通知中心（P5.5 已完成）。
 
-第六步：深入解决事务、并发、幂等性和故障恢复问题（P6 已完成）。
+第六步：深入解决事务、并发、幂等性和故障恢复问题（P6 已完成，并完成通知中心 Socket.IO 实时推送）。
 
 第七步：完善部署、CI 与可观测性（P9，下一步）。
 
