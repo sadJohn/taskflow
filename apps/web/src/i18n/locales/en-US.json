@@ -82,6 +82,12 @@
   "userMenu": {
     "settings": "Settings"
   },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "toggle": "Toggle theme"
+  },
   "tasks": {
     "title": "Tasks",
     "description": "Manage your tasks",

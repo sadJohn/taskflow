@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitch } from '@/components/layout/language-switch'
+import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { UserMenu } from '@/components/layout/user-menu'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,6 +33,7 @@ export function AppHeader() {
         <div className="flex items-center gap-2">
           {session.data ? <NotificationBell /> : null}
           <LanguageSwitch />
+          <ThemeToggle />
           {session.isPending ? (
             <Skeleton className="h-8 w-24" />
           ) : session.data ? (

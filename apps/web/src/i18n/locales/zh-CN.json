@@ -82,6 +82,12 @@
   "userMenu": {
     "settings": "用户设置"
   },
+  "theme": {
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统",
+    "toggle": "切换主题"
+  },
   "tasks": {
     "title": "任务",
     "description": "管理你的任务",
