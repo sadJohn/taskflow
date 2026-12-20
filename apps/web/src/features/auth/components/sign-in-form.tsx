@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -10,12 +11,14 @@ import { type SignInFormValues, signInFormSchema } from '../auth-forms'
 import { useSignIn } from '../auth-hooks'
 import { AuthField } from './auth-field'
 import { AuthPageLayout } from './auth-page-layout'
+import { GithubSignInButton } from './github-sign-in-button'
 
 interface SignInFormProps {
   redirectTo?: string
+  oauthError?: string
 }
 
-export function SignInForm({ redirectTo }: SignInFormProps) {
+export function SignInForm({ redirectTo, oauthError }: SignInFormProps) {
   const { t } = useTranslation()
   const safeRedirect = useSafeRedirect()
   const signInMutation = useSignIn()
@@ -24,6 +27,12 @@ export function SignInForm({ redirectTo }: SignInFormProps) {
     defaultValues: { email: '', password: '' },
   })
   const isPending = form.formState.isSubmitting || signInMutation.isPending
+
+  useEffect(() => {
+    if (oauthError) {
+      toastError('auth.error.oauthFailed')
+    }
+  }, [oauthError])
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
@@ -52,6 +61,7 @@ export function SignInForm({ redirectTo }: SignInFormProps) {
       }
     >
       <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+        <GithubSignInButton redirectTo={redirectTo} />
         <AuthField
           id="login-email"
           label={t('auth.fields.email')}

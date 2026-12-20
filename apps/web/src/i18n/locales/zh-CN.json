@@ -50,6 +50,10 @@
       "hasAccount": "已有账号？",
       "goLogin": "去登录"
     },
+    "github": {
+      "submit": "使用 GitHub 登录"
+    },
+    "or": "或",
     "fields": {
       "name": "姓名",
       "email": "邮箱",
@@ -69,6 +73,7 @@
       "passwordTooShort": "密码长度不符合要求",
       "passwordTooLong": "密码长度超出限制",
       "tooManyRequests": "请求过于频繁，请稍后重试",
+      "oauthFailed": "GitHub 登录失败或已取消，请重试",
       "failed": "操作失败，请稍后重试"
     },
     "signOut": "退出登录",

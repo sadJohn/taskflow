@@ -10,6 +10,7 @@ import { type SignUpFormValues, signUpFormSchema } from '../auth-forms'
 import { useSignUp } from '../auth-hooks'
 import { AuthField } from './auth-field'
 import { AuthPageLayout } from './auth-page-layout'
+import { GithubSignInButton } from './github-sign-in-button'
 
 interface SignUpFormProps {
   redirectTo?: string
@@ -52,6 +53,7 @@ export function SignUpForm({ redirectTo }: SignUpFormProps) {
       }
     >
       <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+        <GithubSignInButton redirectTo={redirectTo} />
         <AuthField
           id="register-name"
           label={t('auth.fields.name')}

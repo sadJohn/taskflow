@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchSession, signIn, signOut } from '@/features/auth/auth-api'
+import { fetchSession, signIn, signInWithGithub, signOut } from '@/features/auth/auth-api'
 import { ApiError } from '@/lib/api-error'
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -104,5 +104,44 @@ describe('auth-api', () => {
     vi.stubGlobal('fetch', outMock)
     await signOut()
     expect(readRequest(outMock.mock.calls[0]).url).toBe('http://localhost:3000/api/auth/sign-out')
+  })
+
+  it('signInWithGithub 调用社交登录接口并映射错误为 ApiError', async () => {
+    let receivedRequest: Request | undefined
+    let receivedBody: unknown
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(String(input), init)
+        receivedRequest = request
+        receivedBody = await request
+          .clone()
+          .json()
+          .catch(() => null)
+        return jsonResponse({ url: 'https://github.com/login/oauth/authorize', redirect: false })
+      })
+    vi.stubGlobal('fetch', fetchMock)
+    await signInWithGithub('/tasks')
+    expect(receivedRequest?.url).toBe('http://localhost:3000/api/auth/sign-in/social')
+    expect(receivedRequest?.method).toBe('POST')
+    expect(receivedBody).toMatchObject({
+      provider: 'github',
+      callbackURL: `${window.location.origin}/tasks`,
+      errorCallbackURL: `${window.location.origin}/login?error=oauth`,
+    })
+
+    const failMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse({ message: 'OAuth sign-in failed', code: 'UNKNOWN_PROVIDER' }, 400),
+      )
+    vi.stubGlobal('fetch', failMock)
+    const failure = signInWithGithub('/tasks')
+    await expect(failure).rejects.toBeInstanceOf(ApiError)
+    await expect(failure).rejects.toMatchObject({
+      status: 400,
+      code: 'UNKNOWN_PROVIDER',
+      messageKey: 'auth.error.failed',
+    })
   })
 })

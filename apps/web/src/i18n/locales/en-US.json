@@ -50,6 +50,10 @@
       "hasAccount": "Already have an account?",
       "goLogin": "Sign in"
     },
+    "github": {
+      "submit": "Sign in with GitHub"
+    },
+    "or": "or",
     "fields": {
       "name": "Name",
       "email": "Email",
@@ -69,6 +73,7 @@
       "passwordTooShort": "Password does not meet requirements",
       "passwordTooLong": "Password is too long",
       "tooManyRequests": "Too many requests, please try again later",
+      "oauthFailed": "GitHub sign-in failed or was cancelled. Please try again.",
       "failed": "Operation failed, please try again later"
     },
     "signOut": "Sign out",

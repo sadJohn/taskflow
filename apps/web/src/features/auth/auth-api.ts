@@ -57,3 +57,14 @@ export async function signOut(): Promise<void> {
   const { error } = await authClient.signOut()
   if (error) throw toApiError(error)
 }
+
+export async function signInWithGithub(callbackURL: string): Promise<void> {
+  // Better Auth 直接用回调地址作为 302 Location，相对路径会被解析到后端源站，必须转成前端绝对地址
+  const origin = window.location.origin
+  const { error } = await authClient.signIn.social({
+    provider: 'github',
+    callbackURL: new URL(callbackURL, origin).toString(),
+    errorCallbackURL: new URL('/login?error=oauth', origin).toString(),
+  })
+  if (error) throw toApiError(error)
+}
