@@ -9,6 +9,7 @@ export interface ProjectMemberRow {
   userId: string
   email: string
   name: string
+  image: string | null
   role: ProjectRole
   joinedAt: Date
 }
@@ -17,6 +18,7 @@ export interface ProjectUserRow {
   id: string
   name: string
   email: string
+  image: string | null
 }
 
 @Injectable()
@@ -30,6 +32,7 @@ export class ProjectMemberRepository {
         userId: schema.projectMember.userId,
         email: schema.user.email,
         name: schema.user.name,
+        image: schema.user.image,
         role: schema.projectMember.role,
         joinedAt: schema.projectMember.joinedAt,
       })
@@ -49,7 +52,12 @@ export class ProjectMemberRepository {
 
   async findUserByEmail(email: string): Promise<ProjectUserRow | null> {
     const [row] = await this.db
-      .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email })
+      .select({
+        id: schema.user.id,
+        name: schema.user.name,
+        email: schema.user.email,
+        image: schema.user.image,
+      })
       .from(schema.user)
       .where(eq(schema.user.email, email))
       .limit(1)

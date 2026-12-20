@@ -22,6 +22,7 @@ import { ActivityRepository } from '../activities/activity.repository.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
+import { StorageService } from '../storage/storage.service.js'
 import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
 import { ProjectRepository } from './project.repository.js'
 import type { ProjectMemberRow } from './project-member.repository.js'
@@ -40,12 +41,16 @@ function toProjectDto(row: ProjectWithRoleRow): ProjectDto {
   }
 }
 
-function toMemberDto(row: ProjectMemberRow): ProjectMemberDto {
+function toMemberDto(
+  row: ProjectMemberRow,
+  resolveImageUrl: (key: string | null) => string | null,
+): ProjectMemberDto {
   return {
     projectId: row.projectId,
     userId: row.userId,
     email: row.email,
     name: row.name,
+    imageUrl: resolveImageUrl(row.image),
     role: row.role,
     joinedAt: row.joinedAt.toISOString(),
   }
@@ -70,6 +75,7 @@ export class ProjectService {
     private readonly taskCache: TaskCacheService,
     private readonly transactions: DatabaseTransactionService,
     private readonly idempotency: IdempotencyService,
+    private readonly storage: StorageService,
   ) {}
 
   async create(
@@ -212,7 +218,7 @@ export class ProjectService {
   async listMembers(userId: string, projectId: string): Promise<ProjectMemberDto[]> {
     await this.assertMember(projectId, userId)
     const rows = await this.memberRepository.listByProject(projectId)
-    return rows.map(toMemberDto)
+    return rows.map((row) => toMemberDto(row, (key) => this.storage.toPublicUrl(key)))
   }
 
   async addMember(
@@ -240,6 +246,7 @@ export class ProjectService {
       userId: inserted.userId,
       email: target.email,
       name: target.name,
+      imageUrl: this.storage.toPublicUrl(target.image),
       role: inserted.role,
       joinedAt: inserted.joinedAt.toISOString(),
     }

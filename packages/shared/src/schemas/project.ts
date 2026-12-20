@@ -48,6 +48,7 @@ export const projectMemberSchema = z.object({
   userId: z.string(),
   email: z.string(),
   name: z.string(),
+  imageUrl: z.string().nullable(),
   role: projectRoleSchema,
   joinedAt: z.iso.datetime(),
 })

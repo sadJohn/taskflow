@@ -13,6 +13,7 @@ import { CommentService } from '../../../src/modules/comments/comment.service.js
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
 import type { NotificationOutboxService } from '../../../src/modules/notifications/outbox/notification-outbox.service.js'
 import type { TaskService } from '../../../src/modules/tasks/task.service.js'
+import { storageStub } from '../../helpers/storage-stub.js'
 
 const {
   getTaskMock,
@@ -50,6 +51,7 @@ const service = new CommentService(
   activityRepository,
   transactions,
   outbox,
+  storageStub,
 )
 
 let outboxSeq = 0
@@ -90,6 +92,7 @@ const commentRow: CommentRow = {
 const commentWithAuthor: CommentWithAuthorRow = {
   ...commentRow,
   authorName: 'User 1',
+  authorImage: null,
 }
 
 function taskNotFound(): BusinessException {
@@ -142,6 +145,7 @@ describe('CommentService.create', () => {
       taskId: 't1',
       authorId: 'u1',
       authorName: 'User 1',
+      authorImageUrl: null,
       content: '你好',
       createdAt: '2026-12-19T11:00:00.000Z',
       updatedAt: '2026-12-19T11:00:00.000Z',
@@ -311,7 +315,10 @@ describe('CommentService.list', () => {
 
   it('校验任务可达后返回分页评论 DTO', async () => {
     getTaskMock.mockResolvedValue(task)
-    listByTaskMock.mockResolvedValue({ items: [commentWithAuthor], total: 1 })
+    listByTaskMock.mockResolvedValue({
+      items: [{ ...commentWithAuthor, authorImage: 'avatars/u1/d.webp' }],
+      total: 1,
+    })
     const query = { page: 1, pageSize: 20 }
 
     const result = await service.list('u1', 't1', query)
@@ -325,6 +332,7 @@ describe('CommentService.list', () => {
           taskId: 't1',
           authorId: 'u1',
           authorName: 'User 1',
+          authorImageUrl: 'http://media.test/avatars/u1/d.webp',
           content: '你好',
           createdAt: '2026-12-19T11:00:00.000Z',
           updatedAt: '2026-12-19T11:00:00.000Z',

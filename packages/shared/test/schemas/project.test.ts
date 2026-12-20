@@ -3,6 +3,7 @@ import {
   addProjectMemberSchema,
   createProjectSchema,
   projectListQuerySchema,
+  projectMemberSchema,
   updateProjectSchema,
 } from '../../src/schemas/project.js'
 
@@ -46,6 +47,21 @@ describe('projectListQuerySchema', () => {
     ).toBe('updatedAt')
     expect(projectListQuerySchema.safeParse({ status: 'done' }).success).toBe(false)
     expect(projectListQuerySchema.safeParse({ sortBy: 'name' }).success).toBe(false)
+  })
+})
+
+describe('projectMemberSchema', () => {
+  it('输出 imageUrl', () => {
+    const parsed = projectMemberSchema.parse({
+      projectId: 'p1',
+      userId: 'u1',
+      email: 'a@b.com',
+      name: 'Alice',
+      imageUrl: null,
+      role: 'member',
+      joinedAt: '2026-12-20T00:00:00.000Z',
+    })
+    expect(parsed.imageUrl).toBeNull()
   })
 })
 

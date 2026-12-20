@@ -35,6 +35,7 @@ import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
+import { storageStub } from '../helpers/storage-stub.js'
 import {
   clearRedisPrefix,
   dropScopedTestDatabase,
@@ -86,6 +87,7 @@ const projectService = new ProjectService(
   disabledTaskCache,
   new DatabaseTransactionService(db),
   idempotencyService,
+  storageStub,
 )
 const taskService = new TaskService(
   new TaskRepository(db),
@@ -102,6 +104,7 @@ const commentService = new CommentService(
   activityRepository,
   new DatabaseTransactionService(db),
   notificationOutboxService,
+  storageStub,
 )
 
 let worker: Worker

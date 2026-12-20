@@ -5,7 +5,10 @@ import { desc, eq, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export type CommentRow = typeof schema.comment.$inferSelect
-export type CommentWithAuthorRow = CommentRow & { authorName: string }
+export type CommentWithAuthorRow = CommentRow & {
+  authorName: string
+  authorImage: string | null
+}
 
 export interface CreateCommentRecord {
   id: string
@@ -22,6 +25,7 @@ const COMMENT_SELECTION = {
   createdAt: schema.comment.createdAt,
   updatedAt: schema.comment.updatedAt,
   authorName: schema.user.name,
+  authorImage: schema.user.image,
 }
 
 @Injectable()

@@ -8,6 +8,7 @@ export const commentSchema = z.object({
   taskId: z.string(),
   authorId: z.string(),
   authorName: z.string(),
+  authorImageUrl: z.string().nullable(),
   content: z.string(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

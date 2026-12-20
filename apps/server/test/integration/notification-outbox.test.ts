@@ -21,6 +21,7 @@ import { ProjectMemberRepository } from '../../src/modules/projects/project-memb
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
+import { storageStub } from '../helpers/storage-stub.js'
 import {
   dropScopedTestDatabase,
   loadScopedTestDatabaseUrl,
@@ -52,6 +53,7 @@ const projectService = new ProjectService(
   disabledTaskCache,
   transactions,
   idempotencyService,
+  storageStub,
 )
 const outboxRepository = new NotificationOutboxRepository(db)
 const outboxService = new NotificationOutboxService(outboxRepository, fakeEnqueuer)
@@ -70,6 +72,7 @@ const commentService = new CommentService(
   activityRepository,
   transactions,
   outboxService,
+  storageStub,
 )
 
 async function createProjectWithMember() {
@@ -229,6 +232,7 @@ describe('通知 Outbox 集成', () => {
       activityRepository,
       new DatabaseTransactionService(db),
       failingOutbox,
+      storageStub,
     )
     await expect(
       failingCommentService.create('u2', task.id, { content: '回滚评论' }),

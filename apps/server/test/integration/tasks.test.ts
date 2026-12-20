@@ -29,6 +29,7 @@ import { ProjectMemberRepository } from '../../src/modules/projects/project-memb
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
+import { storageStub } from '../helpers/storage-stub.js'
 import {
   dropTasksTestDatabase,
   loadTasksTestDatabaseUrl,
@@ -52,6 +53,7 @@ const projectService = new ProjectService(
   disabledTaskCache,
   new DatabaseTransactionService(db),
   idempotencyService,
+  storageStub,
 )
 const outbox = {
   stage: async () => 'outbox-id',
@@ -72,6 +74,7 @@ const commentService = new CommentService(
   activityRepository,
   new DatabaseTransactionService(db),
   outbox,
+  storageStub,
 )
 
 beforeAll(async () => {
@@ -1013,6 +1016,24 @@ describe('任务评论与可见性集成', () => {
     }
   })
 
+  it('评论 DTO 返回当前用户头像地址', async () => {
+    await db
+      .update(schema.user)
+      .set({ image: 'avatars/u1/avatar.webp' })
+      .where(eq(schema.user.id, 'u1'))
+    const personal = await service.create('u1', {
+      title: '头像任务',
+      status: 'todo',
+      priority: 'medium',
+    })
+
+    const comment = await commentService.create('u1', personal.id, { content: '头像评论' })
+    expect(comment.authorImageUrl).toBe('http://media.test/avatars/u1/avatar.webp')
+
+    const comments = await commentService.list('u1', personal.id, { page: 1, pageSize: 20 })
+    expect(comments.items[0]?.authorImageUrl).toBe('http://media.test/avatars/u1/avatar.webp')
+  })
+
   it('项目成员可发表与查询评论，评论生成 comment_created 活动且列表分页正确', async () => {
     const first = await commentService.create(
       'u2',
@@ -1309,6 +1330,7 @@ describe('CommentService 事务回滚集成', () => {
           publishCalls += 1
         },
       } as unknown as NotificationOutboxService,
+      storageStub,
     )
 
     await expect(

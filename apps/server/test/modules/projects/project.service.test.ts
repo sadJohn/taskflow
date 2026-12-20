@@ -20,6 +20,7 @@ import type {
   ProjectMemberRepository,
   ProjectMemberRow,
 } from '../../../src/modules/projects/project-member.repository.js'
+import { storageStub } from '../../helpers/storage-stub.js'
 
 const {
   createWithOwnerMock,
@@ -84,6 +85,7 @@ const service = new ProjectService(
   taskCache,
   transactions,
   idempotency,
+  storageStub,
 )
 
 beforeEach(() => {
@@ -111,6 +113,7 @@ const memberRow: ProjectMemberRow = {
   userId: 'u2',
   email: 'u2@example.com',
   name: 'User 2',
+  image: null,
   role: 'member',
   joinedAt: new Date('2026-12-19T11:00:00.000Z'),
 }
@@ -407,6 +410,7 @@ describe('ProjectService.listMembers', () => {
         userId: 'u1',
         email: 'u1@example.com',
         name: 'User 1',
+        image: 'avatars/u1/a.webp',
         role: 'owner',
         joinedAt: new Date('2026-12-19T10:00:00.000Z'),
       },
@@ -423,6 +427,7 @@ describe('ProjectService.listMembers', () => {
         userId: 'u1',
         email: 'u1@example.com',
         name: 'User 1',
+        imageUrl: 'http://media.test/avatars/u1/a.webp',
         role: 'owner',
         joinedAt: '2026-12-19T10:00:00.000Z',
       },
@@ -431,6 +436,7 @@ describe('ProjectService.listMembers', () => {
         userId: 'u2',
         email: 'u2@example.com',
         name: 'User 2',
+        imageUrl: null,
         role: 'member',
         joinedAt: '2026-12-19T11:00:00.000Z',
       },
@@ -462,6 +468,7 @@ describe('ProjectService.addMember', () => {
       id: 'u2',
       name: 'User 2',
       email: 'u2@example.com',
+      image: 'avatars/u2/b.webp',
     })
     addMemberMock.mockResolvedValue({
       projectId: 'p1',
@@ -480,6 +487,7 @@ describe('ProjectService.addMember', () => {
       userId: 'u2',
       email: 'u2@example.com',
       name: 'User 2',
+      imageUrl: 'http://media.test/avatars/u2/b.webp',
       role: 'member',
       joinedAt: '2026-12-19T11:00:00.000Z',
     })

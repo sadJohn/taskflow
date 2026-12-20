@@ -9,7 +9,7 @@ import {
   MessageKey,
   projectListQuerySchema,
 } from '@repo/shared'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { translate } from '../../src/common/i18n/translate.js'
@@ -28,6 +28,7 @@ import { ProjectMemberRepository } from '../../src/modules/projects/project-memb
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
+import { storageStub } from '../helpers/storage-stub.js'
 import {
   dropProjectsTestDatabase,
   loadProjectsTestDatabaseUrl,
@@ -51,6 +52,7 @@ const service = new ProjectService(
   disabledTaskCache,
   new DatabaseTransactionService(db),
   idempotencyService,
+  storageStub,
 )
 const outbox = {
   stage: async () => 'outbox-id',
@@ -71,6 +73,7 @@ const commentService = new CommentService(
   activityRepository,
   new DatabaseTransactionService(db),
   outbox,
+  storageStub,
 )
 
 beforeAll(async () => {
@@ -364,6 +367,26 @@ describe('ProjectService 成员管理集成', () => {
     const u2Projects = await service.list('u2', projectListQuerySchema.parse({}))
     expect(u2Projects.items.map((item) => item.id)).toEqual(['p1'])
     expect(u2Projects.items[0]?.role).toBe('member')
+  })
+
+  it('成员 DTO 返回用户头像地址，无头像时返回 null', async () => {
+    await db
+      .update(schema.user)
+      .set({ image: 'avatars/u2/avatar.webp' })
+      .where(eq(schema.user.id, 'u2'))
+
+    const added = await service.addMember(
+      'u1',
+      'p1',
+      addProjectMemberSchema.parse({ email: 'u2@example.com' }),
+    )
+    expect(added.imageUrl).toBe('http://media.test/avatars/u2/avatar.webp')
+
+    const members = await service.listMembers('u1', 'p1')
+    expect(members.find((member) => member.userId === 'u2')?.imageUrl).toBe(
+      'http://media.test/avatars/u2/avatar.webp',
+    )
+    expect(members.find((member) => member.userId === 'u1')?.imageUrl).toBeNull()
   })
 
   it('重复添加成员返回 409，目标邮箱用户不存在返回 404', async () => {

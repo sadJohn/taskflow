@@ -10,16 +10,21 @@ import { uuidv7 } from 'uuidv7'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service.js'
+import { StorageService } from '../storage/storage.service.js'
 import { TaskService } from '../tasks/task.service.js'
 import type { CommentWithAuthorRow } from './comment.repository.js'
 import { CommentRepository } from './comment.repository.js'
 
-function toCommentDto(row: CommentWithAuthorRow): CommentDto {
+function toCommentDto(
+  row: CommentWithAuthorRow,
+  resolveImageUrl: (key: string | null) => string | null,
+): CommentDto {
   return {
     id: row.id,
     taskId: row.taskId,
     authorId: row.authorId,
     authorName: row.authorName,
+    authorImageUrl: resolveImageUrl(row.authorImage),
     content: row.content,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -34,6 +39,7 @@ export class CommentService {
     private readonly activityRepository: ActivityRepository,
     private readonly transactions: DatabaseTransactionService,
     private readonly outbox: NotificationOutboxService,
+    private readonly storage: StorageService,
   ) {}
 
   async create(userId: string, taskId: string, input: CreateCommentInput): Promise<CommentDto> {
@@ -90,7 +96,7 @@ export class CommentService {
     })
 
     await this.outbox.publish(outboxIds)
-    return toCommentDto(row)
+    return toCommentDto(row, (key) => this.storage.toPublicUrl(key))
   }
 
   async list(
@@ -100,6 +106,10 @@ export class CommentService {
   ): Promise<Paginated<CommentDto>> {
     await this.taskService.get(userId, taskId)
     const { items, total } = await this.repository.listByTask(taskId, query)
-    return paginate(items.map(toCommentDto), total, query)
+    return paginate(
+      items.map((row) => toCommentDto(row, (key) => this.storage.toPublicUrl(key))),
+      total,
+      query,
+    )
   }
 }
