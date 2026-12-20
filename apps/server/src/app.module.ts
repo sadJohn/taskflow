@@ -13,6 +13,7 @@ import { MeController } from './modules/me/me.controller.js'
 import { NotificationQueueModule } from './modules/notifications/queue/notification-queue.module.js'
 import { ProjectModule } from './modules/projects/project.module.js'
 import { RedisModule } from './modules/redis/redis.module.js'
+import { ScheduleQueueModule } from './modules/schedules/schedule-queue.module.js'
 import { TaskModule } from './modules/tasks/task.module.js'
 
 @Module({
@@ -22,6 +23,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
     RedisModule,
     JobsModule.register(),
     NotificationQueueModule.register(),
+    ScheduleQueueModule.register(),
     AuthModule,
     TaskModule,
     ProjectModule,

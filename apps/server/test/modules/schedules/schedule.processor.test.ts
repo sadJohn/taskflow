@@ -1,0 +1,53 @@
+import type { Job } from 'bullmq'
+import { UnrecoverableError } from 'bullmq'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DailySummaryService } from '../../../src/modules/schedules/daily-summary.service.js'
+import type { DueTaskScanService } from '../../../src/modules/schedules/due-task-scan.service.js'
+import { SCHEDULE_JOB_NAMES } from '../../../src/modules/schedules/schedule.constants.js'
+import { ScheduleProcessor } from '../../../src/modules/schedules/schedule.processor.js'
+
+const { dueTaskScanRunMock, dailySummaryRunMock } = vi.hoisted(() => ({
+  dueTaskScanRunMock: vi.fn(),
+  dailySummaryRunMock: vi.fn(),
+}))
+
+const processor = new ScheduleProcessor(
+  { run: dueTaskScanRunMock } as unknown as DueTaskScanService,
+  { run: dailySummaryRunMock } as unknown as DailySummaryService,
+)
+const jobOf = (name: string): Job =>
+  ({
+    id: 'j1',
+    name,
+    timestamp: Date.parse('2026-12-19T02:00:00.000Z'),
+    data: {},
+  }) as unknown as Job
+
+beforeEach(() => {
+  dueTaskScanRunMock.mockReset()
+  dailySummaryRunMock.mockReset()
+  dueTaskScanRunMock.mockResolvedValue({ scanned: 0, enqueued: 0 })
+  dailySummaryRunMock.mockResolvedValue({ users: 0, enqueued: 0 })
+})
+
+describe('ScheduleProcessor.process', () => {
+  it('due-task-scan 调用到期扫描服务一次', async () => {
+    await expect(processor.process(jobOf(SCHEDULE_JOB_NAMES.DueTaskScan))).resolves.toBeUndefined()
+    expect(dueTaskScanRunMock).toHaveBeenCalledTimes(1)
+    expect(dueTaskScanRunMock.mock.calls[0]?.[0]).toBeInstanceOf(Date)
+    expect(dailySummaryRunMock).not.toHaveBeenCalled()
+  })
+
+  it('daily-summary 按作业时间戳的 UTC 日期调用摘要服务', async () => {
+    await expect(processor.process(jobOf(SCHEDULE_JOB_NAMES.DailySummary))).resolves.toBeUndefined()
+    expect(dailySummaryRunMock).toHaveBeenCalledWith(
+      new Date('2026-12-19T02:00:00.000Z'),
+      '2026-12-19',
+    )
+    expect(dueTaskScanRunMock).not.toHaveBeenCalled()
+  })
+
+  it('未知作业名称抛 UnrecoverableError', async () => {
+    await expect(processor.process(jobOf('unknown'))).rejects.toBeInstanceOf(UnrecoverableError)
+  })
+})

@@ -1,0 +1,26 @@
+import { BullModule } from '@nestjs/bullmq'
+import { type DynamicModule, Module } from '@nestjs/common'
+import { env } from '../../config/env.js'
+import { NotificationsModule } from '../notifications/notifications.module.js'
+import { DailySummaryService } from './daily-summary.service.js'
+import { DueTaskScanService } from './due-task-scan.service.js'
+import { JobSchedulerService } from './job-scheduler.service.js'
+import { SCHEDULE_QUEUE } from './schedule.constants.js'
+import { ScheduleProcessor } from './schedule.processor.js'
+
+@Module({})
+// biome-ignore lint/complexity/noStaticOnlyClass: NestJS 动态模块需通过类上的静态 register() 条件注册
+export class ScheduleQueueModule {
+  static register(): DynamicModule {
+    if (!env.REDIS_URL) {
+      return { global: true, module: ScheduleQueueModule }
+    }
+
+    return {
+      global: true,
+      module: ScheduleQueueModule,
+      imports: [BullModule.registerQueue({ name: SCHEDULE_QUEUE }), NotificationsModule],
+      providers: [DueTaskScanService, DailySummaryService, ScheduleProcessor, JobSchedulerService],
+    }
+  }
+}

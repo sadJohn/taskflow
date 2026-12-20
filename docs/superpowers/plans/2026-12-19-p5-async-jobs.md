@@ -1103,7 +1103,7 @@ Expected: `schedules` 下全部单测 PASS。
   2. **逾期补偿（延迟 / 重启）**：额外插入 t4（u1，`dueAt = now - 23h`，todo，处于 24h 回看窗口内）；调用 `dueTaskScan.run(now)` 后等待生成一条 `task_overdue`（`dedupeKey: task_overdue:t4:<iso>`）；插入 `dueAt = now - 25h` 的 t5 则不会被扫描。
   3. **负责人与归属人相同去重**：插入 t6（u2 owner 且 assignee u2，`dueAt = 12:30`）；扫描后等待 `task_due_soon` 通知，u2 仅 1 条。
   4. **每日摘要与幂等**：用真实 `ProjectService`/`TaskService`（或直接插入 project/project_member/task）准备：u1 自建 todo 任务、u1 自建 in_progress 逾期任务、u3 项目任务（assignee u1）todo。调用 `dailySummary.run(now, '2026-12-19')` 并等待通知：u1 一条 `daily_summary`，`data.summary` 为 `{ todo: 2, inProgress: 1, overdue: 1 }`；u3 一条 `daily_summary`，summary `{ todo: 1, inProgress: 0, overdue: 0 }`；u2 无摘要。再次调用同样参数后仍各只有 1 条（`dedupeKey: daily_summary:u1:2026-12-19`）。
-  5. **调度器注册幂等（重启 / 多实例）**：构造真实 `Queue(SCHEDULE_QUEUE)` 与 `JobSchedulerService`，连续调用两次 `onApplicationBootstrap()`；断言 `(await queue.getJobSchedulers()).map((item) => item.id).sort()` 恰好为两个固定 `SCHEDULER_IDS` 值（长度 2，无重复）；关闭 queue。
+  5. **调度器注册幂等（重启 / 多实例）**：构造真实 `Queue(SCHEDULE_QUEUE)` 与 `JobSchedulerService`，连续调用两次 `onApplicationBootstrap()`；断言 `(await queue.getJobSchedulers()).map((item) => item.key).sort()` 恰好为两个固定 `SCHEDULER_IDS` 值（长度 2，无重复；BullMQ 6 的 `getJobSchedulers()` 用 `key` 保存调度器 id，`id` 字段为空）；关闭 queue。
 
 - [ ] **Step 6: 运行测试与类型检查**
 
