@@ -9,7 +9,7 @@ import { AuthModule } from './modules/auth/auth.module.js'
 import { CommentModule } from './modules/comments/comment.module.js'
 import { DatabaseModule } from './modules/database/database.module.js'
 import { JobsModule } from './modules/jobs/jobs.module.js'
-import { MeController } from './modules/me/me.controller.js'
+import { MeModule } from './modules/me/me.module.js'
 import { NotificationsModule } from './modules/notifications/notifications.module.js'
 import { NotificationQueueModule } from './modules/notifications/queue/notification-queue.module.js'
 import { ProjectModule } from './modules/projects/project.module.js'
@@ -34,8 +34,9 @@ import { TaskModule } from './modules/tasks/task.module.js'
     NotificationsModule,
     RealtimeModule,
     StorageModule,
+    MeModule,
   ],
-  controllers: [AppController, MeController],
+  controllers: [AppController],
   providers: [
     AuthGuard,
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
