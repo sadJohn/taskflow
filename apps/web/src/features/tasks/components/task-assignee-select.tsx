@@ -1,6 +1,6 @@
 import type { TaskDto } from '@repo/shared'
 import { useTranslation } from 'react-i18next'
-import { Select } from '@/components/ui/select'
+import { UserSelect } from '@/components/user-select'
 import { useProjectMembers } from '@/features/projects/project-hooks'
 import { toastError, toastSuccess } from '@/lib/utils'
 import { useUpdateTask } from '../task-hooks'
@@ -29,20 +29,19 @@ export function TaskAssigneeSelect({ task }: { task: TaskDto }) {
   }
 
   return (
-    <Select
+    <UserSelect
       value={task.assigneeId ?? ''}
       disabled={mutation.isPending || membersQuery.isPending}
-      aria-label={t('tasks.detail.assignee')}
-      onChange={(event) => {
-        void handleChange(event.target.value)
+      ariaLabel={t('tasks.detail.assignee')}
+      users={members.map((member) => ({
+        id: member.userId,
+        name: member.name,
+        imageUrl: member.imageUrl,
+      }))}
+      unassignedLabel={t('tasks.form.unassigned')}
+      onChange={(value) => {
+        void handleChange(value)
       }}
-    >
-      <option value="">{t('tasks.form.unassigned')}</option>
-      {members.map((member) => (
-        <option key={member.userId} value={member.userId}>
-          {member.name}
-        </option>
-      ))}
-    </Select>
+    />
   )
 }

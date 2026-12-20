@@ -8,7 +8,7 @@ import {
 } from '@repo/shared'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { UserSelect } from '@/components/user-select'
 import { useProjectList, useProjectMembers } from '@/features/projects/project-hooks'
 import { PROJECT_OPTIONS_QUERY } from '@/features/projects/project-query'
 import { type TranslationKey, translateKey } from '@/i18n'
@@ -85,10 +86,10 @@ export function TaskFormDialog({
     reset,
     setValue,
     watch,
+    control,
     formState: { errors, isSubmitting },
   } = form
   const selectedProjectId = watch('projectId')
-  const selectedAssigneeId = watch('assigneeId')
   const membersQuery = useProjectMembers(selectedProjectId || null)
 
   useEffect(() => {
@@ -223,19 +224,25 @@ export function TaskFormDialog({
 
             <div className="grid gap-2">
               <Label htmlFor="task-form-assignee">{t('tasks.form.assignee')}</Label>
-              <Select
-                id="task-form-assignee"
-                value={selectedAssigneeId}
-                disabled={!selectedProjectId}
-                {...register('assigneeId')}
-              >
-                <option value="">{t('tasks.form.unassigned')}</option>
-                {(membersQuery.data ?? []).map((member) => (
-                  <option key={member.userId} value={member.userId}>
-                    {member.name}
-                  </option>
-                ))}
-              </Select>
+              <Controller
+                control={control}
+                name="assigneeId"
+                render={({ field }) => (
+                  <UserSelect
+                    id="task-form-assignee"
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    users={(membersQuery.data ?? []).map((member) => ({
+                      id: member.userId,
+                      name: member.name,
+                      imageUrl: member.imageUrl,
+                    }))}
+                    unassignedLabel={t('tasks.form.unassigned')}
+                    disabled={!selectedProjectId}
+                    ariaLabel={t('tasks.form.assignee')}
+                  />
+                )}
+              />
               {errors.assigneeId?.message ? (
                 <p className="text-xs text-destructive" role="alert">
                   {translateKey(errors.assigneeId.message)}

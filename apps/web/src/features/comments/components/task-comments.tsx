@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { UserAvatar } from '@/components/user-avatar'
 import { formatDateTime } from '@/features/tasks/task-format'
 import { useLanguage } from '@/hooks/use-language'
 import type { TranslationKey } from '@/i18n'
@@ -113,7 +114,14 @@ export function TaskComments({ taskId }: { taskId: string }) {
               {comments.map((comment) => (
                 <li key={comment.id} className="rounded-md border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{comment.authorName}</span>
+                    <span className="flex items-center gap-2">
+                      <UserAvatar
+                        name={comment.authorName}
+                        imageUrl={comment.authorImageUrl}
+                        size="sm"
+                      />
+                      <span className="text-sm font-medium">{comment.authorName}</span>
+                    </span>
                     <time className="text-xs text-muted-foreground">
                       {formatDateTime(comment.createdAt, language)}
                     </time>

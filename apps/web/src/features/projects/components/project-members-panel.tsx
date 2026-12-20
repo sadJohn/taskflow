@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { UserAvatar } from '@/components/user-avatar'
 import type { TranslationKey } from '@/i18n'
 import { ApiError } from '@/lib/api-error'
 import { toastError, toastSuccess } from '@/lib/utils'
@@ -115,9 +116,12 @@ export function ProjectMembersPanel({ project }: { project: ProjectDto }) {
                 key={member.userId}
                 className="flex items-center justify-between gap-3 px-3 py-2.5"
               >
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium">{member.name}</div>
-                  <div className="truncate text-xs text-muted-foreground">{member.email}</div>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <UserAvatar name={member.name} imageUrl={member.imageUrl} size="md" />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">{member.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">{member.email}</div>
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Badge variant={member.role === 'owner' ? 'default' : 'secondary'}>
