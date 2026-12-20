@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paginationQuerySchema } from './pagination.js'
 
 export const NOTIFICATION_TYPES = [
   'task_assigned',
@@ -26,6 +27,35 @@ export const notificationDataSchema = z.object({
   summary: notificationSummarySchema.optional(),
 })
 
+export const notificationDtoSchema = z.object({
+  id: z.string(),
+  type: notificationTypeSchema,
+  taskId: z.string().nullable(),
+  data: notificationDataSchema,
+  readAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+})
+
+export const notificationListQuerySchema = paginationQuerySchema.extend({
+  // query string 只接受 "true" / "false"；用 z.coerce.boolean 会把 "false" 误判为 true
+  unreadOnly: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value === 'true'),
+})
+
+export const unreadCountSchema = z.object({
+  count: z.number().int().nonnegative(),
+})
+
+export const markAllReadResultSchema = z.object({
+  updated: z.number().int().nonnegative(),
+})
+
 export type NotificationType = z.infer<typeof notificationTypeSchema>
 export type NotificationSummary = z.infer<typeof notificationSummarySchema>
 export type NotificationData = z.infer<typeof notificationDataSchema>
+export type NotificationDto = z.infer<typeof notificationDtoSchema>
+export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>
+export type UnreadCountDto = z.infer<typeof unreadCountSchema>
+export type MarkAllReadResultDto = z.infer<typeof markAllReadResultSchema>

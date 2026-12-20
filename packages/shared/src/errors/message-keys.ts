@@ -9,6 +9,7 @@ export const MessageKey = {
   Forbidden: 'common.forbidden',
   NotFound: 'common.not_found',
   ServiceUnavailable: 'common.service_unavailable',
+  NotificationNotFound: 'notification.error.not_found',
   TaskNotFound: 'task.error.not_found',
   InvalidTaskStatusTransition: 'task.error.invalid_status_transition',
   TaskAssigneeRequiresProject: 'task.error.assignee_requires_project',
