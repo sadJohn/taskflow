@@ -6,40 +6,31 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from './notification-api'
-
-export const NOTIFICATION_POLL_INTERVAL_MS = 30_000
-
-export const notificationKeys = {
-  all: ['notifications'] as const,
-  lists: () => [...notificationKeys.all, 'list'] as const,
-  list: (query: NotificationListQuery) => [...notificationKeys.lists(), query] as const,
-  unreadCount: () => [...notificationKeys.all, 'unreadCount'] as const,
-}
+import { invalidateNotificationQueries, notificationKeys } from './notification-query'
+import {
+  resolveNotificationRefetchInterval,
+  useNotificationRealtimeConnected,
+} from './notification-realtime'
 
 export function useNotificationList(query: NotificationListQuery) {
+  const connected = useNotificationRealtimeConnected()
   return useQuery({
     queryKey: notificationKeys.list(query),
     queryFn: () => listNotifications(query),
     placeholderData: keepPreviousData,
-    refetchInterval: NOTIFICATION_POLL_INTERVAL_MS,
+    refetchInterval: resolveNotificationRefetchInterval(connected),
     refetchOnWindowFocus: true,
   })
 }
 
 export function useUnreadNotificationCount() {
+  const connected = useNotificationRealtimeConnected()
   return useQuery({
     queryKey: notificationKeys.unreadCount(),
     queryFn: getUnreadCount,
-    refetchInterval: NOTIFICATION_POLL_INTERVAL_MS,
+    refetchInterval: resolveNotificationRefetchInterval(connected),
     refetchOnWindowFocus: true,
   })
-}
-
-function invalidateNotificationQueries(queryClient: ReturnType<typeof useQueryClient>) {
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: notificationKeys.lists() }),
-    queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() }),
-  ])
 }
 
 export function useMarkNotificationRead() {
