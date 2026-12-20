@@ -1,7 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq'
 import { Injectable, Logger } from '@nestjs/common'
 import type { Queue } from 'bullmq'
-import { DEFAULT_JOB_OPTIONS } from '../jobs/jobs.constants.js'
+import { DEFAULT_JOB_OPTIONS } from '../../jobs/jobs.constants.js'
 import type { NotificationEnqueuer } from './notification-enqueuer.js'
 import type { NotificationJobPayload } from './notification-job.schema.js'
 import { NOTIFICATION_JOB_NAMES, NOTIFICATION_QUEUE } from './notification-queue.constants.js'

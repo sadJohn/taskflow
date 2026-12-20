@@ -9,6 +9,7 @@ import type {
   CommentWithAuthorRow,
 } from '../../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../../src/modules/comments/comment.service.js'
+import type { NotificationEnqueuer } from '../../../src/modules/notifications/queue/notification-enqueuer.js'
 import type { TaskService } from '../../../src/modules/tasks/task.service.js'
 
 const {
@@ -17,12 +18,14 @@ const {
   findWithAuthorByIdMock,
   listByTaskMock,
   activityCreateMock,
+  enqueueMock,
 } = vi.hoisted(() => ({
   getTaskMock: vi.fn(),
   createCommentMock: vi.fn(),
   findWithAuthorByIdMock: vi.fn(),
   listByTaskMock: vi.fn(),
   activityCreateMock: vi.fn(),
+  enqueueMock: vi.fn(),
 }))
 
 const taskService = { get: getTaskMock } as unknown as TaskService
@@ -32,7 +35,13 @@ const repository = {
   listByTask: listByTaskMock,
 } as unknown as CommentRepository
 const activityRepository = { create: activityCreateMock } as unknown as ActivityRepository
-const service = new CommentService(taskService, repository, activityRepository)
+const notificationEnqueuer = { enqueue: enqueueMock } as unknown as NotificationEnqueuer
+const service = new CommentService(
+  taskService,
+  repository,
+  activityRepository,
+  notificationEnqueuer,
+)
 
 const task: TaskDto = {
   id: 't1',
@@ -77,6 +86,8 @@ describe('CommentService.create', () => {
     createCommentMock.mockReset()
     findWithAuthorByIdMock.mockReset()
     activityCreateMock.mockReset()
+    enqueueMock.mockReset()
+    enqueueMock.mockResolvedValue(true)
   })
 
   it('校验任务可达后写入评论并记录 comment_created 活动', async () => {
@@ -137,6 +148,80 @@ describe('CommentService.create', () => {
     expect(createCommentMock).not.toHaveBeenCalled()
     expect(findWithAuthorByIdMock).not.toHaveBeenCalled()
     expect(activityCreateMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('CommentService 通知触发', () => {
+  beforeEach(() => {
+    getTaskMock.mockReset()
+    createCommentMock.mockReset()
+    findWithAuthorByIdMock.mockReset()
+    activityCreateMock.mockReset()
+    enqueueMock.mockReset()
+    enqueueMock.mockResolvedValue(true)
+    createCommentMock.mockImplementation(
+      async (record: { id: string; taskId: string; authorId: string; content: string }) => ({
+        ...commentRow,
+        ...record,
+      }),
+    )
+    findWithAuthorByIdMock.mockImplementation(async (id: string) => ({
+      ...commentWithAuthor,
+      id,
+      authorId: 'u3',
+    }))
+  })
+
+  it('评论成功后向任务归属人与负责人各入队一条 task_commented，且排除作者', async () => {
+    getTaskMock.mockResolvedValue({ ...task, userId: 'u1', assigneeId: 'u2' })
+
+    await service.create('u3', 't1', { content: '进展如何' })
+
+    const commentRecord = createCommentMock.mock.calls[0]?.[0] as { id: string } | undefined
+    const commentId = commentRecord?.id ?? ''
+    expect(enqueueMock).toHaveBeenCalledTimes(2)
+    expect(enqueueMock).toHaveBeenCalledWith({
+      recipientId: 'u1',
+      type: 'task_commented',
+      taskId: 't1',
+      dedupeKey: `task_commented:${commentId}`,
+      data: { taskId: 't1', title: '任务', commentId, actorId: 'u3' },
+    })
+    expect(enqueueMock).toHaveBeenCalledWith({
+      recipientId: 'u2',
+      type: 'task_commented',
+      taskId: 't1',
+      dedupeKey: `task_commented:${commentId}`,
+      data: { taskId: 't1', title: '任务', commentId, actorId: 'u3' },
+    })
+  })
+
+  it('归属人即评论作者且无负责人时不入队', async () => {
+    getTaskMock.mockResolvedValue({ ...task, userId: 'u1', assigneeId: null })
+
+    await service.create('u1', 't1', { content: '自评' })
+
+    expect(enqueueMock).not.toHaveBeenCalled()
+  })
+
+  it('归属人与负责人相同且非作者时只入队一条', async () => {
+    getTaskMock.mockResolvedValue({ ...task, userId: 'u1', assigneeId: 'u1' })
+
+    await service.create('u3', 't1', { content: '提醒' })
+
+    expect(enqueueMock).toHaveBeenCalledTimes(1)
+    expect(enqueueMock).toHaveBeenCalledWith(expect.objectContaining({ recipientId: 'u1' }))
+  })
+
+  it('入队返回 false 时 create 仍正常返回评论 DTO', async () => {
+    getTaskMock.mockResolvedValue({ ...task, userId: 'u1', assigneeId: 'u2' })
+    enqueueMock.mockResolvedValue(false)
+
+    await expect(service.create('u3', 't1', { content: '你好' })).resolves.toMatchObject({
+      taskId: 't1',
+      authorId: 'u3',
+      content: '你好',
+    })
   })
 })
 

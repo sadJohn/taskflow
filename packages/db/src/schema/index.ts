@@ -1,5 +1,6 @@
 export * from './activity.js'
 export * from './auth.js'
 export * from './comment.js'
+export * from './notification.js'
 export * from './project.js'
 export * from './task.js'

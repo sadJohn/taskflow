@@ -13,6 +13,7 @@ import type {
   ActivityWithActorRow,
 } from '../../../src/modules/activities/activity.repository.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
+import type { NotificationEnqueuer } from '../../../src/modules/notifications/queue/notification-enqueuer.js'
 import type { ProjectService } from '../../../src/modules/projects/project.service.js'
 import type {
   CreateTaskRecord,
@@ -36,6 +37,7 @@ const {
   readDetailMock,
   readListMock,
   invalidateUsersMock,
+  enqueueMock,
 } = vi.hoisted(() => ({
   createMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
@@ -50,6 +52,7 @@ const {
   readDetailMock: vi.fn(),
   readListMock: vi.fn(),
   invalidateUsersMock: vi.fn(),
+  enqueueMock: vi.fn(),
 }))
 const repository = {
   create: createMock,
@@ -72,13 +75,22 @@ const taskCache = {
   readList: readListMock,
   invalidateUsers: invalidateUsersMock,
 } as unknown as TaskCacheService
-const service = new TaskService(repository, projectService, activityRepository, taskCache)
+const notificationEnqueuer = { enqueue: enqueueMock } as unknown as NotificationEnqueuer
+const service = new TaskService(
+  repository,
+  projectService,
+  activityRepository,
+  taskCache,
+  notificationEnqueuer,
+)
 
 beforeEach(() => {
   readDetailMock.mockReset()
   readListMock.mockReset()
   invalidateUsersMock.mockReset()
   listMemberIdsMock.mockReset()
+  enqueueMock.mockReset()
+  enqueueMock.mockResolvedValue(true)
   readListMock.mockImplementation(async (_userId, _query, loader) => loader())
   readDetailMock.mockImplementation(async (_userId, _taskId, loader) => loader())
   invalidateUsersMock.mockResolvedValue(undefined)
@@ -826,6 +838,118 @@ describe('TaskService.listActivities', () => {
       total: 1,
       page: 1,
       pageSize: 20,
+    })
+  })
+})
+
+describe('TaskService 通知触发', () => {
+  beforeEach(() => {
+    createMock.mockReset()
+    findAccessibleByIdMock.mockReset()
+    updateAccessibleMock.mockReset()
+    assertMemberMock.mockReset()
+    isMemberMock.mockReset()
+    activityCreateMock.mockReset()
+    enqueueMock.mockReset()
+    enqueueMock.mockResolvedValue(true)
+  })
+
+  it('create 分配项目任务给他人时入队 task_assigned', async () => {
+    assertMemberMock.mockResolvedValue('owner')
+    isMemberMock.mockResolvedValue(true)
+    createMock.mockImplementation(async (record: CreateTaskRecord) => ({ ...baseRow, ...record }))
+
+    const dto = await service.create('u1', {
+      title: '写计划',
+      status: 'todo',
+      priority: 'high',
+      projectId: 'p1',
+      assigneeId: 'u2',
+    })
+
+    expect(enqueueMock).toHaveBeenCalledTimes(1)
+    expect(enqueueMock).toHaveBeenCalledWith({
+      recipientId: 'u2',
+      type: 'task_assigned',
+      taskId: dto.id,
+      dedupeKey: `task_assigned:${dto.id}:${baseRow.updatedAt.toISOString()}`,
+      data: { taskId: dto.id, title: '写计划', actorId: 'u1' },
+    })
+  })
+
+  it('create 未分配或负责人为创建者自身时不入队', async () => {
+    assertMemberMock.mockResolvedValue('owner')
+    isMemberMock.mockResolvedValue(true)
+    createMock.mockImplementation(async (record: CreateTaskRecord) => ({ ...baseRow, ...record }))
+
+    await service.create('u1', {
+      title: '自己任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: 'p1',
+      assigneeId: 'u1',
+    })
+    expect(enqueueMock).not.toHaveBeenCalled()
+
+    await service.create('u1', {
+      title: '未分配任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: 'p1',
+    })
+    expect(enqueueMock).not.toHaveBeenCalled()
+  })
+
+  it('update 仅在新负责人非空、发生变化且非操作者时入队 task_assigned', async () => {
+    const current = { ...baseRow, projectId: 'p1', assigneeId: null }
+    findAccessibleByIdMock.mockResolvedValue(current)
+    isMemberMock.mockResolvedValue(true)
+    updateAccessibleMock.mockImplementation(
+      async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
+        ...current,
+        ...patch,
+        updatedAt: new Date('2026-12-19T11:00:00.000Z'),
+      }),
+    )
+
+    const dto = await service.update('u1', 't1', { assigneeId: 'u2' })
+    expect(enqueueMock).toHaveBeenCalledTimes(1)
+    expect(enqueueMock).toHaveBeenCalledWith({
+      recipientId: 'u2',
+      type: 'task_assigned',
+      taskId: 't1',
+      dedupeKey: `task_assigned:t1:${dto.updatedAt}`,
+      data: { taskId: 't1', title: baseRow.title, actorId: 'u1' },
+    })
+
+    enqueueMock.mockClear()
+    findAccessibleByIdMock.mockResolvedValue({ ...current, assigneeId: 'u2' })
+    await service.update('u1', 't1', { assigneeId: 'u2' })
+    expect(enqueueMock).not.toHaveBeenCalled()
+
+    await service.update('u1', 't1', { assigneeId: null })
+    expect(enqueueMock).not.toHaveBeenCalled()
+
+    findAccessibleByIdMock.mockResolvedValue(current)
+    await service.update('u1', 't1', { assigneeId: 'u1' })
+    expect(enqueueMock).not.toHaveBeenCalled()
+  })
+
+  it('入队返回 false 时 update 仍返回更新后的 DTO', async () => {
+    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', assigneeId: null })
+    isMemberMock.mockResolvedValue(true)
+    updateAccessibleMock.mockImplementation(
+      async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
+        ...baseRow,
+        projectId: 'p1',
+        ...patch,
+      }),
+    )
+    enqueueMock.mockResolvedValue(false)
+
+    await expect(service.update('u1', 't1', { assigneeId: 'u2' })).resolves.toMatchObject({
+      id: 't1',
+      assigneeId: 'u2',
     })
   })
 })

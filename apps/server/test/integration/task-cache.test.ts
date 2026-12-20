@@ -18,6 +18,7 @@ import {
   taskCacheVersionKey,
   taskDetailCacheKey,
 } from '../../src/modules/cache/task-cache.service.js'
+import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
@@ -45,11 +46,13 @@ const projectService = new ProjectService(
   activityRepository,
   taskCache,
 )
+const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
 const taskService = new TaskService(
   new TaskRepository(db),
   projectService,
   activityRepository,
   taskCache,
+  notificationEnqueuer,
 )
 
 beforeAll(async () => {
@@ -275,6 +278,7 @@ describe('任务缓存写路径一致性集成', () => {
       disabledProjectService,
       activityRepository,
       disabledTaskCache,
+      notificationEnqueuer,
     )
 
     const task = await disabledTaskService.create(

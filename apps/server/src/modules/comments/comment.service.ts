@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Inject, Injectable } from '@nestjs/common'
 import {
   type CommentDto,
   type CommentListQuery,
@@ -8,6 +8,10 @@ import {
 } from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
 import { ActivityRepository } from '../activities/activity.repository.js'
+import {
+  NOTIFICATION_ENQUEUER,
+  type NotificationEnqueuer,
+} from '../notifications/queue/notification-enqueuer.js'
 import { TaskService } from '../tasks/task.service.js'
 import type { CommentWithAuthorRow } from './comment.repository.js'
 import { CommentRepository } from './comment.repository.js'
@@ -30,6 +34,7 @@ export class CommentService {
     private readonly taskService: TaskService,
     private readonly repository: CommentRepository,
     private readonly activityRepository: ActivityRepository,
+    @Inject(NOTIFICATION_ENQUEUER) private readonly notifications: NotificationEnqueuer,
   ) {}
 
   async create(userId: string, taskId: string, input: CreateCommentInput): Promise<CommentDto> {
@@ -56,6 +61,22 @@ export class CommentService {
         commentId: created.id,
       },
     })
+    const recipients = new Set([task.userId, ...(task.assigneeId ? [task.assigneeId] : [])])
+    recipients.delete(userId)
+    for (const recipientId of recipients) {
+      await this.notifications.enqueue({
+        recipientId,
+        type: 'task_commented',
+        taskId: task.id,
+        dedupeKey: `task_commented:${created.id}`,
+        data: {
+          taskId: task.id,
+          title: task.title,
+          commentId: created.id,
+          actorId: userId,
+        },
+      })
+    }
     return toCommentDto(row)
   }
 

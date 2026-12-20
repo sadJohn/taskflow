@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common'
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common'
 import {
   ACTIVITY_CHANGE_FIELDS,
   type ActivityChange,
@@ -19,6 +19,10 @@ import { BusinessException } from '../../common/exceptions/business.exception.js
 import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
+import {
+  NOTIFICATION_ENQUEUER,
+  type NotificationEnqueuer,
+} from '../notifications/queue/notification-enqueuer.js'
 import { ProjectService } from '../projects/project.service.js'
 import type { TaskRow, UpdateTaskRecord } from './task.repository.js'
 import { TaskRepository } from './task.repository.js'
@@ -83,7 +87,19 @@ export class TaskService {
     private readonly projectService: ProjectService,
     private readonly activityRepository: ActivityRepository,
     private readonly taskCache: TaskCacheService,
+    @Inject(NOTIFICATION_ENQUEUER) private readonly notifications: NotificationEnqueuer,
   ) {}
+
+  private async enqueueTaskAssignedNotification(actorId: string, row: TaskRow): Promise<void> {
+    if (row.assigneeId === null || row.assigneeId === actorId) return
+    await this.notifications.enqueue({
+      recipientId: row.assigneeId,
+      type: 'task_assigned',
+      taskId: row.id,
+      dedupeKey: `task_assigned:${row.id}:${row.updatedAt.toISOString()}`,
+      data: { taskId: row.id, title: row.title, actorId },
+    })
+  }
 
   private async invalidateTaskCaches(
     userIds: string[],
@@ -132,6 +148,7 @@ export class TaskService {
       type: 'task_created',
       data: { taskId: row.id, title: row.title },
     })
+    await this.enqueueTaskAssignedNotification(userId, row)
     return toTaskDto(row)
   }
 
@@ -232,6 +249,9 @@ export class TaskService {
         type: 'task_updated',
         data: { taskId: row.id, title: row.title, changes },
       })
+    }
+    if (row.assigneeId !== current.assigneeId) {
+      await this.enqueueTaskAssignedNotification(userId, row)
     }
     return toTaskDto(row)
   }

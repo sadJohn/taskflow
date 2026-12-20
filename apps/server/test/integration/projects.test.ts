@@ -17,6 +17,7 @@ import { CacheService } from '../../src/modules/cache/cache.service.js'
 import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../src/modules/comments/comment.service.js'
+import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
@@ -41,16 +42,19 @@ const service = new ProjectService(
   activityRepository,
   disabledTaskCache,
 )
+const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
 const taskService = new TaskService(
   new TaskRepository(db),
   service,
   activityRepository,
   disabledTaskCache,
+  notificationEnqueuer,
 )
 const commentService = new CommentService(
   taskService,
   new CommentRepository(db),
   activityRepository,
+  notificationEnqueuer,
 )
 
 beforeAll(async () => {

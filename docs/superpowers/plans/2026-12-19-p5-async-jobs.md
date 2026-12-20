@@ -72,17 +72,18 @@ apps/server/
 │       │   ├── job-timeout.ts               # withJobTimeout / JobTimeoutError
 │       │   └── jobs.module.ts               # BullModule.forRoot 条件注册
 │       ├── notifications/                   # 通知业务内聚
-│       │   ├── notification-queue.constants.ts # NOTIFICATION_QUEUE / NOTIFICATION_JOB_NAMES / Worker 选项
-│       │   ├── notification-job.schema.ts   # 队列负载 Zod schema
-│       │   ├── notification-enqueuer.ts     # NOTIFICATION_ENQUEUER + 接口 + 空实现
-│       │   ├── notification-queue.service.ts# 队列生产者（失败降级）
-│       │   ├── notification-queue.module.ts # 条件注册通知队列 + 全局导出 Token
 │       │   ├── notification.repository.ts   # 幂等写入 / exists
 │       │   ├── notification.service.ts      # 创建与存在性查询
 │       │   ├── notifications.module.ts      # 通知持久化与查询仓储装配
 │       │   ├── notification-job.repository.ts # 任务状态 / 扫描 / 摘要查询
 │       │   ├── notification-relevance.ts    # 纯函数：通知是否仍有效
-│       │   └── notification.processor.ts    # send-notification Worker
+│       │   └── queue/                       # 通知队列与投递 Worker
+│       │       ├── notification-queue.constants.ts # NOTIFICATION_QUEUE / NOTIFICATION_JOB_NAMES / Worker 选项
+│       │       ├── notification-job.schema.ts   # 队列负载 Zod schema
+│       │       ├── notification-enqueuer.ts     # NOTIFICATION_ENQUEUER + 接口 + 空实现
+│       │       ├── notification-queue.service.ts# 队列生产者（失败降级）
+│       │       ├── notification-queue.module.ts # 条件注册通知队列 + 全局导出 Token
+│       │       └── notification.processor.ts    # send-notification Worker
 │       ├── schedules/                       # 定时任务业务内聚
 │       │   ├── schedule.constants.ts        # 队列 / 作业 / 调度器名、扫描 / 摘要常量
 │       │   ├── due-task-scan.service.ts     # 到期任务扫描扇出

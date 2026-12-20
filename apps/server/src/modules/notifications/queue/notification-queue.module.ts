@@ -1,6 +1,8 @@
 import { BullModule } from '@nestjs/bullmq'
 import { type DynamicModule, Module } from '@nestjs/common'
-import { env } from '../../config/env.js'
+import { env } from '../../../config/env.js'
+import { NotificationsModule } from '../notifications.module.js'
+import { NotificationProcessor } from './notification.processor.js'
 import { disabledNotificationEnqueuer, NOTIFICATION_ENQUEUER } from './notification-enqueuer.js'
 import { NOTIFICATION_QUEUE } from './notification-queue.constants.js'
 import { NotificationQueueService } from './notification-queue.service.js'
@@ -21,9 +23,10 @@ export class NotificationQueueModule {
     return {
       global: true,
       module: NotificationQueueModule,
-      imports: [BullModule.registerQueue({ name: NOTIFICATION_QUEUE })],
+      imports: [BullModule.registerQueue({ name: NOTIFICATION_QUEUE }), NotificationsModule],
       providers: [
         NotificationQueueService,
+        NotificationProcessor,
         { provide: NOTIFICATION_ENQUEUER, useExisting: NotificationQueueService },
       ],
       exports: [NOTIFICATION_ENQUEUER],

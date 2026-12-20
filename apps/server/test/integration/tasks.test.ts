@@ -17,6 +17,7 @@ import { CacheService } from '../../src/modules/cache/cache.service.js'
 import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../src/modules/comments/comment.service.js'
+import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
@@ -41,13 +42,20 @@ const projectService = new ProjectService(
   activityRepository,
   disabledTaskCache,
 )
+const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
 const service = new TaskService(
   new TaskRepository(db),
   projectService,
   activityRepository,
   disabledTaskCache,
+  notificationEnqueuer,
 )
-const commentService = new CommentService(service, new CommentRepository(db), activityRepository)
+const commentService = new CommentService(
+  service,
+  new CommentRepository(db),
+  activityRepository,
+  notificationEnqueuer,
+)
 
 beforeAll(async () => {
   await recreateTasksTestDatabase(databaseUrl)

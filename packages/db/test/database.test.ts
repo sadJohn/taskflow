@@ -27,7 +27,7 @@ function rowsOf<T>(result: unknown): T[] {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE TABLE "task", "user", "session", "account", "verification" RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE "notification", "task", "user", "session", "account", "verification" RESTART IDENTITY CASCADE`,
   )
 })
 
@@ -82,6 +82,7 @@ describe('PostgreSQL 基础能力', () => {
       'account',
       'activity',
       'comment',
+      'notification',
       'project',
       'project_member',
       'session',
@@ -97,7 +98,8 @@ describe('PostgreSQL 基础能力', () => {
     expect(migrationNames).toContain('20261219095304_cold_banshee')
     expect(migrationNames).toContain('20261219121156_true_impossible_man')
     expect(migrationNames).toContain('20261219123917_safe_captain_flint')
-    expect(migrationNames).toHaveLength(6)
+    expect(migrationNames).toContain('20261220043124_heavy_old_lace')
+    expect(migrationNames).toHaveLength(7)
   })
 
   it('重复执行迁移幂等且保留已有数据', async () => {

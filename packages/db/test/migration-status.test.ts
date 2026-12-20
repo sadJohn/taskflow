@@ -36,6 +36,7 @@ describe('getMigrationStatus', () => {
       '20261219095304_cold_banshee',
       '20261219121156_true_impossible_man',
       '20261219123917_safe_captain_flint',
+      '20261220043124_heavy_old_lace',
     ]
     expect(status.local.map((item) => item.name)).toEqual(migrationNames)
     expect(status.applied.map((item) => item.name)).toEqual(migrationNames)
