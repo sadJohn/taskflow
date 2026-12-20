@@ -18,3 +18,5 @@ export function createDatabase(connectionString: string) {
 }
 
 export type Database = ReturnType<typeof createDatabase>['db']
+export type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+export type DbExecutor = Database | DbTransaction

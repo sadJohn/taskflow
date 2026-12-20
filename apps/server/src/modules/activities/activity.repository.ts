@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { type Database, schema } from '@repo/db'
+import { type Database, type DbExecutor, schema } from '@repo/db'
 import {
   type ActivityData,
   type ActivityType,
@@ -36,8 +36,8 @@ const ACTIVITY_SELECTION = {
 export class ActivityRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  async create(input: CreateActivityRecord): Promise<void> {
-    const [row] = await this.db
+  async create(input: CreateActivityRecord, executor: DbExecutor = this.db): Promise<void> {
+    const [row] = await executor
       .insert(schema.activity)
       .values(input)
       .returning({ id: schema.activity.id })

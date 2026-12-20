@@ -11,6 +11,7 @@ import { CacheService } from '../../src/modules/cache/cache.service.js'
 import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../src/modules/comments/comment.service.js'
+import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import { parseBullConnection } from '../../src/modules/jobs/bull-connection.js'
 import { DEFAULT_JOB_OPTIONS } from '../../src/modules/jobs/jobs.constants.js'
 import { NotificationRepository } from '../../src/modules/notifications/notification.repository.js'
@@ -65,6 +66,7 @@ const taskService = new TaskService(
   projectService,
   activityRepository,
   disabledTaskCache,
+  new DatabaseTransactionService(db),
   notificationQueueService,
 )
 const commentService = new CommentService(

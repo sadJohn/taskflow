@@ -17,6 +17,7 @@ import { CacheService } from '../../src/modules/cache/cache.service.js'
 import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../src/modules/comments/comment.service.js'
+import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
@@ -48,6 +49,7 @@ const service = new TaskService(
   projectService,
   activityRepository,
   disabledTaskCache,
+  new DatabaseTransactionService(db),
   notificationEnqueuer,
 )
 const commentService = new CommentService(
@@ -1052,5 +1054,68 @@ describe('任务评论与可见性集成', () => {
         status: 404,
       })
     }
+  })
+})
+
+describe('TaskService 事务回滚集成', () => {
+  function failingActivity(): ActivityRepository {
+    return {
+      create: async () => {
+        throw new Error('activity insert failed')
+      },
+      listByTask: activityRepository.listByTask,
+    } as unknown as ActivityRepository
+  }
+
+  it('活动写入失败时事务回滚，任务与活动都不落库且不通知', async () => {
+    let enqueueCalls = 0
+    const failingService = new TaskService(
+      new TaskRepository(db),
+      projectService,
+      failingActivity(),
+      disabledTaskCache,
+      new DatabaseTransactionService(db),
+      {
+        enqueue: async () => {
+          enqueueCalls += 1
+          return true
+        },
+      } as unknown as NotificationEnqueuer,
+    )
+
+    await expect(
+      failingService.create('u1', { title: '回滚任务', status: 'todo', priority: 'medium' }),
+    ).rejects.toThrow('activity insert failed')
+
+    expect(await db.select().from(schema.task)).toHaveLength(0)
+    expect(await db.select().from(schema.activity)).toHaveLength(0)
+    expect(enqueueCalls).toBe(0)
+  })
+
+  it('更新时活动写入失败事务回滚，任务标题保持原值且无 task_updated 活动', async () => {
+    const task = await service.create('u1', {
+      title: '原值标题',
+      status: 'todo',
+      priority: 'medium',
+    })
+    const failingService = new TaskService(
+      new TaskRepository(db),
+      projectService,
+      failingActivity(),
+      disabledTaskCache,
+      new DatabaseTransactionService(db),
+      notificationEnqueuer,
+    )
+
+    await expect(
+      failingService.update('u1', task.id, { title: '不应生效', status: 'in_progress' }),
+    ).rejects.toThrow('activity insert failed')
+
+    const rows = await db.select().from(schema.task)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.title).toBe('原值标题')
+    expect(rows[0]?.status).toBe('todo')
+    const activities = await db.select().from(schema.activity)
+    expect(activities.filter((row) => row.type === 'task_updated')).toHaveLength(0)
   })
 })

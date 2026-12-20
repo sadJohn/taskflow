@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { type Database, schema } from '@repo/db'
+import { type Database, type DbExecutor, schema } from '@repo/db'
 import {
   escapeLikePattern,
   type TaskListQuery,
@@ -44,8 +44,8 @@ const SORT_COLUMNS = {
 export class TaskRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  async create(input: CreateTaskRecord): Promise<TaskRow> {
-    const [row] = await this.db.insert(schema.task).values(input).returning()
+  async create(input: CreateTaskRecord, executor: DbExecutor = this.db): Promise<TaskRow> {
+    const [row] = await executor.insert(schema.task).values(input).returning()
     if (!row) {
       throw new Error('任务创建未返回记录')
     }
@@ -110,8 +110,12 @@ export class TaskRepository {
     return { items, total }
   }
 
-  async findAccessibleById(id: string, userId: string): Promise<TaskRow | null> {
-    const [row] = await this.db
+  async findAccessibleById(
+    id: string,
+    userId: string,
+    executor: DbExecutor = this.db,
+  ): Promise<TaskRow | null> {
+    const [row] = await executor
       .select()
       .from(schema.task)
       .where(and(eq(schema.task.id, id), this.visibleToUserCondition(userId)))
@@ -123,8 +127,9 @@ export class TaskRepository {
     id: string,
     userId: string,
     patch: UpdateTaskRecord,
+    executor: DbExecutor = this.db,
   ): Promise<TaskRow | null> {
-    const [row] = await this.db
+    const [row] = await executor
       .update(schema.task)
       .set({ ...patch, updatedAt: new Date() })
       .where(and(eq(schema.task.id, id), this.visibleToUserCondition(userId)))
@@ -132,8 +137,12 @@ export class TaskRepository {
     return row ?? null
   }
 
-  async deleteAccessible(id: string, userId: string): Promise<boolean> {
-    const rows = await this.db
+  async deleteAccessible(
+    id: string,
+    userId: string,
+    executor: DbExecutor = this.db,
+  ): Promise<boolean> {
+    const rows = await executor
       .delete(schema.task)
       .where(and(eq(schema.task.id, id), this.visibleToUserCondition(userId)))
       .returning({ id: schema.task.id })

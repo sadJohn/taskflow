@@ -19,6 +19,7 @@ import { BusinessException } from '../../common/exceptions/business.exception.js
 import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
+import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import {
   NOTIFICATION_ENQUEUER,
   type NotificationEnqueuer,
@@ -87,6 +88,7 @@ export class TaskService {
     private readonly projectService: ProjectService,
     private readonly activityRepository: ActivityRepository,
     private readonly taskCache: TaskCacheService,
+    private readonly transactions: DatabaseTransactionService,
     @Inject(NOTIFICATION_ENQUEUER) private readonly notifications: NotificationEnqueuer,
   ) {}
 
@@ -128,26 +130,35 @@ export class TaskService {
       await this.projectService.assertMember(projectId, userId)
     }
     await this.assertValidAssignee(projectId, assigneeId)
-    const row = await this.repository.create({
-      id: uuidv7(),
-      userId,
-      projectId,
-      assigneeId,
-      title: input.title,
-      description: input.description ?? null,
-      status: input.status,
-      priority: input.priority,
-      dueAt: input.dueAt ? new Date(input.dueAt) : null,
+    const row = await this.transactions.run(async (tx) => {
+      const created = await this.repository.create(
+        {
+          id: uuidv7(),
+          userId,
+          projectId,
+          assigneeId,
+          title: input.title,
+          description: input.description ?? null,
+          status: input.status,
+          priority: input.priority,
+          dueAt: input.dueAt ? new Date(input.dueAt) : null,
+        },
+        tx,
+      )
+      await this.activityRepository.create(
+        {
+          id: uuidv7(),
+          projectId: created.projectId,
+          taskId: created.id,
+          actorId: userId,
+          type: 'task_created',
+          data: { taskId: created.id, title: created.title },
+        },
+        tx,
+      )
+      return created
     })
     await this.invalidateTaskCaches([userId], [row.projectId])
-    await this.activityRepository.create({
-      id: uuidv7(),
-      projectId: row.projectId,
-      taskId: row.id,
-      actorId: userId,
-      type: 'task_created',
-      data: { taskId: row.id, title: row.title },
-    })
     await this.enqueueTaskAssignedNotification(userId, row)
     return toTaskDto(row)
   }
@@ -207,49 +218,55 @@ export class TaskService {
   }
 
   async update(userId: string, id: string, input: UpdateTaskInput): Promise<TaskDto> {
-    const current = await this.repository.findAccessibleById(id, userId)
-    if (!current) {
-      throw this.taskNotFound()
-    }
-    const projectChanged = input.projectId !== undefined && input.projectId !== current.projectId
-    const nextProjectId = input.projectId === undefined ? current.projectId : input.projectId
-    let nextAssigneeId = input.assigneeId === undefined ? current.assigneeId : input.assigneeId
-    // 跨项目移动或移出项目时，原负责人可能已不属于目标项目，未显式指定则自动清空
-    if (projectChanged && input.assigneeId === undefined) {
-      nextAssigneeId = null
-    }
-    if (projectChanged && nextProjectId !== null) {
-      await this.projectService.assertMember(nextProjectId, userId)
-    }
-    await this.assertValidAssignee(nextProjectId, nextAssigneeId)
-    if (input.status !== undefined && !canTransitionTaskStatus(current.status, input.status)) {
-      throw new BusinessException(
-        ErrorCode.InvalidTaskStatusTransition,
-        MessageKey.InvalidTaskStatusTransition,
-        { from: current.status, to: input.status },
-        HttpStatus.CONFLICT,
-      )
-    }
-    const patch = toUpdateRecord(input)
-    if (nextAssigneeId !== current.assigneeId) {
-      patch.assigneeId = nextAssigneeId
-    }
-    const row = await this.repository.updateAccessible(id, userId, patch)
-    if (!row) {
-      throw this.taskNotFound()
-    }
+    const { current, row } = await this.transactions.run(async (tx) => {
+      const current = await this.repository.findAccessibleById(id, userId, tx)
+      if (!current) {
+        throw this.taskNotFound()
+      }
+      const projectChanged = input.projectId !== undefined && input.projectId !== current.projectId
+      const nextProjectId = input.projectId === undefined ? current.projectId : input.projectId
+      let nextAssigneeId = input.assigneeId === undefined ? current.assigneeId : input.assigneeId
+      // 跨项目移动或移出项目时，原负责人可能已不属于目标项目，未显式指定则自动清空
+      if (projectChanged && input.assigneeId === undefined) {
+        nextAssigneeId = null
+      }
+      if (projectChanged && nextProjectId !== null) {
+        await this.projectService.assertMember(nextProjectId, userId)
+      }
+      await this.assertValidAssignee(nextProjectId, nextAssigneeId)
+      if (input.status !== undefined && !canTransitionTaskStatus(current.status, input.status)) {
+        throw new BusinessException(
+          ErrorCode.InvalidTaskStatusTransition,
+          MessageKey.InvalidTaskStatusTransition,
+          { from: current.status, to: input.status },
+          HttpStatus.CONFLICT,
+        )
+      }
+      const patch = toUpdateRecord(input)
+      if (nextAssigneeId !== current.assigneeId) {
+        patch.assigneeId = nextAssigneeId
+      }
+      const row = await this.repository.updateAccessible(id, userId, patch, tx)
+      if (!row) {
+        throw this.taskNotFound()
+      }
+      const changes = diffTaskChanges(current, patch, row)
+      if (changes.length > 0) {
+        await this.activityRepository.create(
+          {
+            id: uuidv7(),
+            projectId: row.projectId,
+            taskId: row.id,
+            actorId: userId,
+            type: 'task_updated',
+            data: { taskId: row.id, title: row.title, changes },
+          },
+          tx,
+        )
+      }
+      return { current, row }
+    })
     await this.invalidateTaskCaches([userId, current.userId], [current.projectId, row.projectId])
-    const changes = diffTaskChanges(current, patch, row)
-    if (changes.length > 0) {
-      await this.activityRepository.create({
-        id: uuidv7(),
-        projectId: row.projectId,
-        taskId: row.id,
-        actorId: userId,
-        type: 'task_updated',
-        data: { taskId: row.id, title: row.title, changes },
-      })
-    }
     if (row.assigneeId !== current.assigneeId) {
       await this.enqueueTaskAssignedNotification(userId, row)
     }
@@ -257,23 +274,29 @@ export class TaskService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
-    const current = await this.repository.findAccessibleById(id, userId)
-    if (!current) {
-      throw this.taskNotFound()
-    }
-    const deleted = await this.repository.deleteAccessible(id, userId)
-    if (!deleted) {
-      throw this.taskNotFound()
-    }
-    await this.invalidateTaskCaches([userId, current.userId], [current.projectId])
-    await this.activityRepository.create({
-      id: uuidv7(),
-      projectId: current.projectId,
-      taskId: null,
-      actorId: userId,
-      type: 'task_deleted',
-      data: { taskId: current.id, title: current.title },
+    const current = await this.transactions.run(async (tx) => {
+      const current = await this.repository.findAccessibleById(id, userId, tx)
+      if (!current) {
+        throw this.taskNotFound()
+      }
+      const deleted = await this.repository.deleteAccessible(id, userId, tx)
+      if (!deleted) {
+        throw this.taskNotFound()
+      }
+      await this.activityRepository.create(
+        {
+          id: uuidv7(),
+          projectId: current.projectId,
+          taskId: null,
+          actorId: userId,
+          type: 'task_deleted',
+          data: { taskId: current.id, title: current.title },
+        },
+        tx,
+      )
+      return current
     })
+    await this.invalidateTaskCaches([userId, current.userId], [current.projectId])
   }
 
   async listActivities(

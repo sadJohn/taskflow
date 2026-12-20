@@ -18,6 +18,7 @@ import {
   taskCacheVersionKey,
   taskDetailCacheKey,
 } from '../../src/modules/cache/task-cache.service.js'
+import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
@@ -52,6 +53,7 @@ const taskService = new TaskService(
   projectService,
   activityRepository,
   taskCache,
+  new DatabaseTransactionService(db),
   notificationEnqueuer,
 )
 
@@ -278,6 +280,7 @@ describe('任务缓存写路径一致性集成', () => {
       disabledProjectService,
       activityRepository,
       disabledTaskCache,
+      new DatabaseTransactionService(db),
       notificationEnqueuer,
     )
 

@@ -17,6 +17,7 @@ import { CacheService } from '../../src/modules/cache/cache.service.js'
 import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../src/modules/comments/comment.service.js'
+import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import type { NotificationEnqueuer } from '../../src/modules/notifications/queue/notification-enqueuer.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
@@ -48,6 +49,7 @@ const taskService = new TaskService(
   service,
   activityRepository,
   disabledTaskCache,
+  new DatabaseTransactionService(db),
   notificationEnqueuer,
 )
 const commentService = new CommentService(
