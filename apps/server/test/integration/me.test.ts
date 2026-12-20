@@ -80,4 +80,18 @@ describe('MeService 资料查询与昵称修改', () => {
   it('用户不存在时 getProfile 抛 Unauthorized', async () => {
     await expect(service.getProfile('missing')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
+
+  it('repository.updateImage 写入后 getProfile 返回新 imageUrl，清空后返回 null', async () => {
+    await db.insert(schema.user).values({
+      id: 'u1',
+      name: 'U1',
+      email: 'u1@example.com',
+    })
+    await expect(repository.updateImage('u1', 'avatars/u1/new.webp')).resolves.toBe(true)
+    await expect(service.getProfile('u1')).resolves.toMatchObject({
+      imageUrl: 'http://media.test/avatars/u1/new.webp',
+    })
+    await expect(repository.updateImage('u1', null)).resolves.toBe(true)
+    await expect(service.getProfile('u1')).resolves.toMatchObject({ imageUrl: null })
+  })
 })
