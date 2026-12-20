@@ -1,5 +1,7 @@
 export const SCHEDULE_QUEUE = 'taskflow-schedules'
 
+export const SCHEDULE_PRODUCER_QUEUE = Symbol('SCHEDULE_PRODUCER_QUEUE')
+
 export const SCHEDULE_JOB_NAMES = {
   DueTaskScan: 'due-task-scan',
   DailySummary: 'daily-summary',

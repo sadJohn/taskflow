@@ -2,6 +2,8 @@ import type { NestWorkerOptions } from '@nestjs/bullmq'
 
 export const NOTIFICATION_QUEUE = 'taskflow-notifications'
 
+export const NOTIFICATION_PRODUCER_QUEUE = Symbol('NOTIFICATION_PRODUCER_QUEUE')
+
 export const NOTIFICATION_JOB_NAMES = {
   SendNotification: 'send-notification',
 } as const

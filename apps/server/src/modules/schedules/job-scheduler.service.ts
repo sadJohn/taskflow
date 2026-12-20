@@ -1,5 +1,10 @@
-import { InjectQueue } from '@nestjs/bullmq'
-import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from '@nestjs/common'
 import type { Queue } from 'bullmq'
 import { DEFAULT_JOB_OPTIONS } from '../jobs/jobs.constants.js'
 import {
@@ -7,15 +12,19 @@ import {
   DAILY_SUMMARY_TZ,
   DUE_TASK_SCAN_INTERVAL_MS,
   SCHEDULE_JOB_NAMES,
-  SCHEDULE_QUEUE,
+  SCHEDULE_PRODUCER_QUEUE,
   SCHEDULER_IDS,
 } from './schedule.constants.js'
 
 @Injectable()
-export class JobSchedulerService implements OnApplicationBootstrap {
+export class JobSchedulerService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(JobSchedulerService.name)
 
-  constructor(@InjectQueue(SCHEDULE_QUEUE) private readonly queue: Queue) {}
+  constructor(@Inject(SCHEDULE_PRODUCER_QUEUE) private readonly queue: Queue) {}
+
+  async onModuleDestroy(): Promise<void> {
+    await this.queue.close()
+  }
 
   async onApplicationBootstrap(): Promise<void> {
     try {

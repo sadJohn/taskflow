@@ -1,16 +1,22 @@
-import { InjectQueue } from '@nestjs/bullmq'
-import { Injectable, Logger } from '@nestjs/common'
+import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common'
 import type { Queue } from 'bullmq'
 import { DEFAULT_JOB_OPTIONS } from '../../jobs/jobs.constants.js'
 import type { NotificationEnqueuer } from './notification-enqueuer.js'
 import type { NotificationJobPayload } from './notification-job.schema.js'
-import { NOTIFICATION_JOB_NAMES, NOTIFICATION_QUEUE } from './notification-queue.constants.js'
+import {
+  NOTIFICATION_JOB_NAMES,
+  NOTIFICATION_PRODUCER_QUEUE,
+} from './notification-queue.constants.js'
 
 @Injectable()
-export class NotificationQueueService implements NotificationEnqueuer {
+export class NotificationQueueService implements NotificationEnqueuer, OnModuleDestroy {
   private readonly logger = new Logger(NotificationQueueService.name)
 
-  constructor(@InjectQueue(NOTIFICATION_QUEUE) private readonly queue: Queue) {}
+  constructor(@Inject(NOTIFICATION_PRODUCER_QUEUE) private readonly queue: Queue) {}
+
+  async onModuleDestroy(): Promise<void> {
+    await this.queue.close()
+  }
 
   async enqueue(payload: NotificationJobPayload): Promise<boolean> {
     try {

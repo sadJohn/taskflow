@@ -1,6 +1,7 @@
 import type { ConnectionOptions } from 'bullmq'
 
 const DEFAULT_REDIS_PORT = 6379
+const PRODUCER_CONNECT_TIMEOUT_MS = 1000
 
 /**
  * 将 REDIS_URL 解析为 BullMQ 连接参数。
@@ -28,5 +29,19 @@ export function parseBullConnection(url: string): ConnectionOptions {
     db,
     ...(parsed.protocol === 'rediss:' ? { tls: {} } : {}),
     maxRetriesPerRequest: null,
+  }
+}
+
+/**
+ * 生产者（Queue）专用快速失败配置。
+ * Worker 依赖阻塞命令与无限重连，必须固定 maxRetriesPerRequest: null；
+ * 但业务请求触发的入队不能被 Redis 不可用挂起，因此生产者连接禁用离线队列并快速失败。
+ */
+export function parseBullProducerConnection(url: string): ConnectionOptions {
+  return {
+    ...parseBullConnection(url),
+    maxRetriesPerRequest: 1,
+    enableOfflineQueue: false,
+    connectTimeout: PRODUCER_CONNECT_TIMEOUT_MS,
   }
 }
