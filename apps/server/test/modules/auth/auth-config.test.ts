@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AUTH_SIGN_IN_RATE_LIMIT,
+  AUTH_SIGN_UP_RATE_LIMIT,
+  resolveAuthRateLimitOptions,
   resolveDefaultCookieAttributes,
   resolveTrustedOrigins,
 } from '../../../src/modules/auth/auth-config.js'
@@ -44,5 +47,32 @@ describe('resolveDefaultCookieAttributes', () => {
       secure: true,
       path: '/',
     })
+  })
+})
+
+describe('resolveAuthRateLimitOptions', () => {
+  it('显式启用内存限流并配置默认窗口', () => {
+    const options = resolveAuthRateLimitOptions()
+    expect(options.enabled).toBe(true)
+    expect(options.storage).toBe('memory')
+    expect(options.window).toBe(10)
+    expect(options.max).toBe(100)
+  })
+
+  it('为登录与注册接口配置更严格的自定义规则', () => {
+    const options = resolveAuthRateLimitOptions()
+    expect(options.customRules).toEqual({
+      '/sign-in/email': { window: 60, max: 5 },
+      '/sign-up/email': { window: 60, max: 3 },
+    })
+    expect(AUTH_SIGN_IN_RATE_LIMIT).toEqual({ window: 60, max: 5 })
+    expect(AUTH_SIGN_UP_RATE_LIMIT).toEqual({ window: 60, max: 3 })
+  })
+
+  it('每次调用返回独立对象，避免调用方修改污染后续配置', () => {
+    const first = resolveAuthRateLimitOptions()
+    const second = resolveAuthRateLimitOptions()
+    expect(first).not.toBe(second)
+    expect(first.customRules).not.toBe(second.customRules)
   })
 })

@@ -17,8 +17,10 @@ import {
   updateProjectSchema,
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
+import { RateLimit } from '../../common/decorators/rate-limit.decorator.js'
 import { ValidatedHeaders } from '../../common/decorators/validated-headers.decorator.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
+import { RateLimitGuard } from '../../common/guards/rate-limit.guard.js'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import type { SessionUser } from '../auth/auth.service.js'
 import { ProjectService } from './project.service.js'
@@ -84,6 +86,9 @@ export class ProjectController {
   }
 
   @Post(':id/members')
+  // Nest 先执行类级 @UseGuards(AuthGuard) 再执行方法级守卫，RateLimitGuard 可读取 request.user.id
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'project-member-add', limit: 10, windowMs: 60_000 })
   async addMember(
     @CurrentUser() user: SessionUser,
     @Param('id') id: string,

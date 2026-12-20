@@ -62,6 +62,7 @@ function fallbackMessage(status: number): string {
   if (status === 401) return translateKey('common.unauthorized')
   if (status === 403) return translateKey('common.forbidden')
   if (status === 404) return translateKey('common.not_found')
+  if (status === 429) return translateKey('common.too_many_requests')
   return translateKey('common.internal_error')
 }
 

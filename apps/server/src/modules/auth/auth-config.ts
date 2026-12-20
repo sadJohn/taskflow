@@ -1,3 +1,23 @@
+import type { BetterAuthRateLimitOptions } from 'better-auth'
+
+export const AUTH_SIGN_IN_RATE_LIMIT = { window: 60, max: 5 } as const
+export const AUTH_SIGN_UP_RATE_LIMIT = { window: 60, max: 3 } as const
+
+export function resolveAuthRateLimitOptions(): BetterAuthRateLimitOptions {
+  return {
+    // 显式启用：Better Auth 默认仅在生产环境开启限流
+    enabled: true,
+    // 单实例内存计数；多实例共享限流状态时再引入 secondaryStorage / Redis
+    storage: 'memory',
+    window: 10,
+    max: 100,
+    customRules: {
+      '/sign-in/email': { ...AUTH_SIGN_IN_RATE_LIMIT },
+      '/sign-up/email': { ...AUTH_SIGN_UP_RATE_LIMIT },
+    },
+  }
+}
+
 export interface AuthCookieAttributes {
   httpOnly: true
   sameSite: 'lax'

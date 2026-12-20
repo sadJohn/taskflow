@@ -3,7 +3,11 @@ import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { env } from '../../config/env.js'
 import { db } from '../database/database.client.js'
-import { resolveDefaultCookieAttributes, resolveTrustedOrigins } from './auth-config.js'
+import {
+  resolveAuthRateLimitOptions,
+  resolveDefaultCookieAttributes,
+  resolveTrustedOrigins,
+} from './auth-config.js'
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -16,6 +20,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  rateLimit: resolveAuthRateLimitOptions(),
   advanced: {
     defaultCookieAttributes: resolveDefaultCookieAttributes(env.BETTER_AUTH_URL),
   },

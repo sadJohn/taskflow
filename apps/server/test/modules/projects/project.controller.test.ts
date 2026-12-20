@@ -1,4 +1,8 @@
+import { GUARDS_METADATA } from '@nestjs/common/constants'
 import { describe, expect, it, vi } from 'vitest'
+import { RATE_LIMIT_METADATA_KEY } from '../../../src/common/decorators/rate-limit.decorator.js'
+import { AuthGuard } from '../../../src/common/guards/auth.guard.js'
+import { RateLimitGuard } from '../../../src/common/guards/rate-limit.guard.js'
 import type { SessionUser } from '../../../src/modules/auth/auth.service.js'
 import { ProjectController } from '../../../src/modules/projects/project.controller.js'
 import type { ProjectService } from '../../../src/modules/projects/project.service.js'
@@ -29,5 +33,21 @@ describe('ProjectController.create', () => {
 
     await controller.create(user, undefined, body)
     expect(service.create).toHaveBeenCalledWith('u1', body, undefined)
+  })
+})
+
+describe('ProjectController.addMember 限流元数据', () => {
+  it('类级守卫为 AuthGuard，方法级守卫为 RateLimitGuard（Nest 先类级后方法级，保证可读到用户）', () => {
+    const classGuards = Reflect.getMetadata(GUARDS_METADATA, ProjectController)
+    expect(classGuards).toContain(AuthGuard)
+
+    const method = ProjectController.prototype.addMember
+    const methodGuards = Reflect.getMetadata(GUARDS_METADATA, method)
+    expect(methodGuards).toEqual([RateLimitGuard])
+    expect(Reflect.getMetadata(RATE_LIMIT_METADATA_KEY, method)).toEqual({
+      name: 'project-member-add',
+      limit: 10,
+      windowMs: 60_000,
+    })
   })
 })

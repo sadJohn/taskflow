@@ -13,6 +13,7 @@ export const ErrorCode = {
   ProjectMemberExists: 'PROJECT_MEMBER_EXISTS',
   ProjectOwnerCannotBeRemoved: 'PROJECT_OWNER_CANNOT_BE_REMOVED',
   ServiceUnavailable: 'SERVICE_UNAVAILABLE',
+  TooManyRequests: 'TOO_MANY_REQUESTS',
   IdempotencyKeyConflict: 'IDEMPOTENCY_KEY_CONFLICT',
 } as const
 
