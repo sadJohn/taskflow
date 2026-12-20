@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { MeRepository } from '../../../src/modules/me/me.repository.js'
 import { MeService } from '../../../src/modules/me/me.service.js'
 import type { StorageService } from '../../../src/modules/storage/storage.service.js'
@@ -7,10 +8,13 @@ const findProfileByIdMock = vi.fn()
 const findByIdMock = vi.fn()
 const updateNameMock = vi.fn()
 const updateImageMock = vi.fn()
+const listCoMemberIdsMock = vi.fn()
+const deleteByIdMock = vi.fn()
 const toPublicUrlMock = vi.fn()
 const createUploadUrlMock = vi.fn()
 const verifyAvatarObjectMock = vi.fn()
 const tryDeleteObjectMock = vi.fn()
+const invalidateUsersMock = vi.fn()
 
 function createService(): MeService {
   return new MeService(
@@ -19,6 +23,8 @@ function createService(): MeService {
       findById: findByIdMock,
       updateName: updateNameMock,
       updateImage: updateImageMock,
+      listCoMemberIds: listCoMemberIdsMock,
+      deleteById: deleteByIdMock,
     } as unknown as MeRepository,
     {
       toPublicUrl: toPublicUrlMock,
@@ -26,6 +32,7 @@ function createService(): MeService {
       verifyAvatarObject: verifyAvatarObjectMock,
       tryDeleteObject: tryDeleteObjectMock,
     } as unknown as StorageService,
+    { invalidateUsers: invalidateUsersMock } as unknown as TaskCacheService,
   )
 }
 
@@ -35,10 +42,13 @@ describe('MeService', () => {
     findByIdMock.mockReset()
     updateNameMock.mockReset()
     updateImageMock.mockReset()
+    listCoMemberIdsMock.mockReset()
+    deleteByIdMock.mockReset()
     toPublicUrlMock.mockReset()
     createUploadUrlMock.mockReset()
     verifyAvatarObjectMock.mockReset()
     tryDeleteObjectMock.mockReset()
+    invalidateUsersMock.mockReset()
   })
 
   it('getProfile 返回完整资料并解析头像 URL', async () => {
@@ -186,5 +196,75 @@ describe('MeService', () => {
       code: 'UNAUTHORIZED',
     })
     expect(verifyAvatarObjectMock).not.toHaveBeenCalled()
+  })
+
+  it('确认邮箱不一致时抛 ConfirmationMismatch 且不删除用户', async () => {
+    const service = createService()
+    findByIdMock.mockResolvedValue({
+      id: 'u1',
+      email: 'a@b.com',
+      name: 'A',
+      image: null,
+    })
+    await expect(service.deleteAccount('u1', { confirmEmail: 'x@y.com' })).rejects.toMatchObject({
+      code: 'CONFIRMATION_MISMATCH',
+    })
+    expect(deleteByIdMock).not.toHaveBeenCalled()
+  })
+
+  it('注销成功：删除用户、清理头像对象并失效同项目成员任务缓存', async () => {
+    const service = createService()
+    findByIdMock.mockResolvedValue({
+      id: 'u1',
+      email: 'a@b.com',
+      name: 'A',
+      image: 'avatars/u1/a.webp',
+    })
+    listCoMemberIdsMock.mockResolvedValue(['u2'])
+    deleteByIdMock.mockResolvedValue(true)
+    invalidateUsersMock.mockResolvedValue(undefined)
+    await expect(service.deleteAccount('u1', { confirmEmail: 'a@b.com' })).resolves.toBeNull()
+    expect(tryDeleteObjectMock).toHaveBeenCalledWith('avatars/u1/a.webp')
+    expect(invalidateUsersMock).toHaveBeenCalledWith(['u2'])
+  })
+
+  it('缓存失效失败不影响注销结果', async () => {
+    const service = createService()
+    findByIdMock.mockResolvedValue({
+      id: 'u1',
+      email: 'a@b.com',
+      name: 'A',
+      image: null,
+    })
+    listCoMemberIdsMock.mockResolvedValue(['u2'])
+    deleteByIdMock.mockResolvedValue(true)
+    invalidateUsersMock.mockRejectedValue(new Error('redis down'))
+    await expect(service.deleteAccount('u1', { confirmEmail: 'a@b.com' })).resolves.toBeNull()
+  })
+
+  it('用户已不存在时注销抛 Unauthorized 且不删除', async () => {
+    const service = createService()
+    findByIdMock.mockResolvedValue(null)
+    await expect(service.deleteAccount('u1', { confirmEmail: 'a@b.com' })).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    })
+    expect(deleteByIdMock).not.toHaveBeenCalled()
+  })
+
+  it('并发删除导致 deleteById 返回 false 时抛 Unauthorized 且不清理头像与缓存', async () => {
+    const service = createService()
+    findByIdMock.mockResolvedValue({
+      id: 'u1',
+      email: 'a@b.com',
+      name: 'A',
+      image: 'avatars/u1/a.webp',
+    })
+    listCoMemberIdsMock.mockResolvedValue(['u2'])
+    deleteByIdMock.mockResolvedValue(false)
+    await expect(service.deleteAccount('u1', { confirmEmail: 'a@b.com' })).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    })
+    expect(tryDeleteObjectMock).not.toHaveBeenCalled()
+    expect(invalidateUsersMock).not.toHaveBeenCalled()
   })
 })

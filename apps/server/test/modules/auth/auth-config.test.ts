@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AUTH_SIGN_IN_RATE_LIMIT,
   AUTH_SIGN_UP_RATE_LIMIT,
+  buildExpiredSessionCookie,
   resolveAuthRateLimitOptions,
   resolveDefaultCookieAttributes,
   resolveTrustedOrigins,
@@ -47,6 +48,17 @@ describe('resolveDefaultCookieAttributes', () => {
       secure: true,
       path: '/',
     })
+  })
+})
+
+describe('buildExpiredSessionCookie', () => {
+  it('生成过期会话 Cookie，HTTPS 使用 __Secure- 前缀', () => {
+    expect(buildExpiredSessionCookie('http://localhost:3000')).toBe(
+      'better-auth.session_token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax',
+    )
+    expect(buildExpiredSessionCookie('https://app.example.com')).toBe(
+      '__Secure-better-auth.session_token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax; Secure',
+    )
   })
 })
 

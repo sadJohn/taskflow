@@ -43,3 +43,14 @@ export function resolveDefaultCookieAttributes(baseUrl: string): AuthCookieAttri
     path: '/',
   }
 }
+
+export function resolveSessionCookieName(baseUrl: string): string {
+  return resolveDefaultCookieAttributes(baseUrl).secure
+    ? '__Secure-better-auth.session_token'
+    : 'better-auth.session_token'
+}
+
+export function buildExpiredSessionCookie(baseUrl: string): string {
+  const cookie = `${resolveSessionCookieName(baseUrl)}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax`
+  return resolveDefaultCookieAttributes(baseUrl).secure ? `${cookie}; Secure` : cookie
+}

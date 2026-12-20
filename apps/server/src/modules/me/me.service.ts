@@ -1,23 +1,28 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable, Logger } from '@nestjs/common'
 import {
   type AvatarUploadRequest,
   type AvatarUploadUrlDto,
   type ConfirmAvatarUploadInput,
+  type DeleteAccountInput,
   ErrorCode,
   MessageKey,
   type UpdateProfileInput,
   type UserProfileDto,
 } from '@repo/shared'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
+import { TaskCacheService } from '../cache/task-cache.service.js'
 import { StorageService } from '../storage/storage.service.js'
 import type { MeProfileRow } from './me.repository.js'
 import { MeRepository } from './me.repository.js'
 
 @Injectable()
 export class MeService {
+  private readonly logger = new Logger(MeService.name)
+
   constructor(
     private readonly repository: MeRepository,
     private readonly storage: StorageService,
+    private readonly taskCache: TaskCacheService,
   ) {}
 
   async getProfile(userId: string): Promise<UserProfileDto> {
@@ -57,6 +62,36 @@ export class MeService {
       await this.storage.tryDeleteObject(user.image)
     }
     return this.getProfile(userId)
+  }
+
+  async deleteAccount(userId: string, input: DeleteAccountInput): Promise<null> {
+    const user = await this.repository.findById(userId)
+    if (!user) {
+      throw this.unauthorized()
+    }
+    if (user.email.toLowerCase() !== input.confirmEmail) {
+      throw new BusinessException(ErrorCode.ConfirmationMismatch, MessageKey.ConfirmationMismatch)
+    }
+
+    const coMemberIds = await this.repository.listCoMemberIds(userId)
+    const deleted = await this.repository.deleteById(userId)
+    if (!deleted) {
+      throw this.unauthorized()
+    }
+
+    await this.storage.tryDeleteObject(user.image)
+    await this.invalidateTaskCaches(coMemberIds)
+    return null
+  }
+
+  private async invalidateTaskCaches(userIds: string[]): Promise<void> {
+    try {
+      await this.taskCache.invalidateUsers(userIds)
+    } catch (error) {
+      this.logger.warn(
+        `任务缓存失效失败: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
   }
 
   private unauthorized(): BusinessException {
