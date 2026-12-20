@@ -14,6 +14,7 @@ import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AuthNotificationsRouteImport } from './routes/_auth/notifications'
+import { Route as AuthSettingsRouteImport } from './routes/_auth/settings'
 import { Route as AuthProjectsIndexRouteImport } from './routes/_auth/projects/index'
 import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
 import { Route as AuthTasksIndexRouteImport } from './routes/_auth/tasks/index'
@@ -43,6 +44,11 @@ const AuthNotificationsRoute = AuthNotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthSettingsRoute = AuthSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthProjectsIndexRoute = AuthProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/notifications': typeof AuthNotificationsRoute
+  '/settings': typeof AuthSettingsRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/tasks/$taskId': typeof AuthTasksTaskIdRoute
   '/projects/': typeof AuthProjectsIndexRoute
@@ -79,6 +86,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/notifications': typeof AuthNotificationsRoute
+  '/settings': typeof AuthSettingsRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/tasks/$taskId': typeof AuthTasksTaskIdRoute
   '/projects': typeof AuthProjectsIndexRoute
@@ -91,6 +99,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/_auth/notifications': typeof AuthNotificationsRoute
+  '/_auth/settings': typeof AuthSettingsRoute
   '/_auth/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/_auth/tasks/$taskId': typeof AuthTasksTaskIdRoute
   '/_auth/projects/': typeof AuthProjectsIndexRoute
@@ -103,6 +112,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/notifications'
+    | '/settings'
     | '/projects/$projectId'
     | '/tasks/$taskId'
     | '/projects/'
@@ -113,6 +123,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/notifications'
+    | '/settings'
     | '/projects/$projectId'
     | '/tasks/$taskId'
     | '/projects'
@@ -124,6 +135,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/_auth/notifications'
+    | '/_auth/settings'
     | '/_auth/projects/$projectId'
     | '/_auth/tasks/$taskId'
     | '/_auth/projects/'
@@ -174,6 +186,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthNotificationsRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/settings': {
+      id: '/_auth/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthSettingsRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/projects/': {
       id: '/_auth/projects/'
       path: '/projects'
@@ -207,6 +226,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthRouteRouteChildren {
   AuthNotificationsRoute: typeof AuthNotificationsRoute
+  AuthSettingsRoute: typeof AuthSettingsRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
   AuthTasksTaskIdRoute: typeof AuthTasksTaskIdRoute
   AuthProjectsIndexRoute: typeof AuthProjectsIndexRoute
@@ -215,6 +235,7 @@ interface AuthRouteRouteChildren {
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthNotificationsRoute: AuthNotificationsRoute,
+  AuthSettingsRoute: AuthSettingsRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
   AuthTasksTaskIdRoute: AuthTasksTaskIdRoute,
   AuthProjectsIndexRoute: AuthProjectsIndexRoute,

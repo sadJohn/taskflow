@@ -74,6 +74,9 @@
     "signOut": "Sign out",
     "signOutSuccess": "Signed out"
   },
+  "userMenu": {
+    "settings": "Settings"
+  },
   "tasks": {
     "title": "Tasks",
     "description": "Manage your tasks",

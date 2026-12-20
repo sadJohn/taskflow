@@ -35,7 +35,7 @@ export function AppHeader() {
           {session.isPending ? (
             <Skeleton className="h-8 w-24" />
           ) : session.data ? (
-            <UserMenu email={session.data.email} />
+            <UserMenu user={session.data} />
           ) : (
             <>
               <Link to="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>

@@ -74,6 +74,9 @@
     "signOut": "退出登录",
     "signOutSuccess": "已退出登录"
   },
+  "userMenu": {
+    "settings": "用户设置"
+  },
   "tasks": {
     "title": "任务",
     "description": "管理你的任务",
