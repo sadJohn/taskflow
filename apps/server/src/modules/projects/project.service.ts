@@ -20,6 +20,7 @@ import { BusinessException } from '../../common/exceptions/business.exception.js
 import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
+import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
 import { ProjectRepository } from './project.repository.js'
 import type { ProjectMemberRow } from './project-member.repository.js'
@@ -66,17 +67,23 @@ export class ProjectService {
     private readonly memberRepository: ProjectMemberRepository,
     private readonly activityRepository: ActivityRepository,
     private readonly taskCache: TaskCacheService,
+    private readonly transactions: DatabaseTransactionService,
   ) {}
 
   async create(userId: string, input: CreateProjectInput): Promise<ProjectDto> {
-    const row = await this.repository.createWithOwner({
-      id: uuidv7(),
-      ownerId: userId,
-      name: input.name.trim(),
-      description: input.description ?? null,
-      status: input.status,
+    return this.transactions.run(async (tx) => {
+      const row = await this.repository.createWithOwner(
+        {
+          id: uuidv7(),
+          ownerId: userId,
+          name: input.name.trim(),
+          description: input.description ?? null,
+          status: input.status,
+        },
+        tx,
+      )
+      return toProjectDto({ ...row, role: 'owner' })
     })
-    return toProjectDto({ ...row, role: 'owner' })
   }
 
   async list(userId: string, query: ProjectListQuery): Promise<Paginated<ProjectDto>> {

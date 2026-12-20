@@ -43,6 +43,7 @@ const service = new ProjectService(
   new ProjectMemberRepository(db),
   activityRepository,
   disabledTaskCache,
+  new DatabaseTransactionService(db),
 )
 const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
 const taskService = new TaskService(
@@ -57,6 +58,7 @@ const commentService = new CommentService(
   taskService,
   new CommentRepository(db),
   activityRepository,
+  new DatabaseTransactionService(db),
   notificationEnqueuer,
 )
 

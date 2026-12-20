@@ -1,4 +1,5 @@
 import { HttpStatus } from '@nestjs/common'
+import type { DbTransaction } from '@repo/db'
 import { type CreateProjectInput, ErrorCode, MessageKey, type ProjectListQuery } from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -6,6 +7,7 @@ import type {
   ActivityWithActorRow,
 } from '../../../src/modules/activities/activity.repository.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
+import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
 import type {
   CreateProjectRecord,
   ProjectRepository,
@@ -69,13 +71,25 @@ const activityRepository = {
 const taskCache = {
   invalidateUsers: invalidateUsersMock,
 } as unknown as TaskCacheService
-const service = new ProjectService(repository, memberRepository, activityRepository, taskCache)
+const tx = { id: 'tx' } as unknown as DbTransaction
+const transactions = {
+  run: vi.fn(async (fn: (t: DbTransaction) => Promise<unknown>) => fn(tx)),
+} as unknown as DatabaseTransactionService
+const service = new ProjectService(
+  repository,
+  memberRepository,
+  activityRepository,
+  taskCache,
+  transactions,
+)
 
 beforeEach(() => {
   invalidateUsersMock.mockReset()
   listUserIdsByProjectMock.mockReset()
   invalidateUsersMock.mockResolvedValue(undefined)
   listUserIdsByProjectMock.mockResolvedValue([])
+  vi.mocked(transactions.run).mockReset()
+  vi.mocked(transactions.run).mockImplementation(async (fn) => fn(tx))
 })
 
 const baseRow: ProjectWithRoleRow = {
@@ -124,6 +138,7 @@ describe('ProjectService.create', () => {
         description: null,
         status: 'active',
       }),
+      tx,
     )
     const record = createWithOwnerMock.mock.calls[0]?.[0] as CreateProjectRecord
     expect(record.id).toMatch(/^[0-9a-f-]{36}$/)
@@ -137,6 +152,14 @@ describe('ProjectService.create', () => {
       createdAt: '2026-12-19T10:00:00.000Z',
       updatedAt: '2026-12-19T10:00:00.000Z',
     })
+  })
+
+  it('createWithOwner 抛错时错误透传且不返回 DTO', async () => {
+    createWithOwnerMock.mockRejectedValue(new Error('project insert failed'))
+
+    await expect(
+      service.create('u1', { name: '失败项目', description: undefined, status: 'active' }),
+    ).rejects.toThrow('project insert failed')
   })
 })
 

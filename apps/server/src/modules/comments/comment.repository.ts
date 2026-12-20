@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { type Database, schema } from '@repo/db'
+import { type Database, type DbExecutor, schema } from '@repo/db'
 import { type PaginationQuery, toOffsetPagination } from '@repo/shared'
 import { desc, eq, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
@@ -28,16 +28,19 @@ const COMMENT_SELECTION = {
 export class CommentRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  async create(input: CreateCommentRecord): Promise<CommentRow> {
-    const [row] = await this.db.insert(schema.comment).values(input).returning()
+  async create(input: CreateCommentRecord, executor: DbExecutor = this.db): Promise<CommentRow> {
+    const [row] = await executor.insert(schema.comment).values(input).returning()
     if (!row) {
       throw new Error('评论创建未返回记录')
     }
     return row
   }
 
-  async findWithAuthorById(id: string): Promise<CommentWithAuthorRow | null> {
-    const [row] = await this.db
+  async findWithAuthorById(
+    id: string,
+    executor: DbExecutor = this.db,
+  ): Promise<CommentWithAuthorRow | null> {
+    const [row] = await executor
       .select(COMMENT_SELECTION)
       .from(schema.comment)
       .innerJoin(schema.user, eq(schema.user.id, schema.comment.authorId))

@@ -46,6 +46,7 @@ const projectService = new ProjectService(
   new ProjectMemberRepository(db),
   activityRepository,
   taskCache,
+  new DatabaseTransactionService(db),
 )
 const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
 const taskService = new TaskService(
@@ -274,6 +275,7 @@ describe('任务缓存写路径一致性集成', () => {
       new ProjectMemberRepository(db),
       activityRepository,
       disabledTaskCache,
+      new DatabaseTransactionService(db),
     )
     const disabledTaskService = new TaskService(
       new TaskRepository(db),

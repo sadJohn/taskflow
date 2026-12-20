@@ -44,6 +44,7 @@ const projectService = new ProjectService(
   new ProjectMemberRepository(db),
   activityRepository,
   disabledTaskCache,
+  new DatabaseTransactionService(db),
 )
 const notificationEnqueuer = { enqueue: async () => true } as unknown as NotificationEnqueuer
 const service = new TaskService(
@@ -58,6 +59,7 @@ const commentService = new CommentService(
   service,
   new CommentRepository(db),
   activityRepository,
+  new DatabaseTransactionService(db),
   notificationEnqueuer,
 )
 
@@ -1250,5 +1252,51 @@ describe('TaskService 并发更新集成', () => {
     })
     const [row] = await db.select().from(schema.task).where(eq(schema.task.id, task.id))
     expect(row?.assigneeId).toBeNull()
+  })
+})
+
+describe('CommentService 事务回滚集成', () => {
+  it('评论活动写入失败时评论与活动都不落库且不发送通知', async () => {
+    const project = await projectService.create(
+      'u1',
+      createProjectSchema.parse({ name: '评论回滚项目' }),
+    )
+    await projectService.addMember('u1', project.id, { email: 'u2@example.com' })
+    const task = await service.create('u1', {
+      title: '评论回滚任务',
+      status: 'todo',
+      priority: 'medium',
+      projectId: project.id,
+    })
+    let enqueueCalls = 0
+    const failingCommentActivity = {
+      create: async () => {
+        throw new Error('activity insert failed')
+      },
+      listByTask: activityRepository.listByTask,
+      listByProject: activityRepository.listByProject,
+    } as unknown as ActivityRepository
+    const failingCommentService = new CommentService(
+      service,
+      new CommentRepository(db),
+      failingCommentActivity,
+      new DatabaseTransactionService(db),
+      {
+        enqueue: async () => {
+          enqueueCalls += 1
+          return true
+        },
+      } as unknown as NotificationEnqueuer,
+    )
+
+    await expect(
+      failingCommentService.create('u2', task.id, { content: '回滚评论' }),
+    ).rejects.toThrow('activity insert failed')
+
+    expect(await db.select().from(schema.comment)).toHaveLength(0)
+    expect(
+      await db.select().from(schema.activity).where(eq(schema.activity.type, 'comment_created')),
+    ).toHaveLength(0)
+    expect(enqueueCalls).toBe(0)
   })
 })

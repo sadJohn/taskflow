@@ -60,6 +60,7 @@ const projectService = new ProjectService(
   new ProjectMemberRepository(db),
   activityRepository,
   disabledTaskCache,
+  new DatabaseTransactionService(db),
 )
 const taskService = new TaskService(
   new TaskRepository(db),
@@ -73,6 +74,7 @@ const commentService = new CommentService(
   taskService,
   new CommentRepository(db),
   activityRepository,
+  new DatabaseTransactionService(db),
   notificationQueueService,
 )
 

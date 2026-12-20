@@ -46,21 +46,22 @@ const PROJECT_SELECTION = {
 export class ProjectRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  async createWithOwner(input: CreateProjectRecord): Promise<ProjectRow> {
-    return this.db.transaction(async (tx) => {
-      const [projectRow] = await tx.insert(schema.project).values(input).returning()
-      if (!projectRow) {
-        throw new Error('项目创建未返回记录')
-      }
-      const [memberRow] = await tx
-        .insert(schema.projectMember)
-        .values({ projectId: projectRow.id, userId: input.ownerId, role: 'owner' })
-        .returning()
-      if (!memberRow) {
-        throw new Error('项目所有者成员未返回记录')
-      }
-      return projectRow
-    })
+  async createWithOwner(
+    input: CreateProjectRecord,
+    executor: DbExecutor = this.db,
+  ): Promise<ProjectRow> {
+    const [projectRow] = await executor.insert(schema.project).values(input).returning()
+    if (!projectRow) {
+      throw new Error('项目创建未返回记录')
+    }
+    const [memberRow] = await executor
+      .insert(schema.projectMember)
+      .values({ projectId: projectRow.id, userId: input.ownerId, role: 'owner' })
+      .returning()
+    if (!memberRow) {
+      throw new Error('项目所有者成员未返回记录')
+    }
+    return projectRow
   }
 
   async listVisibleToUser(
