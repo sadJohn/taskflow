@@ -1,4 +1,4 @@
-import type { NotificationJobPayload } from '@repo/shared'
+import type { NotificationDto, NotificationJobPayload } from '@repo/shared'
 import type { Job } from 'bullmq'
 import { UnrecoverableError } from 'bullmq'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,15 +6,18 @@ import type { NotificationService } from '../../../src/modules/notifications/not
 import type { NotificationJobRepository } from '../../../src/modules/notifications/notification-job.repository.js'
 import { isNotificationRelevant } from '../../../src/modules/notifications/notification-relevance.js'
 import { NotificationProcessor } from '../../../src/modules/notifications/queue/notification.processor.js'
+import type { NotificationRealtimeGateway } from '../../../src/modules/realtime/notification-realtime.gateway.js'
 
-const { createMock, findTaskStateMock } = vi.hoisted(() => ({
+const { createMock, findTaskStateMock, publishMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
   findTaskStateMock: vi.fn(),
+  publishMock: vi.fn(),
 }))
 
 const service = { create: createMock } as unknown as NotificationService
 const repository = { findTaskState: findTaskStateMock } as unknown as NotificationJobRepository
-const processor = new NotificationProcessor(service, repository)
+const realtime = { publishNotification: publishMock } as unknown as NotificationRealtimeGateway
+const processor = new NotificationProcessor(service, repository, realtime)
 const jobOf = (name: string, data: unknown): Job =>
   ({ id: 'j1', name, data, opts: { attempts: 3 } }) as unknown as Job
 
@@ -26,9 +29,19 @@ const assignedPayload: NotificationJobPayload = {
   data: { taskId: 't1', title: '任务', actorId: 'u1' },
 }
 
+const createdDto: NotificationDto = {
+  id: 'n1',
+  type: 'task_assigned',
+  taskId: 't1',
+  data: assignedPayload.data,
+  readAt: null,
+  createdAt: '2026-12-20T10:00:00.000Z',
+}
+
 beforeEach(() => {
   createMock.mockReset()
   findTaskStateMock.mockReset()
+  publishMock.mockReset()
 })
 
 describe('isNotificationRelevant', () => {
@@ -107,7 +120,7 @@ describe('NotificationProcessor.process', () => {
       status: 'todo',
       dueAt: null,
     })
-    createMock.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    createMock.mockResolvedValueOnce(createdDto).mockResolvedValueOnce(null)
 
     await expect(
       processor.process(jobOf('send-notification', assignedPayload)),
@@ -116,6 +129,27 @@ describe('NotificationProcessor.process', () => {
       processor.process(jobOf('send-notification', assignedPayload)),
     ).resolves.toBeUndefined()
     expect(createMock).toHaveBeenCalledTimes(2)
+    expect(publishMock).toHaveBeenCalledTimes(1)
+    expect(publishMock).toHaveBeenCalledWith('u2', createdDto)
+  })
+
+  it('实时推送抛错不影响作业成功', async () => {
+    findTaskStateMock.mockResolvedValue({
+      id: 't1',
+      userId: 'u1',
+      assigneeId: 'u2',
+      status: 'todo',
+      dueAt: null,
+    })
+    createMock.mockResolvedValueOnce(createdDto)
+    publishMock.mockImplementationOnce(() => {
+      throw new Error('socket down')
+    })
+
+    await expect(
+      processor.process(jobOf('send-notification', assignedPayload)),
+    ).resolves.toBeUndefined()
+    expect(createMock).toHaveBeenCalledTimes(1)
   })
 
   it('写入时瞬态异常原样抛出以便 BullMQ 重试', async () => {

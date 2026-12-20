@@ -4,6 +4,7 @@ import { notificationJobPayloadSchema } from '@repo/shared'
 import { type Job, UnrecoverableError } from 'bullmq'
 import { withJobTimeout } from '../../jobs/job-timeout.js'
 import { JOB_TIMEOUT_MS } from '../../jobs/jobs.constants.js'
+import { NotificationRealtimeGateway } from '../../realtime/notification-realtime.gateway.js'
 import { NotificationService } from '../notification.service.js'
 import { NotificationJobRepository } from '../notification-job.repository.js'
 import { isNotificationRelevant } from '../notification-relevance.js'
@@ -20,6 +21,7 @@ export class NotificationProcessor extends WorkerHost {
   constructor(
     private readonly notifications: NotificationService,
     private readonly jobRepository: NotificationJobRepository,
+    private readonly realtime: NotificationRealtimeGateway,
   ) {
     super()
   }
@@ -52,6 +54,17 @@ export class NotificationProcessor extends WorkerHost {
       // 重复投递由 (user_id, dedupe_key) 唯一约束兜底，跳过而非报错
       this.logger.debug(
         `通知已存在，跳过写入 (type=${payload.type}, recipient=${payload.recipientId})`,
+      )
+      return
+    }
+    try {
+      this.realtime.publishNotification(payload.recipientId, created)
+    } catch (error) {
+      // 实时推送是旁路能力：通知已落库，推送失败不得让作业失败重试并重复写库
+      this.logger.warn(
+        `通知实时推送失败 (type=${created.type}, recipient=${payload.recipientId}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
       )
     }
   }

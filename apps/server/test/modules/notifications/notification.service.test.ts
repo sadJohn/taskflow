@@ -11,14 +11,30 @@ const payload = {
 }
 
 describe('NotificationService', () => {
-  it('create 生成 uuidv7 并调用幂等写入', async () => {
-    const createIfNew = vi.fn().mockResolvedValue(true)
+  it('create 生成 uuidv7 并返回首次写入的通知 DTO', async () => {
+    const createIfNew = vi.fn().mockResolvedValue({
+      id: 'n1',
+      userId: 'u2',
+      type: 'task_assigned',
+      taskId: 't1',
+      data: payload.data,
+      dedupeKey: payload.dedupeKey,
+      readAt: null,
+      createdAt: new Date('2026-12-20T10:00:00.000Z'),
+    })
     const service = new NotificationService({
       createIfNew,
       exists: vi.fn(),
     } as unknown as NotificationRepository)
 
-    await expect(service.create(payload)).resolves.toBe(true)
+    await expect(service.create(payload)).resolves.toEqual({
+      id: 'n1',
+      type: 'task_assigned',
+      taskId: 't1',
+      data: payload.data,
+      readAt: null,
+      createdAt: '2026-12-20T10:00:00.000Z',
+    })
     const record = createIfNew.mock.calls[0]?.[0] as { id: string; userId: string }
     expect(record.id).toMatch(/^[0-9a-f-]{36}$/)
     expect(record).toMatchObject({
@@ -28,6 +44,16 @@ describe('NotificationService', () => {
       data: payload.data,
       dedupeKey: payload.dedupeKey,
     })
+  })
+
+  it('重复通知命中唯一约束时 create 返回 null', async () => {
+    const createIfNew = vi.fn().mockResolvedValue(null)
+    const service = new NotificationService({
+      createIfNew,
+      exists: vi.fn(),
+    } as unknown as NotificationRepository)
+
+    await expect(service.create(payload)).resolves.toBeNull()
   })
 
   it('exists 透传接收者与 dedupeKey', async () => {

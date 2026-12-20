@@ -30,6 +30,7 @@ import { NotificationQueueService } from '../../src/modules/notifications/queue/
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
+import type { NotificationRealtimeGateway } from '../../src/modules/realtime/notification-realtime.gateway.js'
 import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
@@ -53,7 +54,19 @@ const activityRepository = new ActivityRepository(db)
 const notificationRepository = new NotificationRepository(db)
 const notificationService = new NotificationService(notificationRepository)
 const notificationJobRepository = new NotificationJobRepository(db)
-const processor = new NotificationProcessor(notificationService, notificationJobRepository)
+const realtime = { publishNotification: vi.fn() }
+const processor = new NotificationProcessor(
+  notificationService,
+  notificationJobRepository,
+  realtime as unknown as NotificationRealtimeGateway,
+)
+const jobOf = (data: NotificationJobPayload) =>
+  ({
+    id: 'j-dup',
+    name: NOTIFICATION_JOB_NAMES.SendNotification,
+    data,
+    opts: { attempts: 3 },
+  }) as unknown as Job
 const notificationQueueService = new NotificationQueueService(queue)
 const notificationOutboxService = new NotificationOutboxService(
   new NotificationOutboxRepository(db),
@@ -112,6 +125,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
+  realtime.publishNotification.mockReset()
   await db.execute(
     sql`TRUNCATE TABLE "notification_outbox", "notification", "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
   )
@@ -162,6 +176,19 @@ describe('异步通知端到端', () => {
       data: { taskId: task.id, title: '项目任务', actorId: 'u1' },
       dedupeKey: `task_assigned:${task.id}:${updated.updatedAt}`,
     })
+    await vi.waitFor(
+      () => {
+        expect(realtime.publishNotification).toHaveBeenCalledWith(
+          'u2',
+          expect.objectContaining({
+            type: 'task_assigned',
+            taskId: task.id,
+            data: { taskId: task.id, title: '项目任务', actorId: 'u1' },
+          }),
+        )
+      },
+      { timeout: 5000, interval: 20 },
+    )
     expect(await notificationsFor('u1')).toEqual([])
   })
 
@@ -273,6 +300,33 @@ describe('异步通知端到端', () => {
       .from(schema.notification)
       .where(eq(schema.notification.dedupeKey, payload.dedupeKey))
     expect(rows).toHaveLength(1)
+  })
+
+  it('重复投递同一 dedupeKey 不重复推送实时通知', async () => {
+    const project = await projectService.create(
+      'u1',
+      createProjectSchema.parse({ name: '去重推送项目' }),
+    )
+    await projectService.addMember('u1', project.id, { email: 'u2@example.com' })
+    await db.insert(schema.task).values({
+      id: 't-realtime-dup',
+      userId: 'u1',
+      projectId: project.id,
+      assigneeId: 'u2',
+      title: '去重推送任务',
+    })
+    const payload: NotificationJobPayload = {
+      recipientId: 'u2',
+      type: 'task_assigned',
+      taskId: 't-realtime-dup',
+      dedupeKey: 'task_assigned:t-realtime-dup:2026-12-19T10:00:00.000Z',
+      data: { taskId: 't-realtime-dup', title: '去重推送任务', actorId: 'u1' },
+    }
+
+    await expect(processor.process(jobOf(payload))).resolves.toBeUndefined()
+    expect(realtime.publishNotification).toHaveBeenCalledTimes(1)
+    await expect(processor.process(jobOf(payload))).resolves.toBeUndefined()
+    expect(realtime.publishNotification).toHaveBeenCalledTimes(1)
   })
 
   it('同一负载重复入队两次只产生一条通知', async () => {

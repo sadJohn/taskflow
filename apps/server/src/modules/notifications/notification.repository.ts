@@ -25,13 +25,13 @@ export interface ListNotificationsOptions {
 export class NotificationRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  async createIfNew(input: CreateNotificationRecord): Promise<boolean> {
+  async createIfNew(input: CreateNotificationRecord): Promise<NotificationRow | null> {
     const rows = await this.db
       .insert(schema.notification)
       .values(input)
       .onConflictDoNothing()
-      .returning({ id: schema.notification.id })
-    return rows.length > 0
+      .returning()
+    return rows[0] ?? null
   }
 
   async exists(userId: string, dedupeKey: string): Promise<boolean> {

@@ -12,6 +12,7 @@ import { NotificationJobRepository } from '../../src/modules/notifications/notif
 import { NotificationProcessor } from '../../src/modules/notifications/queue/notification.processor.js'
 import { NOTIFICATION_QUEUE } from '../../src/modules/notifications/queue/notification-queue.constants.js'
 import { NotificationQueueService } from '../../src/modules/notifications/queue/notification-queue.service.js'
+import type { NotificationRealtimeGateway } from '../../src/modules/realtime/notification-realtime.gateway.js'
 import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
 import { DailySummaryService } from '../../src/modules/schedules/daily-summary.service.js'
 import { DueTaskScanService } from '../../src/modules/schedules/due-task-scan.service.js'
@@ -38,6 +39,7 @@ const notificationJobRepository = new NotificationJobRepository(db)
 const notificationProcessor = new NotificationProcessor(
   notificationService,
   notificationJobRepository,
+  { publishNotification: vi.fn() } as unknown as NotificationRealtimeGateway,
 )
 const notificationQueueService = new NotificationQueueService(notificationQueue)
 const dueTaskScan = new DueTaskScanService(

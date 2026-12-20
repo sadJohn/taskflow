@@ -30,8 +30,8 @@ function toNotificationDto(row: NotificationRow): NotificationDto {
 export class NotificationService {
   constructor(private readonly repository: NotificationRepository) {}
 
-  async create(payload: NotificationJobPayload): Promise<boolean> {
-    return this.repository.createIfNew({
+  async create(payload: NotificationJobPayload): Promise<NotificationDto | null> {
+    const row = await this.repository.createIfNew({
       id: uuidv7(),
       userId: payload.recipientId,
       type: payload.type,
@@ -39,6 +39,7 @@ export class NotificationService {
       data: payload.data,
       dedupeKey: payload.dedupeKey,
     })
+    return row ? toNotificationDto(row) : null
   }
 
   async exists(userId: string, dedupeKey: string): Promise<boolean> {
