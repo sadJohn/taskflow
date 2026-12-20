@@ -295,6 +295,42 @@
       "created": "评论已发表"
     }
   },
+  "notifications": {
+    "title": "通知",
+    "description": "查看与你相关的任务通知",
+    "bellLabel": "通知中心",
+    "loadError": "加载通知失败",
+    "markAllRead": "全部标为已读",
+    "markRead": "标为已读",
+    "unreadOnly": "仅看未读",
+    "all": "全部",
+    "empty": {
+      "title": "暂无通知",
+      "unread": "暂无未读通知"
+    },
+    "toast": {
+      "readAll": "已全部标为已读"
+    },
+    "type": {
+      "task_assigned": "任务分配",
+      "task_commented": "任务评论",
+      "task_due_soon": "任务即将到期",
+      "task_overdue": "任务已逾期",
+      "daily_summary": "每日摘要"
+    },
+    "body": {
+      "task_assigned": "你被分配了任务“{{title}}”",
+      "task_commented": "任务“{{title}}”有新评论",
+      "task_due_soon": "任务“{{title}}”即将到期",
+      "task_overdue": "任务“{{title}}”已逾期",
+      "daily_summary": "今日待办 {{todo}} 项，进行中 {{inProgress}} 项，逾期 {{overdue}} 项"
+    }
+  },
+  "notification": {
+    "error": {
+      "not_found": "通知不存在"
+    }
+  },
   "activities": {
     "taskTitle": "活动记录",
     "projectTitle": "项目动态",

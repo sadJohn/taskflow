@@ -295,6 +295,42 @@
       "created": "Comment posted"
     }
   },
+  "notifications": {
+    "title": "Notifications",
+    "description": "View task notifications related to you",
+    "bellLabel": "Notification center",
+    "loadError": "Failed to load notifications",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
+    "unreadOnly": "Unread only",
+    "all": "All",
+    "empty": {
+      "title": "No notifications yet",
+      "unread": "No unread notifications"
+    },
+    "toast": {
+      "readAll": "All notifications marked as read"
+    },
+    "type": {
+      "task_assigned": "Task assigned",
+      "task_commented": "Task commented",
+      "task_due_soon": "Task due soon",
+      "task_overdue": "Task overdue",
+      "daily_summary": "Daily summary"
+    },
+    "body": {
+      "task_assigned": "You were assigned task \"{{title}}\"",
+      "task_commented": "Task \"{{title}}\" has a new comment",
+      "task_due_soon": "Task \"{{title}}\" is due soon",
+      "task_overdue": "Task \"{{title}}\" is overdue",
+      "daily_summary": "{{todo}} to do, {{inProgress}} in progress, {{overdue}} overdue today"
+    }
+  },
+  "notification": {
+    "error": {
+      "not_found": "Notification not found"
+    }
+  },
   "activities": {
     "taskTitle": "Activity",
     "projectTitle": "Project activity",

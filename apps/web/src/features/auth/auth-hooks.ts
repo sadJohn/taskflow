@@ -18,7 +18,7 @@ import {
 export const sessionQueryKey = ['session'] as const
 
 // 用户私有缓存 Key，退出登录时统一清理；新增用户私有数据查询时需在此登记
-const PRIVATE_QUERY_KEYS: readonly QueryKey[] = [['tasks']]
+export const PRIVATE_QUERY_KEYS: readonly QueryKey[] = [['tasks'], ['notifications']]
 
 export const sessionQueryOptions = queryOptions({
   queryKey: sessionQueryKey,
