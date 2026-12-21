@@ -1,6 +1,7 @@
 import type { TaskListQuery } from '@repo/shared'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -107,9 +108,11 @@ function TasksPage() {
       ) : (
         <>
           <div className={cn('space-y-3', isFetching && 'opacity-60 transition-opacity')}>
-            {items.map((task) => (
-              <TaskCard key={task.id} task={task} />
-            ))}
+            <AnimatePresence mode="popLayout">
+              {items.map((task) => (
+                <TaskCard key={task.id} task={task} />
+              ))}
+            </AnimatePresence>
           </div>
           <TaskPagination
             page={data?.page ?? query.page}

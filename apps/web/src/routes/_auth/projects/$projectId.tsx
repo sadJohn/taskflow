@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pagination } from '@/components/pagination'
@@ -167,9 +168,11 @@ function ProjectDetailPage() {
           ) : (
             <>
               <div className="space-y-3">
-                {tasks.map((task) => (
-                  <TaskCard key={task.id} task={task} />
-                ))}
+                <AnimatePresence mode="popLayout">
+                  {tasks.map((task) => (
+                    <TaskCard key={task.id} task={task} />
+                  ))}
+                </AnimatePresence>
               </div>
               <Pagination
                 page={taskQuery.data?.page ?? taskPage}

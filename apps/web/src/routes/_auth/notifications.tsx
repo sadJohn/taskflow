@@ -1,5 +1,6 @@
 import type { NotificationDto, NotificationListQuery } from '@repo/shared'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pagination } from '@/components/pagination'
@@ -137,16 +138,18 @@ function NotificationsPage() {
       ) : (
         <>
           <div className={cn('space-y-3', isFetching && 'opacity-60 transition-opacity')}>
-            {items.map((notification) => (
-              <NotificationListItem
-                key={notification.id}
-                notification={notification}
-                onOpen={handleOpen}
-                isPending={
-                  markReadMutation.isPending && markReadMutation.variables === notification.id
-                }
-              />
-            ))}
+            <AnimatePresence mode="popLayout">
+              {items.map((notification) => (
+                <NotificationListItem
+                  key={notification.id}
+                  notification={notification}
+                  onOpen={handleOpen}
+                  isPending={
+                    markReadMutation.isPending && markReadMutation.variables === notification.id
+                  }
+                />
+              ))}
+            </AnimatePresence>
           </div>
           <Pagination
             page={data?.page ?? query.page}

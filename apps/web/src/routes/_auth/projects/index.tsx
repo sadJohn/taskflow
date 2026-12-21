@@ -1,6 +1,7 @@
 import type { ProjectListQuery } from '@repo/shared'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pagination } from '@/components/pagination'
@@ -110,9 +111,11 @@ function ProjectsPage() {
       ) : (
         <>
           <div className={cn('space-y-3', isFetching && 'opacity-60 transition-opacity')}>
-            {items.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
+            <AnimatePresence mode="popLayout">
+              {items.map((project) => (
+                <ProjectCard key={project.id} project={project} />
+              ))}
+            </AnimatePresence>
           </div>
           <Pagination
             page={data?.page ?? query.page}
