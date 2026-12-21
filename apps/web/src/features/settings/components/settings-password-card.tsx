@@ -103,7 +103,7 @@ export function SettingsPasswordCard({ hasPassword }: SettingsPasswordCardProps)
               </p>
             ) : null}
           </div>
-          <div className="flex justify-end">
+          <div className="flex justify-start">
             <Button type="submit" disabled={isPending}>
               {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
               {t('settings.password.submit')}

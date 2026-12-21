@@ -132,7 +132,7 @@ export function SettingsProfileCard({ profile }: SettingsProfileCardProps) {
             <CardTitle>{t('settings.profile.title')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+            <form className="grid max-w-md gap-4" onSubmit={onSubmit} noValidate>
               <div className="grid gap-2">
                 <Label htmlFor="settings-profile-name">{t('settings.profile.nameLabel')}</Label>
                 <Input
@@ -147,7 +147,7 @@ export function SettingsProfileCard({ profile }: SettingsProfileCardProps) {
                   </p>
                 ) : null}
               </div>
-              <div className="flex justify-end">
+              <div className="flex justify-start">
                 <Button type="submit" disabled={isProfilePending}>
                   {isProfilePending ? <Loader2 className="size-4 animate-spin" /> : null}
                   {t('settings.profile.save')}
