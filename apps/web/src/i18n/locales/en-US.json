@@ -88,6 +88,37 @@
     "system": "System",
     "toggle": "Toggle theme"
   },
+  "settings": {
+    "title": "User settings",
+    "description": "Update your avatar and display name. Other members will see your latest profile.",
+    "profile": {
+      "title": "Basic info",
+      "nameLabel": "Display name",
+      "namePlaceholder": "Enter a display name",
+      "save": "Save",
+      "updated": "Display name updated",
+      "validation": {
+        "name": "Please enter a display name",
+        "nameTooLong": "Display name must be at most 100 characters"
+      }
+    },
+    "avatar": {
+      "title": "Avatar",
+      "dropTitle": "Click or drag an image here",
+      "dropHint": "Supports JPG, PNG, WebP, up to 5MB.",
+      "cancel": "Cancel",
+      "updated": "Avatar updated",
+      "uploadFailed": "Avatar upload failed, please try again",
+      "cropTitle": "Crop avatar",
+      "cropHint": "Drag the image to reposition, slide to zoom",
+      "zoomLabel": "Zoom",
+      "confirmCrop": "Apply crop",
+      "validation": {
+        "type": "Only JPG, PNG, and WebP images are supported",
+        "size": "Image must be 5MB or smaller"
+      }
+    }
+  },
   "tasks": {
     "title": "Tasks",
     "description": "Manage your tasks",

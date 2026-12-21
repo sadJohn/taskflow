@@ -1,9 +1,35 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useSession } from '@/features/auth/auth-hooks'
+import { SettingsProfileCard } from '@/features/settings/components/settings-profile-card'
 
 export const Route = createFileRoute('/_auth/settings')({
   component: SettingsPage,
 })
 
 function SettingsPage() {
-  return null
+  const { t } = useTranslation()
+  const session = useSession()
+
+  if (session.isPending) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-9 w-40" />
+        <Skeleton className="h-72 w-full" />
+      </div>
+    )
+  }
+
+  if (!session.data) return null
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
+        <p className="text-sm text-muted-foreground">{t('settings.description')}</p>
+      </div>
+      <SettingsProfileCard profile={session.data} />
+    </div>
+  )
 }

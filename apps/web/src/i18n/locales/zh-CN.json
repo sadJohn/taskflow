@@ -88,6 +88,37 @@
     "system": "跟随系统",
     "toggle": "切换主题"
   },
+  "settings": {
+    "title": "用户设置",
+    "description": "更新头像与显示名称，其他成员会看到最新的资料。",
+    "profile": {
+      "title": "基本资料",
+      "nameLabel": "显示名称",
+      "namePlaceholder": "输入显示名称",
+      "save": "保存",
+      "updated": "显示名称已更新",
+      "validation": {
+        "name": "请输入显示名称",
+        "nameTooLong": "显示名称不能超过 100 个字符"
+      }
+    },
+    "avatar": {
+      "title": "头像",
+      "dropTitle": "点击或拖拽图片到此处",
+      "dropHint": "支持 JPG、PNG、WebP，最大 5MB。",
+      "cancel": "取消",
+      "updated": "头像已更新",
+      "uploadFailed": "头像上传失败，请重试",
+      "cropTitle": "裁剪头像",
+      "cropHint": "拖动图片调整位置，滑动滑块缩放",
+      "zoomLabel": "缩放",
+      "confirmCrop": "确认裁剪",
+      "validation": {
+        "type": "仅支持 JPG、PNG、WebP 图片",
+        "size": "图片大小不能超过 5MB"
+      }
+    }
+  },
   "tasks": {
     "title": "任务",
     "description": "管理你的任务",
