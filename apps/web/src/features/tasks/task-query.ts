@@ -12,3 +12,16 @@ export function parseTaskListSearch(search: Record<string, unknown>): TaskListQu
   const result = taskListSearchSchema.safeParse(search)
   return result.success ? result.data : DEFAULT_TASK_LIST_QUERY
 }
+
+export function isSameTaskListQuery(a: TaskListQuery, b: TaskListQuery): boolean {
+  return (
+    a.page === b.page &&
+    a.pageSize === b.pageSize &&
+    a.status === b.status &&
+    a.priority === b.priority &&
+    a.q === b.q &&
+    a.sortBy === b.sortBy &&
+    a.sortOrder === b.sortOrder &&
+    a.projectId === b.projectId
+  )
+}

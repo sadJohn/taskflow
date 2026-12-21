@@ -12,7 +12,11 @@ import { TaskFilters } from '@/features/tasks/components/task-filters'
 import { TaskFormDialog } from '@/features/tasks/components/task-form-dialog'
 import { TaskPagination } from '@/features/tasks/components/task-pagination'
 import { useTaskList } from '@/features/tasks/task-hooks'
-import { DEFAULT_TASK_LIST_QUERY, parseTaskListSearch } from '@/features/tasks/task-query'
+import {
+  DEFAULT_TASK_LIST_QUERY,
+  isSameTaskListQuery,
+  parseTaskListSearch,
+} from '@/features/tasks/task-query'
 import { ApiError } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 
@@ -32,9 +36,16 @@ function TasksPage() {
   const { data, isPending, isError, error, isFetching, refetch } = useTaskList(query)
 
   const updateSearch = (patch: Partial<TaskListQuery>) => {
+    const nextSearch = { ...search, ...patch }
+    const nextQuery = parseTaskListSearch(nextSearch)
+    // 查询条件未变化时导航不会触发重新查询，需主动 refetch 保证每次查询都有接口请求
+    if (isSameTaskListQuery(query, nextQuery)) {
+      void refetch()
+      return
+    }
     void navigate({
       to: '/tasks',
-      search: { ...search, ...patch },
+      search: nextSearch,
       replace: true,
     })
   }
@@ -64,7 +75,7 @@ function TasksPage() {
         </Button>
       </div>
 
-      <TaskFilters query={query} onChange={updateSearch} isFetching={isFetching} />
+      <TaskFilters query={query} onChange={updateSearch} />
 
       {isPending ? (
         <div className="space-y-3">

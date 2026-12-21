@@ -5,7 +5,7 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from '@repo/shared'
-import { Loader2, RotateCcw, Search } from 'lucide-react'
+import { RotateCcw, Search } from 'lucide-react'
 import { type SubmitEvent, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -49,10 +49,9 @@ const SORT_ORDER_LABEL_KEYS: Record<TaskSortOrder, TranslationKey> = {
 interface TaskFiltersProps {
   query: TaskListQuery
   onChange: (patch: Partial<TaskListQuery>) => void
-  isFetching?: boolean
 }
 
-export function TaskFilters({ query, onChange, isFetching = false }: TaskFiltersProps) {
+export function TaskFilters({ query, onChange }: TaskFiltersProps) {
   const { t } = useTranslation()
   const [qInput, setQInput] = useState(query.q ?? '')
 
@@ -113,12 +112,8 @@ export function TaskFilters({ query, onChange, isFetching = false }: TaskFilters
             aria-label={t('tasks.search.placeholder')}
             className="min-w-0"
           />
-          <Button type="submit" className="shrink-0" disabled={isFetching} aria-busy={isFetching}>
-            {isFetching ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Search className="size-4" />
-            )}
+          <Button type="submit" className="shrink-0">
+            <Search className="size-4" />
             {t('tasks.search.submit')}
           </Button>
         </div>

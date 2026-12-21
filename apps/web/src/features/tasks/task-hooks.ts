@@ -15,6 +15,8 @@ export function useTaskList(query: TaskListQuery) {
     queryKey: taskKeys.list(query),
     queryFn: () => listTasks(query),
     placeholderData: keepPreviousData,
+    // 查询条件变化或重复查询都应立即请求最新数据，避免命中 30s 缓存而无接口调用
+    staleTime: 0,
   })
 }
 
