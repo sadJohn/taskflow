@@ -283,11 +283,7 @@ export function subscribeNotificationArrival(listener: () => void): () => void {
 }
 
 export function useNotificationArrivalVersion(): number {
-  return useSyncExternalStore(
-    subscribeNotificationArrival,
-    getNotificationArrivalSnapshot,
-    () => 0,
-  )
+  return useSyncExternalStore(subscribeNotificationArrival, getNotificationArrivalSnapshot, () => 0)
 }
 ```
 
@@ -438,7 +434,7 @@ git commit -m "feat: 列表卡片支持进出场动效"
 `activity-list.tsx` 引入 `AnimatePresence`、`motion`、`listItemVariants`；`<ul className="space-y-3">` 内改为：
 
 ```tsx
-<AnimatePresence mode="popLayout">
+;<AnimatePresence mode="popLayout">
   {activities.map((activity) => (
     <motion.li
       key={activity.id}
