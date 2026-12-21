@@ -2,6 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@/features/auth/auth-hooks'
+import { SettingsDangerCard } from '@/features/settings/components/settings-danger-card'
+import { SettingsPasswordCard } from '@/features/settings/components/settings-password-card'
 import { SettingsProfileCard } from '@/features/settings/components/settings-profile-card'
 
 export const Route = createFileRoute('/_auth/settings')({
@@ -30,6 +32,8 @@ function SettingsPage() {
         <p className="text-sm text-muted-foreground">{t('settings.description')}</p>
       </div>
       <SettingsProfileCard profile={session.data} />
+      <SettingsPasswordCard hasPassword={session.data.hasPassword} />
+      <SettingsDangerCard email={session.data.email} />
     </div>
   )
 }

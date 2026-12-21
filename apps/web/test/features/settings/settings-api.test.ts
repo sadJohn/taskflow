@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   confirmAvatar,
   createAvatarUploadUrl,
+  deleteAccount,
   updateProfile,
   uploadAvatarObject,
 } from '@/features/settings/settings-api'
@@ -89,6 +90,22 @@ describe('settings-api', () => {
     expect(request.method).toBe('PUT')
     expect(request.url).toBe('http://localhost:3000/api/me/avatar')
     expect(body).toEqual({ objectKey: 'avatars/u1/a.webp' })
+  })
+
+  it('deleteAccount 请求 DELETE /api/me 并携带 JSON body', async () => {
+    let body: unknown
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const request = input instanceof Request ? input : new Request(String(input))
+      body = await request.json()
+      return envelope(null)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(deleteAccount({ confirmEmail: 'a@b.com' })).resolves.toBeNull()
+    const request = readRequest(fetchMock.mock.calls[0])
+    expect(request.method).toBe('DELETE')
+    expect(request.url).toBe('http://localhost:3000/api/me')
+    expect(body).toEqual({ confirmEmail: 'a@b.com' })
   })
 
   it('uploadAvatarObject 直传 PUT 到给定 URL 并携带 Content-Type', async () => {

@@ -7,6 +7,8 @@ const AUTH_ERROR_KEYS: Record<string, string> = {
   PASSWORD_TOO_SHORT: 'auth.error.passwordTooShort',
   PASSWORD_TOO_LONG: 'auth.error.passwordTooLong',
   TOO_MANY_REQUESTS: 'auth.error.tooManyRequests',
+  INVALID_PASSWORD: 'settings.password.error.invalidCurrent',
+  CREDENTIAL_ACCOUNT_NOT_FOUND: 'settings.password.error.notSet',
   // Better Auth 限流响应体不含 code，toApiError 会回退为 HTTP_429
   HTTP_429: 'auth.error.tooManyRequests',
 }

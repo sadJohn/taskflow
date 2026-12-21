@@ -16,6 +16,11 @@ export interface SignUpInput {
   password: string
 }
 
+export interface ChangePasswordInput {
+  currentPassword: string
+  newPassword: string
+}
+
 interface AuthClientError {
   code?: string
   message?: string
@@ -55,6 +60,11 @@ export async function signUp(input: SignUpInput): Promise<void> {
 
 export async function signOut(): Promise<void> {
   const { error } = await authClient.signOut()
+  if (error) throw toApiError(error)
+}
+
+export async function changePassword(input: ChangePasswordInput): Promise<void> {
+  const { error } = await authClient.changePassword({ ...input, revokeOtherSessions: true })
   if (error) throw toApiError(error)
 }
 

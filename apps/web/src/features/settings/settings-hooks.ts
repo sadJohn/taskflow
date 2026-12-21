@@ -1,13 +1,16 @@
-import type { UpdateProfileInput, UserProfileDto } from '@repo/shared'
+import type { DeleteAccountInput, UpdateProfileInput, UserProfileDto } from '@repo/shared'
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { activityKeys } from '@/features/activities/activity-hooks'
-import { sessionQueryKey } from '@/features/auth/auth-hooks'
+import { changePassword } from '@/features/auth/auth-api'
+import { PRIVATE_QUERY_KEYS, sessionQueryKey } from '@/features/auth/auth-hooks'
 import { commentKeys } from '@/features/comments/comment-hooks'
 import { projectKeys } from '@/features/projects/project-hooks'
+import { clearQueryCaches } from '@/lib/query-client'
 import { AVATAR_OUTPUT_TYPE } from './avatar-image'
 import {
   confirmAvatar,
   createAvatarUploadUrl,
+  deleteAccount,
   updateProfile,
   uploadAvatarObject,
 } from './settings-api'
@@ -44,5 +47,22 @@ export function useUploadAvatar() {
       return confirmAvatar({ objectKey })
     },
     onSuccess: (updated) => applyUpdatedProfile(queryClient, updated),
+  })
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (input: { currentPassword: string; newPassword: string }) => changePassword(input),
+  })
+}
+
+export function useDeleteAccount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: DeleteAccountInput) => deleteAccount(input),
+    onSuccess: async () => {
+      queryClient.setQueryData(sessionQueryKey, null)
+      await clearQueryCaches(queryClient, PRIVATE_QUERY_KEYS)
+    },
   })
 }

@@ -2,6 +2,7 @@ import type {
   AvatarUploadRequest,
   AvatarUploadUrlDto,
   ConfirmAvatarUploadInput,
+  DeleteAccountInput,
   UpdateProfileInput,
   UserProfileDto,
 } from '@repo/shared'
@@ -35,4 +36,8 @@ export async function uploadAvatarObject(uploadUrl: string, blob: Blob): Promise
 
 export function confirmAvatar(input: ConfirmAvatarUploadInput): Promise<UserProfileDto> {
   return request<UserProfileDto>('me/avatar', { method: 'PUT', json: input })
+}
+
+export function deleteAccount(input: DeleteAccountInput): Promise<null> {
+  return request<null>('me', { method: 'DELETE', json: input })
 }

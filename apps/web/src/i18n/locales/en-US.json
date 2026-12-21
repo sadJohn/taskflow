@@ -117,6 +117,36 @@
         "type": "Only JPG, PNG, and WebP images are supported",
         "size": "Image must be 5MB or smaller"
       }
+    },
+    "password": {
+      "title": "Change password",
+      "currentLabel": "Current password",
+      "newLabel": "New password",
+      "confirmLabel": "Confirm new password",
+      "submit": "Update password",
+      "updated": "Password updated",
+      "notSetHint": "This account signs in with a third-party provider and has no password set.",
+      "validation": {
+        "currentRequired": "Enter your current password",
+        "length": "New password must be 8–128 characters",
+        "confirmRequired": "Confirm your new password",
+        "mismatch": "New passwords do not match"
+      },
+      "error": {
+        "invalidCurrent": "Current password is incorrect",
+        "notSet": "This account has no password set"
+      }
+    },
+    "delete": {
+      "title": "Delete account",
+      "description": "Deleting your account is permanent. Projects, tasks, comments, and other data you created will also be deleted and cannot be recovered.",
+      "button": "Delete account",
+      "confirmTitle": "Confirm account deletion",
+      "confirmHint": "This action cannot be undone. Enter your current email to confirm.",
+      "emailLabel": "Current email",
+      "emailPlaceholder": "Enter your current email",
+      "confirm": "Delete account",
+      "success": "Account deleted"
     }
   },
   "tasks": {

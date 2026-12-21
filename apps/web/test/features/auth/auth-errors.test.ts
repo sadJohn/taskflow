@@ -12,6 +12,12 @@ describe('getAuthErrorMessageKey', () => {
     )
     expect(getAuthErrorMessageKey('PASSWORD_TOO_SHORT')).toBe('auth.error.passwordTooShort')
     expect(getAuthErrorMessageKey('HTTP_429')).toBe('auth.error.tooManyRequests')
+    expect(getAuthErrorMessageKey('INVALID_PASSWORD')).toBe(
+      'settings.password.error.invalidCurrent',
+    )
+    expect(getAuthErrorMessageKey('CREDENTIAL_ACCOUNT_NOT_FOUND')).toBe(
+      'settings.password.error.notSet',
+    )
     expect(getAuthErrorMessageKey('OTHER')).toBe('auth.error.failed')
     expect(getAuthErrorMessageKey(undefined)).toBe('auth.error.failed')
   })

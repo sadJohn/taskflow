@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchSession, signIn, signInWithGithub, signOut } from '@/features/auth/auth-api'
+import {
+  changePassword,
+  fetchSession,
+  signIn,
+  signInWithGithub,
+  signOut,
+} from '@/features/auth/auth-api'
 import { ApiError } from '@/lib/api-error'
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -104,6 +110,71 @@ describe('auth-api', () => {
     vi.stubGlobal('fetch', outMock)
     await signOut()
     expect(readRequest(outMock.mock.calls[0]).url).toBe('http://localhost:3000/api/auth/sign-out')
+  })
+
+  it('changePassword 调用修改密码接口并映射错误', async () => {
+    let receivedRequest: Request | undefined
+    let receivedBody: unknown
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(String(input), init)
+        receivedRequest = request
+        receivedBody = await request
+          .clone()
+          .json()
+          .catch(() => null)
+        return jsonResponse({ status: true })
+      })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await changePassword({ currentPassword: 'old-password', newPassword: 'newpassword' })
+    expect(receivedRequest?.url).toBe('http://localhost:3000/api/auth/change-password')
+    expect(receivedRequest?.method).toBe('POST')
+    expect(receivedBody).toMatchObject({
+      currentPassword: 'old-password',
+      newPassword: 'newpassword',
+      revokeOtherSessions: true,
+    })
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ message: 'Invalid password', code: 'INVALID_PASSWORD' }, 400),
+        ),
+    )
+    const invalidError = await changePassword({
+      currentPassword: 'wrong',
+      newPassword: 'newpassword',
+    }).catch((error: unknown) => error)
+    expect(invalidError).toBeInstanceOf(ApiError)
+    expect(invalidError).toMatchObject({
+      code: 'INVALID_PASSWORD',
+      messageKey: 'settings.password.error.invalidCurrent',
+    })
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(
+            { message: 'Credential account not found', code: 'CREDENTIAL_ACCOUNT_NOT_FOUND' },
+            400,
+          ),
+        ),
+    )
+    const notSetError = await changePassword({
+      currentPassword: 'old',
+      newPassword: 'newpassword',
+    }).catch((error: unknown) => error)
+    expect(notSetError).toBeInstanceOf(ApiError)
+    expect(notSetError).toMatchObject({
+      code: 'CREDENTIAL_ACCOUNT_NOT_FOUND',
+      messageKey: 'settings.password.error.notSet',
+    })
   })
 
   it('signInWithGithub 调用社交登录接口并映射错误为 ApiError', async () => {
