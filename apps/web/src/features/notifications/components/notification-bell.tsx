@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { Bell } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { useUnreadNotificationCount } from '../notification-hooks'
 
 export function NotificationBell() {
@@ -12,7 +14,10 @@ export function NotificationBell() {
     <Link
       to="/notifications"
       aria-label={t('notifications.bellLabel')}
-      className="relative inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      className={cn(
+        buttonVariants({ variant: 'ghost', size: 'icon' }),
+        'relative text-muted-foreground hover:text-foreground',
+      )}
     >
       <Bell className="size-4" />
       {count > 0 ? (

@@ -40,7 +40,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label={t('common.close')}
-          className="absolute top-4 right-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none"
+          className="absolute top-4 right-4 rounded-sm opacity-70 transition-[opacity,transform] duration-200 ease-out hover:opacity-100 focus:outline-none motion-safe:hover:scale-120 motion-safe:active:scale-[0.95]"
         >
           <X className="size-4" />
         </DialogPrimitive.Close>
