@@ -9,7 +9,7 @@ describe('buttonVariants', () => {
     expect(classes).toContain('transition-[color,background-color,border-color,opacity,transform]')
 
     const iconClasses = buttonVariants({ size: 'icon' })
-    expect(iconClasses).toContain('motion-safe:hover:scale-120')
+    expect(iconClasses).toContain('motion-safe:hover:scale-110')
     expect(iconClasses).toContain('motion-safe:active:scale-[0.95]')
   })
 })

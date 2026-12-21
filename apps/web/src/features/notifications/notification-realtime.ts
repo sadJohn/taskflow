@@ -26,6 +26,7 @@ export function attachNotificationRealtimeHandlers(
   const handleConnectError = () => onConnectedChange(false)
   const handleNotification = (payload: unknown) => {
     if (!notificationDtoSchema.safeParse(payload).success) return
+    publishNotificationArrival()
     // 复用现有 REST 查询与 TanStack Query 缓存，由服务端数据作为权威来源
     void invalidateNotificationQueries(queryClient)
   }
@@ -85,4 +86,27 @@ export function useNotificationRealtimeConnected(): boolean {
 export function useNotificationRealtime(): void {
   const queryClient = useQueryClient()
   useEffect(() => connectNotificationRealtime(queryClient), [queryClient])
+}
+
+let arrivalVersion = 0
+const arrivalListeners = new Set<() => void>()
+
+function publishNotificationArrival(): void {
+  arrivalVersion += 1
+  for (const listener of arrivalListeners) listener()
+}
+
+export function getNotificationArrivalSnapshot(): number {
+  return arrivalVersion
+}
+
+export function subscribeNotificationArrival(listener: () => void): () => void {
+  arrivalListeners.add(listener)
+  return () => {
+    arrivalListeners.delete(listener)
+  }
+}
+
+export function useNotificationArrivalVersion(): number {
+  return useSyncExternalStore(subscribeNotificationArrival, getNotificationArrivalSnapshot, () => 0)
 }

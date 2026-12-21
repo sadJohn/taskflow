@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   attachNotificationRealtimeHandlers,
   connectNotificationRealtime,
+  getNotificationArrivalSnapshot,
   getNotificationRealtimeSnapshot,
   resolveNotificationRefetchInterval,
+  subscribeNotificationArrival,
 } from '@/features/notifications/notification-realtime'
 import { env } from '@/lib/env'
 
@@ -123,6 +125,33 @@ describe('attachNotificationRealtimeHandlers', () => {
     socket.emitLocal('connect_error')
     expect(onConnectedChange).toHaveBeenNthCalledWith(2, false)
     expect(onConnectedChange).toHaveBeenNthCalledWith(3, false)
+  })
+
+  it('合法通知事件递增到达序号并通知订阅者，非法负载与清理后不触发', () => {
+    const socket = sockets[0] ?? (ioMock() as (typeof sockets)[number])
+    const queryClient = createQueryClient()
+    const cleanup = attachNotificationRealtimeHandlers(
+      socket as unknown as Parameters<typeof attachNotificationRealtimeHandlers>[0],
+      queryClient,
+      vi.fn(),
+    )
+    const before = getNotificationArrivalSnapshot()
+    const listener = vi.fn()
+    const unsubscribe = subscribeNotificationArrival(listener)
+
+    socket.emitLocal('notification:new', validPayload)
+    expect(getNotificationArrivalSnapshot()).toBe(before + 1)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    socket.emitLocal('notification:new', { id: 1 })
+    expect(getNotificationArrivalSnapshot()).toBe(before + 1)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    unsubscribe()
+    cleanup()
+    socket.emitLocal('notification:new', validPayload)
+    expect(getNotificationArrivalSnapshot()).toBe(before + 1)
+    expect(listener).toHaveBeenCalledTimes(1)
   })
 
   it('清理后不再响应旧连接的事件', async () => {
