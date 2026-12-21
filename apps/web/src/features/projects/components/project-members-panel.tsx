@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { ProjectDto, ProjectMemberDto } from '@repo/shared'
 import { Loader2, Trash2 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { UserAvatar } from '@/components/user-avatar'
 import type { TranslationKey } from '@/i18n'
 import { ApiError } from '@/lib/api-error'
+import { listItemVariants } from '@/lib/motion'
 import { toastError, toastSuccess } from '@/lib/utils'
 import { useAddProjectMember, useProjectMembers } from '../project-hooks'
 import {
@@ -111,35 +113,42 @@ export function ProjectMembersPanel({ project }: { project: ProjectDto }) {
           </div>
         ) : (
           <ul className="divide-y rounded-md border">
-            {members.map((member) => (
-              <li
-                key={member.userId}
-                className="flex items-center justify-between gap-3 px-3 py-2.5"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <UserAvatar name={member.name} imageUrl={member.imageUrl} size="md" />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium">{member.name}</div>
-                    <div className="truncate text-xs text-muted-foreground">{member.email}</div>
+            <AnimatePresence mode="popLayout">
+              {members.map((member) => (
+                <motion.li
+                  key={member.userId}
+                  layout="position"
+                  variants={listItemVariants}
+                  initial="hidden"
+                  animate="visible"
+                  exit="exit"
+                  className="flex items-center justify-between gap-3 px-3 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <UserAvatar name={member.name} imageUrl={member.imageUrl} size="md" />
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium">{member.name}</div>
+                      <div className="truncate text-xs text-muted-foreground">{member.email}</div>
+                    </div>
                   </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Badge variant={member.role === 'owner' ? 'default' : 'secondary'}>
-                    {t(`projects.role.${member.role}`)}
-                  </Badge>
-                  {isOwner && member.role !== 'owner' ? (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('projects.members.remove')}
-                      onClick={() => setRemovingMember(member)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Badge variant={member.role === 'owner' ? 'default' : 'secondary'}>
+                      {t(`projects.role.${member.role}`)}
+                    </Badge>
+                    {isOwner && member.role !== 'owner' ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t('projects.members.remove')}
+                        onClick={() => setRemovingMember(member)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    ) : null}
+                  </div>
+                </motion.li>
+              ))}
+            </AnimatePresence>
           </ul>
         )}
       </CardContent>

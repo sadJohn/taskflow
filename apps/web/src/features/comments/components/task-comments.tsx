@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +14,7 @@ import { formatDateTime } from '@/features/tasks/task-format'
 import { useLanguage } from '@/hooks/use-language'
 import type { TranslationKey } from '@/i18n'
 import { ApiError } from '@/lib/api-error'
+import { listItemVariants } from '@/lib/motion'
 import { toastError, toastSuccess } from '@/lib/utils'
 import {
   type CommentFormValues,
@@ -111,26 +113,36 @@ export function TaskComments({ taskId }: { taskId: string }) {
         ) : (
           <>
             <ul className="space-y-3">
-              {comments.map((comment) => (
-                <li key={comment.id} className="rounded-md border p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="flex items-center gap-2">
-                      <UserAvatar
-                        name={comment.authorName}
-                        imageUrl={comment.authorImageUrl}
-                        size="sm"
-                      />
-                      <span className="text-sm font-medium">{comment.authorName}</span>
-                    </span>
-                    <time className="text-xs text-muted-foreground">
-                      {formatDateTime(comment.createdAt, language)}
-                    </time>
-                  </div>
-                  <p className="mt-1.5 text-sm whitespace-pre-wrap wrap-break-word">
-                    {comment.content}
-                  </p>
-                </li>
-              ))}
+              <AnimatePresence mode="popLayout">
+                {comments.map((comment) => (
+                  <motion.li
+                    key={comment.id}
+                    layout="position"
+                    variants={listItemVariants}
+                    initial="hidden"
+                    animate="visible"
+                    exit="exit"
+                    className="rounded-md border p-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <UserAvatar
+                          name={comment.authorName}
+                          imageUrl={comment.authorImageUrl}
+                          size="sm"
+                        />
+                        <span className="text-sm font-medium">{comment.authorName}</span>
+                      </span>
+                      <time className="text-xs text-muted-foreground">
+                        {formatDateTime(comment.createdAt, language)}
+                      </time>
+                    </div>
+                    <p className="mt-1.5 text-sm whitespace-pre-wrap wrap-break-word">
+                      {comment.content}
+                    </p>
+                  </motion.li>
+                ))}
+              </AnimatePresence>
             </ul>
             <Pagination
               page={commentsQuery.data?.page ?? page}
