@@ -4,9 +4,9 @@
 >
 > 开发策略：先完成可运行的 MVP，再逐步完善工程质量、系统可靠性与高级功能。
 >
-> 当前阶段：P6 可靠性与并发控制已完成（含通知中心 Socket.IO 实时推送）→ 下一阶段 P8.6 — 用户设置、第三方登录与深色模式（P7 贯穿所有阶段）。
+> 当前阶段：P8.6 用户设置、第三方登录与深色模式已完成 → 下一阶段 P9 — 部署与生产环境（P7 贯穿所有阶段）。
 >
-> 最后更新：2026-12-20
+> 最后更新：2026-12-21
 
 ---
 
@@ -144,7 +144,7 @@ MVP（最小可行产品）需要支持以下核心流程：
 - [x] 受保护的 API（`AuthGuard` 已在 `/api/me` 生效）
 - [x] 资源访问权限检查（任务归属与项目成员可见性在 Service 与 SQL 条件中统一校验，无权限与不存在统一 404）
 - [x] 基础安全配置（安全响应头 / CORS / 500 隐藏堆栈 / `trustedOrigins` / Cookie 安全属性）
-- [ ] GitHub 第三方登录（Better Auth `socialProviders.github`，见 P8.6）
+- [x] GitHub 第三方登录（Better Auth `socialProviders.github`，见 P8.6）
 
 ## 2.5 缓存与异步处理
 
@@ -157,7 +157,7 @@ MVP（最小可行产品）需要支持以下核心流程：
 
 ## 2.6 前端
 
-前端技术栈已在 `AGENTS.md` 中指定：Vite + React + TanStack Router + TanStack Query + Tailwind CSS + shadcn 风格基础组件 + ky + react-hook-form + i18next（按需引入，未使用 zustand 等暂不需要的依赖）。
+前端技术栈已在 `AGENTS.md` 中指定：Vite + React + TanStack Router + TanStack Query + Tailwind CSS + shadcn 风格基础组件 + ky + react-hook-form + i18next + zustand（主题偏好等纯客户端 UI 状态）。
 
 当前 `apps/web` 已落地 Vite 入口、TanStack Router 文件式路由与登录守卫、TanStack Query 数据层、认证与任务页面（列表筛选搜索排序分页、创建/编辑弹窗、详情、状态切换、删除确认）、项目与协作界面（项目列表 / 详情、成员管理、任务项目归属与负责人、评论与活动记录）、加载/空/错误态与中英文切换。
 
@@ -171,11 +171,11 @@ MVP（最小可行产品）需要支持以下核心流程：
 - API 请求状态处理。
 - 表单验证与错误提示。
 
-P8.6 将新增用户设置页面（头像、昵称、密码、账号注销）、全局头像展示与深色模式（黑暗模式）。
+P8.6 已完成：新增用户设置页面（头像、昵称、密码、账号注销）、全局头像展示与深色模式（黑暗模式）。
 
 ## 2.7 存储与媒体
 
-- [ ] S3 兼容对象存储（头像上传采用预签名 URL 前端直传；本地 MinIO，生产可切换 R2 / S3 / OSS，见 P8.6）
+- [x] S3 兼容对象存储（头像上传采用预签名 URL 前端直传；本地 MinIO，生产可切换 R2 / S3 / OSS，见 P8.6）
 
 ---
 
@@ -254,7 +254,7 @@ P8.6 将新增用户设置页面（头像、昵称、密码、账号注销）、
 | P2   | 任务管理核心功能               | P0     | 已完成   | —                                                   |
 | P7   | 测试与质量保障                 | P0     | 已起步   | 贯穿所有阶段，随 P2 起补集成测试与 E2E              |
 | P8   | 前端应用                       | P1     | 已完成   | P8.1–P8.5 全部完成                                  |
-| P8.6 | 用户设置、第三方登录与深色模式 | P1     | 待开始   | P8 之后、P9 之前（下一阶段）                        |
+| P8.6 | 用户设置、第三方登录与深色模式 | P1     | 已完成   | P8 之后、P9 之前                                    |
 | P3   | 项目与协作功能                 | P1     | 已完成   | —                                                   |
 | P4   | Redis 与缓存                   | P1     | 已完成   | —                                                   |
 | P5   | 异步任务与消息处理             | P1     | 已完成   | P4 之后                                             |
@@ -271,9 +271,9 @@ P8.6 将新增用户设置页面（头像、昵称、密码、账号注销）、
 
 这里的优先级描述重要程度，不代表必须按照优先级数字从小到大完成所有工作。
 
-**实际执行顺序（与阶段编号无关）：** P2 → P8 最小前端闭环（已完成 MVP）→ P3 与 P8.5（已完成）→ P4（已完成）→ P5（已完成）→ P5.5（已完成）→ P6（已完成）→ 通知中心 Socket.IO 实时推送（已完成）→ P8.6（下一步）→ P9 → P10；P7 贯穿所有阶段。
+**实际执行顺序（与阶段编号无关）：** P2 → P8 最小前端闭环（已完成 MVP）→ P3 与 P8.5（已完成）→ P4（已完成）→ P5（已完成）→ P5.5（已完成）→ P6（已完成）→ 通知中心 Socket.IO 实时推送（已完成）→ P8.6（已完成）→ P9（下一步）→ P10；P7 贯穿所有阶段。
 
-P1.1 / P1.2 / P1.3、P2、P3、P4、P5、P5.5、P6、通知中心 Socket.IO 实时推送与 P8.1–P8.5 已完成，下一步从 P8.6 开始，不再重复实施上述阶段工作。
+P1.1 / P1.2 / P1.3、P2、P3、P4、P5、P5.5、P6、通知中心 Socket.IO 实时推送、P8.1–P8.5 与 P8.6 已完成，下一步从 P9 开始，不再重复实施上述阶段工作。
 
 ---
 
@@ -1314,7 +1314,7 @@ Outbox 不应成为项目最开始的必选架构。
 
 **优先级：P1。**
 
-**执行时机：P8 之后、P9 之前（下一阶段）。**
+**执行时机：P8 之后、P9 之前（已完成）。**
 
 ## 关键设计约定
 
@@ -1326,56 +1326,56 @@ Outbox 不应成为项目最开始的必选架构。
 
 ## P8.6.1 头像存储基础设施
 
-- [ ] `docker-compose.dev.yml` 新增 MinIO 服务与初始化容器（创建 bucket、公共读策略、CORS）。
-- [ ] 新增环境变量 `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_FORCE_PATH_STYLE` / `S3_PUBLIC_URL`，纳入 zod 启动校验并更新 `.env.example`。
-- [ ] 后端新增 `@aws-sdk/client-s3`、`@aws-sdk/s3-request-presigner`；前端新增 `@radix-ui/react-dropdown-menu`（用户菜单悬浮框）。
-- [ ] 新增全局 `StorageModule`：封装 S3Client，提供预签名 PUT、`HeadObject` 校验、删除对象、对象 key 归属校验与公共 URL 拼接。
-- [ ] 对象存储不可用、对象缺失、类型或大小不合法时返回明确错误码与本地化文案，并补充测试。
+- [x] `docker-compose.dev.yml` 新增 MinIO 服务与初始化容器（创建 bucket、公共读策略、CORS）。
+- [x] 新增环境变量 `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_FORCE_PATH_STYLE` / `S3_PUBLIC_URL`，纳入 zod 启动校验并更新 `.env.example`。
+- [x] 后端新增 `@aws-sdk/client-s3`、`@aws-sdk/s3-request-presigner`；前端新增 `@radix-ui/react-dropdown-menu`（用户菜单悬浮框）。
+- [x] 新增全局 `StorageModule`：封装 S3Client，提供预签名 PUT、`HeadObject` 校验、删除对象、对象 key 归属校验与公共 URL 拼接。
+- [x] 对象存储不可用、对象缺失、类型或大小不合法时返回明确错误码与本地化文案，并补充测试。
 
 ## P8.6.2 用户资料与头像 API
 
-- [ ] `packages/shared` 新增用户与头像契约：`sessionUserSchema`（`id` / `email` / `name` / `imageUrl`）、头像预签名请求与响应、确认上传请求、允许的图片类型与大小上限常量。
-- [ ] `GET /api/me` 返回当前用户完整资料（含 `name`、`imageUrl`）。
-- [ ] `POST /api/me/avatar/upload-url`：鉴权后返回预签名 PUT URL 与 `objectKey`。
-- [ ] `PUT /api/me/avatar`：校验 key 归属当前用户、`HeadObject` 校验类型/大小/存在性，更新 `user.image` 并尽力清理旧对象。
-- [ ] 项目成员、评论作者、活动操作人的 DTO 增加 `imageUrl` 字段，对应 repository 联表查询 `user.image` 并由 service/mapper 拼出完整 URL。
-- [ ] 补充共享错误码、后端中英文文案、单元测试与集成测试。
+- [x] `packages/shared` 新增用户与头像契约：`sessionUserSchema`（`id` / `email` / `name` / `imageUrl`）、头像预签名请求与响应、确认上传请求、允许的图片类型与大小上限常量。
+- [x] `GET /api/me` 返回当前用户完整资料（含 `name`、`imageUrl`）。
+- [x] `POST /api/me/avatar/upload-url`：鉴权后返回预签名 PUT URL 与 `objectKey`。
+- [x] `PUT /api/me/avatar`：校验 key 归属当前用户、`HeadObject` 校验类型/大小/存在性，更新 `user.image` 并尽力清理旧对象。
+- [x] 项目成员、评论作者、活动操作人的 DTO 增加 `imageUrl` 字段，对应 repository 联表查询 `user.image` 并由 service/mapper 拼出完整 URL。
+- [x] 补充共享错误码、后端中英文文案、单元测试与集成测试。
 
 ## P8.6.3 昵称与密码修改
 
-- [ ] `PATCH /api/me` 修改昵称（`trim`、非空、长度上限，复用共享 schema），返回最新资料。
-- [ ] 密码修改复用 Better Auth `changePassword`（`POST /api/auth/change-password`）：校验当前密码、新密码规则，可选是否吊销其他会话，并按敏感操作纳入限流。
-- [ ] 仅通过 GitHub 登录、尚未设置密码的账号调用改密码时返回明确业务错误（不暴露内部异常）。
-- [ ] 前端表单校验（`react-hook-form` + zod）、提交中禁用防重复提交、成功与失败 toast。
+- [x] `PATCH /api/me` 修改昵称（`trim`、非空、长度上限，复用共享 schema），返回最新资料。
+- [x] 密码修改复用 Better Auth `changePassword`（`POST /api/auth/change-password`）：校验当前密码、新密码规则，可选是否吊销其他会话，并按敏感操作纳入限流。
+- [x] 仅通过 GitHub 登录、尚未设置密码的账号调用改密码时返回明确业务错误（不暴露内部异常）。
+- [x] 前端表单校验（`react-hook-form` + zod）、提交中禁用防重复提交、成功与失败 toast。
 
 ## P8.6.4 用户注销（删除账号）
 
-- [ ] `DELETE /api/me`：服务端要求明确确认信息（不接受无条件删除），并纳入敏感操作限流。
-- [ ] 注销时使当前会话失效并清理 Cookie，按现有外键 `onDelete` 行为级联清理用户数据（其任务、评论、活动、通知、项目成员关系，以及由该用户创建的项目及其任务），并尽力删除头像对象（失败仅告警）。
-- [ ] 设置页提供危险区域与二次确认弹窗，明确告知注销的影响范围（含创建的项目会被一并删除）；成功后清理前端私有查询缓存并跳转登录页。
-- [ ] 验证并测试级联删除结果、会话失效与重复注销行为。
+- [x] `DELETE /api/me`：服务端要求明确确认信息（不接受无条件删除），并纳入敏感操作限流。
+- [x] 注销时使当前会话失效并清理 Cookie，按现有外键 `onDelete` 行为级联清理用户数据（其任务、评论、活动、通知、项目成员关系，以及由该用户创建的项目及其任务），并尽力删除头像对象（失败仅告警）。
+- [x] 设置页提供危险区域与二次确认弹窗，明确告知注销的影响范围（含创建的项目会被一并删除）；成功后清理前端私有查询缓存并跳转登录页。
+- [x] 验证并测试级联删除结果、会话失效与重复注销行为。
 
 ## P8.6.5 GitHub 登录
 
-- [ ] Better Auth 启用 `socialProviders.github`，新增 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` 配置与 `.env.example` 说明；未配置时禁用 GitHub 登录入口，不阻断应用启动。
-- [ ] 登录页与注册页增加「使用 GitHub 登录」按钮，调用 `authClient.signIn.social` 并透传安全的站内 `redirect` 参数（复用 `getSafeRedirect`）。
-- [ ] 明确同邮箱已有账号的处理策略，避免账号被静默接管；回调失败或用户取消时给出本地化提示。
-- [ ] 配置与回调流程的测试与人工验证。
+- [x] Better Auth 启用 `socialProviders.github`，新增 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` 配置与 `.env.example` 说明；未配置时禁用 GitHub 登录入口，不阻断应用启动。
+- [x] 登录页与注册页增加「使用 GitHub 登录」按钮，调用 `authClient.signIn.social` 并透传安全的站内 `redirect` 参数（复用 `getSafeRedirect`）。
+- [x] 明确同邮箱已有账号的处理策略，避免账号被静默接管；回调失败或用户取消时给出本地化提示。
+- [x] 配置与回调流程的测试与人工验证。
 
 ## P8.6.6 前端用户菜单、头像展示与设置页
 
-- [ ] 重做 `UserMenu`：右上角展示头像与昵称，鼠标悬浮或点击展开悬浮框，包含「用户设置」入口与「退出登录」；支持键盘操作与移动端点击。
-- [ ] 新增 `UserAvatar` 组件：有头像显示图片，无头像或加载失败显示昵称首字母；在项目成员列表、任务评论、活动记录、任务负责人等展示用户的位置统一使用。
-- [ ] 新增 `_auth/settings` 设置页与 `features/settings`：头像上传（选图、居中裁剪压缩、预览、保存）、昵称修改、密码修改、注销账号危险区。
-- [ ] `fetchSession` 改走 `GET /api/me`，`SessionUser` 增加 `name` 与 `imageUrl`；头像等资料变更后刷新会话缓存并失效成员/评论/活动相关查询缓存。
-- [ ] 补充中英文文案、加载 / 错误态与前端测试。
+- [x] 重做 `UserMenu`：右上角展示头像与昵称，鼠标悬浮或点击展开悬浮框，包含「用户设置」入口与「退出登录」；支持键盘操作与移动端点击。
+- [x] 新增 `UserAvatar` 组件：有头像显示图片，无头像或加载失败显示昵称首字母；在项目成员列表、任务评论、活动记录、任务负责人等展示用户的位置统一使用。
+- [x] 新增 `_auth/settings` 设置页与 `features/settings`：头像上传（选图、居中裁剪压缩、预览、保存）、昵称修改、密码修改、注销账号危险区。
+- [x] `fetchSession` 改走 `GET /api/me`，`SessionUser` 增加 `name` 与 `imageUrl`；头像等资料变更后刷新会话缓存并失效成员/评论/活动相关查询缓存。
+- [x] 补充中英文文案、加载 / 错误态与前端测试。
 
 ## P8.6.7 深色模式（黑暗模式）
 
-- [ ] Tailwind v4 使用 class 策略切换深色模式（`@custom-variant dark`），定义深色主题 CSS 变量（背景、卡片、边框、输入、主色、危险色等）。
-- [ ] 主题状态支持「浅色 / 深色 / 跟随系统」三态并持久化到 `localStorage`，监听 `prefers-color-scheme` 变化；如引入客户端状态库优先使用白名单中的 `zustand`。
-- [ ] 首屏渲染前应用主题，避免刷新闪烁；同步 `color-scheme` 与页面背景色。
-- [ ] 顶部提供主题切换入口，检查 Dialog / Toast / Skeleton / 表单等组件在深色下的对比度与可读性，并补充测试。
+- [x] Tailwind v4 使用 class 策略切换深色模式（`@custom-variant dark`），定义深色主题 CSS 变量（背景、卡片、边框、输入、主色、危险色等）。
+- [x] 主题状态支持「浅色 / 深色 / 跟随系统」三态并持久化到 `localStorage`，监听 `prefers-color-scheme` 变化；如引入客户端状态库优先使用白名单中的 `zustand`。
+- [x] 首屏渲染前应用主题，避免刷新闪烁；同步 `color-scheme` 与页面背景色。
+- [x] 顶部提供主题切换入口，检查 Dialog / Toast / Skeleton / 表单等组件在深色下的对比度与可读性，并补充测试。
 
 ### 阶段完成条件
 
@@ -1383,6 +1383,13 @@ Outbox 不应成为项目最开始的必选架构。
 - 用户可以通过 GitHub 登录，回调失败等异常有明确提示。
 - 支持浅色 / 深色 / 跟随系统主题切换，刷新无闪烁。
 - 头像上传、注销账号、密码修改等接口具备权限校验、限流与自动化测试。
+
+### 实现说明
+
+- **MinIO 初始化**：`minio-init` 容器在 MinIO 健康后创建 `taskflow-media` bucket、设置公共读（`mc anonymous set download`）并通过 `docker/minio/cors.json` 配置允许前端源 `http://localhost:5173` 的 GET / HEAD / PUT 跨域直传。
+- **注销级联范围**：依赖现有外键 `onDelete` 级联清理用户的任务、评论、活动、通知、项目成员关系，以及其创建的项目及其任务；删除前校验确认邮箱，删除成功后过期会话 Cookie，并尽力删除 S3 头像对象（失败仅记录 warn 日志）。
+- **GitHub 账号关联**：开启 Better Auth `accountLinking` 对可信提供者的同邮箱自动关联并关闭 `requireLocalEmailVerified`，避免 `account_not_linked` 阻塞登录；OAuth 回调后的头像 URL 为外部完整地址时原样返回，不拼接对象存储前缀。
+- **主题存储**：主题偏好持久化到 `localStorage` 的 `taskflow.theme`（取值 `light` / `dark` / `system`，非法或读取异常回退 `system`），由 `index.html` 内联脚本在首屏渲染前应用，避免刷新闪烁。
 
 ---
 
@@ -1534,7 +1541,7 @@ Outbox 不应成为项目最开始的必选架构。
 
 需要根据启用的认证方式确认实际所需的表和字段。
 
-> P8.6 约定：用户资料继续复用 Better Auth `user` 表（`name` 存昵称、`image` 存头像对象 key）；GitHub 登录复用 `account` 表（`providerId = 'github'`），不新增表。注销账号依赖现有外键 `onDelete` 级联清理，需在实现时验证级联结果。
+> P8.6 约定：用户资料继续复用 Better Auth `user` 表（`name` 存昵称、`image` 存头像对象 key）；GitHub 登录复用 `account` 表（`providerId = 'github'`），不新增表。注销账号依赖现有外键 `onDelete` 级联清理，已通过集成测试验证级联结果。
 
 ## 18.2 任务表
 
@@ -1879,14 +1886,16 @@ Outbox 不应成为项目最开始的必选架构。
 - [x] P5.5 通知中心：`notification.readAt` 迁移、通知查询 / 未读数 / 单条已读 / 全部已读 API 与用户隔离、前端 `features/notifications`、AppHeader 铃铛与 `/notifications` 页面、TanStack Query 30s 轮询与窗口聚焦刷新、退出登录私有缓存清理，配套共享契约与前后端测试。
 - [x] P6 可靠性与并发控制：任务 / 评论 / 项目写入纳入数据库事务并禁止事务内执行外部网络请求、任务更新行锁与事务内状态机 / 成员校验（成员移除联动加锁）、`Idempotency-Key` 幂等键与 `idempotency_key` 表及每日清理、认证 IP 限流（Better Auth）与敏感操作用户级内存限流（`RateLimitGuard` + `Retry-After`）、`notification_outbox` 表与即时发布 + 每 10s `outbox-relay` 兜底补发，配套 shared / db / server 单测与集成测试及端到端冒烟验证。
 - [x] 通知中心 Socket.IO 实时推送：后端全局 `RealtimeModule` 与 `NotificationRealtimeGateway`（Better Auth 会话 Cookie 握手认证、拒绝未认证连接、`user:{userId}` 房间、通知落库后推送 `notification:new`、推送失败仅告警不影响作业）、共享 `NOTIFICATION_REALTIME_EVENT` 与 `NotificationDto` 校验、前端单例 `socket.io-client` 订阅并 invalidate 现有通知查询（连接成功停止 30s 轮询、连接失败 / 断线恢复轮询、重连补齐断线事件）、单实例内存 Adapter（多实例广播留待 P10），配套网关单测、真实 Socket.IO 集成测试、前端实时模块测试与端到端冒烟验证。
+- [x] P8.6 用户设置、第三方登录与深色模式：MinIO 服务与初始化容器、`StorageModule`（预签名 PUT、`HeadObject` 校验、对象清理与公共 URL 拼接）、`GET/PATCH /api/me`、头像上传确认、昵称与密码修改（含仅 GitHub 账号无密码提示）、`DELETE /api/me` 确认邮箱 + 会话失效 + 级联清理 + 头像清理、项目成员 / 评论 / 活动 / 负责人头像展示、Better Auth GitHub 登录（同邮箱可信提供者自动关联、回调异常提示）、右上角用户菜单与 `/settings` 设置页（头像裁剪压缩上传、昵称、密码、危险区域）、浅色 / 深色 / 跟随系统主题切换（`taskflow.theme` 持久化与首屏防闪烁），配套共享契约、前后端测试与本地端到端冒烟验证。
 
-## 当前阶段：P6 已完成，下一步 P8.6 用户设置、第三方登录与深色模式
+## 当前阶段：P8.6 已完成，下一步 P9 部署与生产环境
 
-- [ ] P8.6：用户设置、第三方登录与深色模式（下一步）。
+- [x] P8.6：用户设置、第三方登录与深色模式（已完成）。
+- [ ] P9：部署与生产环境（下一步）。
 
 ## 接下来的执行顺序
 
-1. 推进 P8.6 用户设置、第三方登录与深色模式，随后按 P9 部署与生产环境、P10 推进（P7 贯穿所有阶段）。
+1. 推进 P9 部署与生产环境，随后按 P10 高级功能与性能优化推进（P7 贯穿所有阶段）。
 2. 保持本路线图勾选状态与代码同步。
 
 具体执行时，应先核对仓库的最新提交，跳过已经完成的工作，不重复实施已有功能。
@@ -1909,9 +1918,9 @@ TaskFlow 采用渐进式开发。
 
 第六步：深入解决事务、并发、幂等性和故障恢复问题（P6 已完成，并完成通知中心 Socket.IO 实时推送）。
 
-第七步：完善用户设置、第三方登录与深色模式（P8.6，下一步）。
+第七步：完善用户设置、第三方登录与深色模式（P8.6 已完成）。
 
-第八步：完善部署、CI 与可观测性（P9）。
+第八步：完善部署、CI 与可观测性（P9，下一步）。
 
 第九步：根据实际运行情况优化性能和扩展能力（P10）。
 
