@@ -50,6 +50,7 @@ describe('registerGlobalMiddleware', () => {
     run()
 
     expect(responseHeaders['x-request-id']).toEqual(expect.any(String))
+    expect(responseHeaders['cache-control']).toBe('no-store')
     expect(responseHeaders['x-content-type-options']).toBe('nosniff')
     expect(responseHeaders['x-frame-options']).toBe('DENY')
 

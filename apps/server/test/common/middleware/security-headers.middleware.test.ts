@@ -10,6 +10,7 @@ describe('SecurityHeadersMiddleware', () => {
 
     middleware.use({} as NodeRequest, { setHeader } as unknown as NodeResponse, next)
 
+    expect(setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store')
     expect(setHeader).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff')
     expect(setHeader).toHaveBeenCalledWith('X-Frame-Options', 'DENY')
     expect(setHeader).toHaveBeenCalledWith('Referrer-Policy', 'no-referrer')

@@ -6,6 +6,8 @@ import type { NodeRequest, NodeResponse } from '@nestjs/platform-node'
  * 未设置 CSP，避免后续接入 Scalar/Swagger 等 HTML 页面时被误伤，需要时再按场景添加。
  */
 const SECURITY_HEADERS: Record<string, string> = {
+  // 接口返回均为动态或用户相关数据，统一禁止浏览器与中间代理缓存
+  'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
