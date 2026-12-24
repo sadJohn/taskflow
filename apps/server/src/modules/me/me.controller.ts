@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Patch, Post, Put, Res, UseGuards } from '@nestjs/common'
+import { Controller, Delete, Get, Patch, Post, Put, Res, UseGuards } from '@nestjs/common'
 import type { NodeResponse } from '@nestjs/platform-node'
 import {
   type AvatarUploadRequest,
@@ -14,9 +14,9 @@ import {
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
 import { RateLimit } from '../../common/decorators/rate-limit.decorator.js'
+import { ZodBody } from '../../common/decorators/zod-param.decorator.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
 import { RateLimitGuard } from '../../common/guards/rate-limit.guard.js'
-import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import { ConfigService } from '../../config/config.service.js'
 import type { SessionUser } from '../auth/auth.service.js'
 import { buildExpiredSessionCookie } from '../auth/auth-config.js'
@@ -38,7 +38,7 @@ export class MeController {
   @Patch()
   async updateProfile(
     @CurrentUser() user: SessionUser,
-    @Body(new ZodValidationPipe(updateProfileSchema)) body: UpdateProfileInput,
+    @ZodBody(updateProfileSchema) body: UpdateProfileInput,
   ): Promise<UserProfileDto> {
     return this.meService.updateProfile(user.id, body)
   }
@@ -49,7 +49,7 @@ export class MeController {
   @RateLimit({ name: 'me-avatar-upload-url', limit: 30, windowMs: 60_000 })
   async createAvatarUploadUrl(
     @CurrentUser() user: SessionUser,
-    @Body(new ZodValidationPipe(avatarUploadRequestSchema)) body: AvatarUploadRequest,
+    @ZodBody(avatarUploadRequestSchema) body: AvatarUploadRequest,
   ): Promise<AvatarUploadUrlDto> {
     return this.meService.createAvatarUploadUrl(user.id, body)
   }
@@ -59,7 +59,7 @@ export class MeController {
   @RateLimit({ name: 'me-avatar-update', limit: 20, windowMs: 60_000 })
   async updateAvatar(
     @CurrentUser() user: SessionUser,
-    @Body(new ZodValidationPipe(confirmAvatarUploadSchema)) body: ConfirmAvatarUploadInput,
+    @ZodBody(confirmAvatarUploadSchema) body: ConfirmAvatarUploadInput,
   ): Promise<UserProfileDto> {
     return this.meService.updateAvatar(user.id, body)
   }
@@ -69,7 +69,7 @@ export class MeController {
   @RateLimit({ name: 'me-delete', limit: 3, windowMs: 60_000 })
   async deleteAccount(
     @CurrentUser() user: SessionUser,
-    @Body(new ZodValidationPipe(deleteAccountSchema)) body: DeleteAccountInput,
+    @ZodBody(deleteAccountSchema) body: DeleteAccountInput,
     @Res({ passthrough: true }) response: NodeResponse,
   ): Promise<null> {
     await this.meService.deleteAccount(user.id, body)

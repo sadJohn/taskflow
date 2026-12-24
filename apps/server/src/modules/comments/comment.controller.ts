@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common'
+import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common'
 import {
   type CommentDto,
   type CommentListQuery,
@@ -8,8 +8,8 @@ import {
   type Paginated,
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
+import { ZodBody, ZodQuery } from '../../common/decorators/zod-param.decorator.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
-import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import type { SessionUser } from '../auth/auth.service.js'
 import { CommentService } from './comment.service.js'
 
@@ -22,7 +22,7 @@ export class CommentController {
   async create(
     @CurrentUser() user: SessionUser,
     @Param('taskId') taskId: string,
-    @Body(new ZodValidationPipe(createCommentSchema)) body: CreateCommentInput,
+    @ZodBody(createCommentSchema) body: CreateCommentInput,
   ): Promise<CommentDto> {
     return this.commentService.create(user.id, taskId, body)
   }
@@ -31,7 +31,7 @@ export class CommentController {
   async list(
     @CurrentUser() user: SessionUser,
     @Param('taskId') taskId: string,
-    @Query(new ZodValidationPipe(commentListQuerySchema)) query: CommentListQuery,
+    @ZodQuery(commentListQuerySchema) query: CommentListQuery,
   ): Promise<Paginated<CommentDto>> {
     return this.commentService.list(user.id, taskId, query)
   }

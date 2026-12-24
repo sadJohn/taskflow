@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
+import { Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common'
 import {
   type MarkAllReadResultDto,
   type NotificationDto,
@@ -8,8 +8,8 @@ import {
   type UnreadCountDto,
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
+import { ZodQuery } from '../../common/decorators/zod-param.decorator.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
-import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import type { SessionUser } from '../auth/auth.service.js'
 import { NotificationService } from './notification.service.js'
 
@@ -21,7 +21,7 @@ export class NotificationController {
   @Get()
   async list(
     @CurrentUser() user: SessionUser,
-    @Query(new ZodValidationPipe(notificationListQuerySchema)) query: NotificationListQuery,
+    @ZodQuery(notificationListQuerySchema) query: NotificationListQuery,
   ): Promise<Paginated<NotificationDto>> {
     return this.notificationService.list(user.id, query)
   }

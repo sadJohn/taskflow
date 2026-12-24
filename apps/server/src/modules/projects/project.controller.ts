@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
+import { Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common'
 import {
   type ActivityDto,
   type ActivityListQuery,
@@ -19,6 +19,7 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
 import { RateLimit } from '../../common/decorators/rate-limit.decorator.js'
 import { ValidatedHeaders } from '../../common/decorators/validated-headers.decorator.js'
+import { ZodBody, ZodQuery } from '../../common/decorators/zod-param.decorator.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
 import { RateLimitGuard } from '../../common/guards/rate-limit.guard.js'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
@@ -35,7 +36,7 @@ export class ProjectController {
     @CurrentUser() user: SessionUser,
     @ValidatedHeaders('idempotency-key', new ZodValidationPipe(idempotencyKeySchema.optional()))
     idempotencyKey: string | undefined,
-    @Body(new ZodValidationPipe(createProjectSchema)) body: CreateProjectInput,
+    @ZodBody(createProjectSchema) body: CreateProjectInput,
   ): Promise<ProjectDto> {
     return this.projectService.create(user.id, body, idempotencyKey)
   }
@@ -43,7 +44,7 @@ export class ProjectController {
   @Get()
   async list(
     @CurrentUser() user: SessionUser,
-    @Query(new ZodValidationPipe(projectListQuerySchema)) query: ProjectListQuery,
+    @ZodQuery(projectListQuerySchema) query: ProjectListQuery,
   ): Promise<Paginated<ProjectDto>> {
     return this.projectService.list(user.id, query)
   }
@@ -57,7 +58,7 @@ export class ProjectController {
   async listActivities(
     @CurrentUser() user: SessionUser,
     @Param('id') id: string,
-    @Query(new ZodValidationPipe(activityListQuerySchema)) query: ActivityListQuery,
+    @ZodQuery(activityListQuerySchema) query: ActivityListQuery,
   ): Promise<Paginated<ActivityDto>> {
     return this.projectService.listActivities(user.id, id, query)
   }
@@ -66,7 +67,7 @@ export class ProjectController {
   async update(
     @CurrentUser() user: SessionUser,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(updateProjectSchema)) body: UpdateProjectInput,
+    @ZodBody(updateProjectSchema) body: UpdateProjectInput,
   ): Promise<ProjectDto> {
     return this.projectService.update(user.id, id, body)
   }
@@ -92,7 +93,7 @@ export class ProjectController {
   async addMember(
     @CurrentUser() user: SessionUser,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(addProjectMemberSchema)) body: AddProjectMemberInput,
+    @ZodBody(addProjectMemberSchema) body: AddProjectMemberInput,
   ): Promise<ProjectMemberDto> {
     return this.projectService.addMember(user.id, id, body)
   }

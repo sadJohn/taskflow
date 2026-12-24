@@ -9,7 +9,8 @@ import { ValidationException } from '../exceptions/validation.exception.js'
  * 用异步版本是为了兼容带异步 refine / transform 的 schema，
  * 同步 schema 下 zod 内部直接返回结果，额外开销仅一次微任务。
  *
- * 用法：@Body(new ZodValidationPipe(createUserSchema)) / @Query(new ZodValidationPipe(querySchema))
+ * 用法（推荐）：@ZodBody(createUserSchema) / @ZodQuery(querySchema)；
+ * 也可直接 @Body(new ZodValidationPipe(schema)) 与 @ValidatedHeaders 组合使用。
  */
 @Injectable()
 export class ZodValidationPipe<T extends z.ZodType>

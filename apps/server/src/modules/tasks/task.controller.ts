@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
+import { Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common'
 import {
   type ActivityDto,
   type ActivityListQuery,
@@ -15,6 +15,7 @@ import {
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
 import { ValidatedHeaders } from '../../common/decorators/validated-headers.decorator.js'
+import { ZodBody, ZodQuery } from '../../common/decorators/zod-param.decorator.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js'
 import type { SessionUser } from '../auth/auth.service.js'
@@ -30,7 +31,7 @@ export class TaskController {
     @CurrentUser() user: SessionUser,
     @ValidatedHeaders('idempotency-key', new ZodValidationPipe(idempotencyKeySchema.optional()))
     idempotencyKey: string | undefined,
-    @Body(new ZodValidationPipe(createTaskSchema)) body: CreateTaskInput,
+    @ZodBody(createTaskSchema) body: CreateTaskInput,
   ): Promise<TaskDto> {
     return this.taskService.create(user.id, body, idempotencyKey)
   }
@@ -38,7 +39,7 @@ export class TaskController {
   @Get()
   async list(
     @CurrentUser() user: SessionUser,
-    @Query(new ZodValidationPipe(taskListQuerySchema)) query: TaskListQuery,
+    @ZodQuery(taskListQuerySchema) query: TaskListQuery,
   ): Promise<Paginated<TaskDto>> {
     return this.taskService.list(user.id, query)
   }
@@ -52,7 +53,7 @@ export class TaskController {
   async listActivities(
     @CurrentUser() user: SessionUser,
     @Param('id') id: string,
-    @Query(new ZodValidationPipe(activityListQuerySchema)) query: ActivityListQuery,
+    @ZodQuery(activityListQuerySchema) query: ActivityListQuery,
   ): Promise<Paginated<ActivityDto>> {
     return this.taskService.listActivities(user.id, id, query)
   }
@@ -61,7 +62,7 @@ export class TaskController {
   async update(
     @CurrentUser() user: SessionUser,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(updateTaskSchema)) body: UpdateTaskInput,
+    @ZodBody(updateTaskSchema) body: UpdateTaskInput,
   ): Promise<TaskDto> {
     return this.taskService.update(user.id, id, body)
   }
