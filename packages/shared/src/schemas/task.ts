@@ -26,26 +26,25 @@ export const taskSchema = z.object({
   updatedAt: z.iso.datetime(),
 })
 
-export const createTaskSchema = z.object({
+/** 创建与更新共用的字段规则，避免两处重复维护（默认值只在创建时追加） */
+const taskInputShape = {
   title: z.string().trim().min(1).max(TASK_TITLE_MAX_LENGTH),
   description: z.string().max(TASK_DESCRIPTION_MAX_LENGTH).nullable().optional(),
-  status: taskStatusSchema.default('todo'),
-  priority: taskPrioritySchema.default('medium'),
+  status: taskStatusSchema,
+  priority: taskPrioritySchema,
   dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
   projectId: z.string().nullable().optional(),
   assigneeId: z.string().nullable().optional(),
+} satisfies z.ZodRawShape
+
+export const createTaskSchema = z.object(taskInputShape).extend({
+  status: taskStatusSchema.default('todo'),
+  priority: taskPrioritySchema.default('medium'),
 })
 
 export const updateTaskSchema = z
-  .object({
-    title: z.string().trim().min(1).max(TASK_TITLE_MAX_LENGTH).optional(),
-    description: z.string().max(TASK_DESCRIPTION_MAX_LENGTH).nullable().optional(),
-    status: taskStatusSchema.optional(),
-    priority: taskPrioritySchema.optional(),
-    dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
-    projectId: z.string().nullable().optional(),
-    assigneeId: z.string().nullable().optional(),
-  })
+  .object(taskInputShape)
+  .partial()
   .refine((value) => Object.keys(value).length > 0)
 
 export const taskListQuerySchema = paginationQuerySchema.extend({
@@ -58,6 +57,9 @@ export const taskListQuerySchema = paginationQuerySchema.extend({
 })
 
 export type TaskDto = z.infer<typeof taskSchema>
-export type CreateTaskInput = z.infer<typeof createTaskSchema>
+/** 客户端可发送的创建请求体：带默认值的字段可省略 */
+export type CreateTaskPayload = z.input<typeof createTaskSchema>
+/** 服务端校验后的创建入参：默认值已填充，status / priority 必有值 */
+export type CreateTaskInput = z.output<typeof createTaskSchema>
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>

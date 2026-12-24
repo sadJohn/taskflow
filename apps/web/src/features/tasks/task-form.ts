@@ -1,5 +1,5 @@
 import {
-  type CreateTaskInput,
+  type CreateTaskPayload,
   canTransitionTaskStatus,
   createTaskSchema,
   TASK_DESCRIPTION_MAX_LENGTH,
@@ -69,7 +69,7 @@ function normalizeDescription(value: string): string | null {
   return value.trim() === '' ? null : value
 }
 
-export function toCreateTaskInput(values: TaskFormValues): CreateTaskInput {
+export function toCreateTaskInput(values: TaskFormValues): CreateTaskPayload {
   return createTaskSchema.parse({
     title: values.title,
     description: normalizeDescription(values.description),

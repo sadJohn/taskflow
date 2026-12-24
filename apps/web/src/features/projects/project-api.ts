@@ -1,6 +1,6 @@
 import type {
   AddProjectMemberInput,
-  CreateProjectInput,
+  CreateProjectPayload,
   Paginated,
   ProjectDto,
   ProjectListQuery,
@@ -26,7 +26,7 @@ export function listProjects(query: ProjectListQuery): Promise<Paginated<Project
 }
 
 export function createProject(
-  input: CreateProjectInput,
+  input: CreateProjectPayload,
   idempotencyKey: string,
 ): Promise<ProjectDto> {
   return request<ProjectDto>('projects', {

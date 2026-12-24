@@ -23,18 +23,20 @@ export const projectSchema = z.object({
   updatedAt: z.iso.datetime(),
 })
 
-export const createProjectSchema = z.object({
+/** 创建与更新共用的字段规则，避免两处重复维护（默认值只在创建时追加） */
+const projectInputShape = {
   name: z.string().trim().min(1).max(PROJECT_NAME_MAX_LENGTH),
   description: z.string().max(PROJECT_DESCRIPTION_MAX_LENGTH).nullable().optional(),
+  status: projectStatusSchema,
+} satisfies z.ZodRawShape
+
+export const createProjectSchema = z.object(projectInputShape).extend({
   status: projectStatusSchema.default('active'),
 })
 
 export const updateProjectSchema = z
-  .object({
-    name: z.string().trim().min(1).max(PROJECT_NAME_MAX_LENGTH).optional(),
-    description: z.string().max(PROJECT_DESCRIPTION_MAX_LENGTH).nullable().optional(),
-    status: projectStatusSchema.optional(),
-  })
+  .object(projectInputShape)
+  .partial()
   .refine((value) => Object.keys(value).length > 0)
 
 export const projectListQuerySchema = paginationQuerySchema.extend({
@@ -58,7 +60,10 @@ export const addProjectMemberSchema = z.object({
 })
 
 export type ProjectDto = z.infer<typeof projectSchema>
-export type CreateProjectInput = z.infer<typeof createProjectSchema>
+/** 客户端可发送的创建请求体：带默认值的字段可省略 */
+export type CreateProjectPayload = z.input<typeof createProjectSchema>
+/** 服务端校验后的创建入参：默认值已填充，status 必有值 */
+export type CreateProjectInput = z.output<typeof createProjectSchema>
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>
 export type ProjectListQuery = z.infer<typeof projectListQuerySchema>
 export type ProjectMemberDto = z.infer<typeof projectMemberSchema>

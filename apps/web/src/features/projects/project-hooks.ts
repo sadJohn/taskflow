@@ -1,6 +1,6 @@
 import type {
   AddProjectMemberInput,
-  CreateProjectInput,
+  CreateProjectPayload,
   ProjectListQuery,
   UpdateProjectInput,
 } from '@repo/shared'
@@ -48,7 +48,7 @@ export function useCreateProject() {
       input,
       idempotencyKey,
     }: {
-      input: CreateProjectInput
+      input: CreateProjectPayload
       idempotencyKey: string
     }) => createProject(input, idempotencyKey),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),

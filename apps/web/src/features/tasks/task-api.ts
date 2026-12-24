@@ -1,5 +1,5 @@
 import type {
-  CreateTaskInput,
+  CreateTaskPayload,
   Paginated,
   TaskDto,
   TaskListQuery,
@@ -27,7 +27,7 @@ export function listTasks(query: TaskListQuery): Promise<Paginated<TaskDto>> {
   return request<Paginated<TaskDto>>('tasks', { searchParams: toTaskListSearchParams(query) })
 }
 
-export function createTask(input: CreateTaskInput, idempotencyKey: string): Promise<TaskDto> {
+export function createTask(input: CreateTaskPayload, idempotencyKey: string): Promise<TaskDto> {
   return request<TaskDto>('tasks', {
     method: 'POST',
     json: input,

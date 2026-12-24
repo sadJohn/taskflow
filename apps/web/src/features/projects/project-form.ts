@@ -1,5 +1,5 @@
 import {
-  type CreateProjectInput,
+  type CreateProjectPayload,
   createProjectSchema,
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
@@ -34,7 +34,7 @@ function normalizeDescription(value: string): string | null {
   return value.trim() === '' ? null : value
 }
 
-export function toCreateProjectInput(values: ProjectFormValues): CreateProjectInput {
+export function toCreateProjectInput(values: ProjectFormValues): CreateProjectPayload {
   return createProjectSchema.parse({
     name: values.name,
     description: normalizeDescription(values.description),

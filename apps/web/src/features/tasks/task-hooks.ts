@@ -1,4 +1,4 @@
-import type { CreateTaskInput, TaskListQuery, UpdateTaskInput } from '@repo/shared'
+import type { CreateTaskPayload, TaskListQuery, UpdateTaskInput } from '@repo/shared'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { activityKeys } from '@/features/activities/activity-hooks'
 import { createTask, getTask, listTasks, removeTask, updateTask } from './task-api'
@@ -23,7 +23,7 @@ export function useTaskList(query: TaskListQuery) {
 export function useCreateTask() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ input, idempotencyKey }: { input: CreateTaskInput; idempotencyKey: string }) =>
+    mutationFn: ({ input, idempotencyKey }: { input: CreateTaskPayload; idempotencyKey: string }) =>
       createTask(input, idempotencyKey),
     onSuccess: () =>
       Promise.all([
