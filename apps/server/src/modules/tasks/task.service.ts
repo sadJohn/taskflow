@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import type { DbExecutor } from '@repo/db'
 import {
   ACTIVITY_CHANGE_FIELDS,
@@ -198,17 +198,10 @@ export class TaskService {
       throw new BusinessException(
         ErrorCode.InvalidTaskAssignee,
         MessageKey.TaskAssigneeRequiresProject,
-        undefined,
-        HttpStatus.BAD_REQUEST,
       )
     }
     if (!(await this.projectService.isMember(projectId, assigneeId, executor))) {
-      throw new BusinessException(
-        ErrorCode.InvalidTaskAssignee,
-        MessageKey.TaskAssigneeNotMember,
-        undefined,
-        HttpStatus.BAD_REQUEST,
-      )
+      throw new BusinessException(ErrorCode.InvalidTaskAssignee, MessageKey.TaskAssigneeNotMember)
     }
   }
 
@@ -223,12 +216,7 @@ export class TaskService {
   }
 
   private taskNotFound(): BusinessException {
-    return new BusinessException(
-      ErrorCode.NotFound,
-      MessageKey.TaskNotFound,
-      undefined,
-      HttpStatus.NOT_FOUND,
-    )
+    return new BusinessException(ErrorCode.NotFound, MessageKey.TaskNotFound)
   }
 
   async get(userId: string, id: string): Promise<TaskDto> {
@@ -266,7 +254,6 @@ export class TaskService {
           ErrorCode.InvalidTaskStatusTransition,
           MessageKey.InvalidTaskStatusTransition,
           { from: current.status, to: input.status },
-          HttpStatus.CONFLICT,
         )
       }
       const patch = toUpdateRecord(input)

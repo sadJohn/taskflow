@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import {
   type AvatarUploadRequest,
   type AvatarUploadUrlDto,
@@ -70,7 +70,7 @@ export class MeService {
       throw this.unauthorized()
     }
     if (user.email.toLowerCase() !== input.confirmEmail) {
-      throw new BusinessException(ErrorCode.ConfirmationMismatch, MessageKey.ConfirmationMismatch)
+      throw new BusinessException(ErrorCode.ConfirmationMismatch)
     }
 
     const coMemberIds = await this.repository.listCoMemberIds(userId)
@@ -95,12 +95,7 @@ export class MeService {
   }
 
   private unauthorized(): BusinessException {
-    return new BusinessException(
-      ErrorCode.Unauthorized,
-      MessageKey.Unauthorized,
-      undefined,
-      HttpStatus.UNAUTHORIZED,
-    )
+    return new BusinessException(ErrorCode.Unauthorized)
   }
 
   private toProfileDto(row: MeProfileRow): UserProfileDto {

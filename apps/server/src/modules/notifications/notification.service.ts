@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 import {
   ErrorCode,
   type MarkAllReadResultDto,
@@ -63,12 +63,7 @@ export class NotificationService {
   async markRead(userId: string, id: string): Promise<NotificationDto> {
     const row = await this.repository.markRead(userId, id, new Date())
     if (!row) {
-      throw new BusinessException(
-        ErrorCode.NotFound,
-        MessageKey.NotificationNotFound,
-        undefined,
-        HttpStatus.NOT_FOUND,
-      )
+      throw new BusinessException(ErrorCode.NotFound, MessageKey.NotificationNotFound)
     }
     return toNotificationDto(row)
   }

@@ -45,7 +45,7 @@ export class ValidationException extends BusinessException {
   readonly issues: readonly ValidationIssueDetail[]
 
   constructor(rawIssues: readonly RawValidationIssue[]) {
-    super(ErrorCode.ValidationError, MessageKey.ValidationError)
+    super(ErrorCode.ValidationError)
     this.issues = rawIssues.map((issue) => ({
       path: normalizePath(issue.path),
       messageKey: CODE_TO_MESSAGE_KEY[issue.code ?? ''] ?? MessageKey.ValidationError,

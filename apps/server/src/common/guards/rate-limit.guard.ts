@@ -1,7 +1,7 @@
-import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from '@nestjs/common'
+import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import type { NodeResponse } from '@nestjs/platform-node'
-import { ErrorCode, MessageKey } from '@repo/shared'
+import { ErrorCode } from '@repo/shared'
 import type { AuthenticatedRequest } from '../decorators/current-user.decorators.js'
 import {
   RATE_LIMIT_METADATA_KEY,
@@ -48,12 +48,7 @@ export class RateLimitGuard implements CanActivate {
         .getResponse<NodeResponse>()
         .setHeader('Retry-After', String(retryAfterSeconds))
       this.buckets.set(bucketKey, bucket)
-      throw new BusinessException(
-        ErrorCode.TooManyRequests,
-        MessageKey.TooManyRequests,
-        undefined,
-        HttpStatus.TOO_MANY_REQUESTS,
-      )
+      throw new BusinessException(ErrorCode.TooManyRequests)
     }
 
     bucket.count += 1

@@ -1,5 +1,5 @@
-import { Controller, Get, HttpStatus, Logger } from '@nestjs/common'
-import { ErrorCode, MessageKey } from '@repo/shared'
+import { Controller, Get, Logger } from '@nestjs/common'
+import { ErrorCode } from '@repo/shared'
 import { BusinessException } from './common/exceptions/business.exception.js'
 import { db } from './modules/database/database.client.js'
 
@@ -28,12 +28,7 @@ export class AppController {
         '健康检查数据库查询失败',
         error instanceof Error ? error.stack : String(error),
       )
-      throw new BusinessException(
-        ErrorCode.ServiceUnavailable,
-        MessageKey.ServiceUnavailable,
-        undefined,
-        HttpStatus.SERVICE_UNAVAILABLE,
-      )
+      throw new BusinessException(ErrorCode.ServiceUnavailable)
     }
   }
 }

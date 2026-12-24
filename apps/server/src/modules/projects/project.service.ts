@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import type { DbExecutor } from '@repo/db'
 import {
   type ActivityDto,
@@ -115,30 +115,15 @@ export class ProjectService {
   }
 
   private projectNotFound(): BusinessException {
-    return new BusinessException(
-      ErrorCode.NotFound,
-      MessageKey.ProjectNotFound,
-      undefined,
-      HttpStatus.NOT_FOUND,
-    )
+    return new BusinessException(ErrorCode.NotFound, MessageKey.ProjectNotFound)
   }
 
   private projectUserNotFound(): BusinessException {
-    return new BusinessException(
-      ErrorCode.NotFound,
-      MessageKey.ProjectUserNotFound,
-      undefined,
-      HttpStatus.NOT_FOUND,
-    )
+    return new BusinessException(ErrorCode.NotFound, MessageKey.ProjectUserNotFound)
   }
 
   private projectMemberNotFound(): BusinessException {
-    return new BusinessException(
-      ErrorCode.NotFound,
-      MessageKey.ProjectMemberNotFound,
-      undefined,
-      HttpStatus.NOT_FOUND,
-    )
+    return new BusinessException(ErrorCode.NotFound, MessageKey.ProjectMemberNotFound)
   }
 
   async get(userId: string, id: string): Promise<ProjectDto> {
@@ -185,12 +170,7 @@ export class ProjectService {
       throw this.projectNotFound()
     }
     if (project.role !== 'owner') {
-      throw new BusinessException(
-        ErrorCode.Forbidden,
-        MessageKey.Forbidden,
-        undefined,
-        HttpStatus.FORBIDDEN,
-      )
+      throw new BusinessException(ErrorCode.Forbidden)
     }
     return project
   }
@@ -233,12 +213,7 @@ export class ProjectService {
     }
     const inserted = await this.memberRepository.addMember(projectId, target.id)
     if (!inserted) {
-      throw new BusinessException(
-        ErrorCode.ProjectMemberExists,
-        MessageKey.ProjectMemberExists,
-        undefined,
-        HttpStatus.CONFLICT,
-      )
+      throw new BusinessException(ErrorCode.ProjectMemberExists)
     }
     await this.invalidateTaskCaches([target.id])
     return {
@@ -255,12 +230,7 @@ export class ProjectService {
   async removeMember(userId: string, projectId: string, targetUserId: string): Promise<void> {
     const project = await this.requireOwner(projectId, userId)
     if (targetUserId === project.ownerId) {
-      throw new BusinessException(
-        ErrorCode.ProjectOwnerCannotBeRemoved,
-        MessageKey.ProjectOwnerCannotBeRemoved,
-        undefined,
-        HttpStatus.CONFLICT,
-      )
+      throw new BusinessException(ErrorCode.ProjectOwnerCannotBeRemoved)
     }
     const removed = await this.memberRepository.removeMember(projectId, targetUserId)
     if (!removed) {

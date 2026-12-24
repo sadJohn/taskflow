@@ -1,6 +1,6 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 import type { DbExecutor } from '@repo/db'
-import { ErrorCode, MessageKey } from '@repo/shared'
+import { ErrorCode } from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
@@ -60,12 +60,7 @@ export class IdempotencyService {
           throw new Error('幂等记录缺失')
         }
         if (existing.requestHash !== requestHash) {
-          throw new BusinessException(
-            ErrorCode.IdempotencyKeyConflict,
-            MessageKey.IdempotencyKeyConflict,
-            undefined,
-            HttpStatus.CONFLICT,
-          )
+          throw new BusinessException(ErrorCode.IdempotencyKeyConflict)
         }
         return { value: existing.responseData as T, replayed: true }
       }

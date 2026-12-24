@@ -1,6 +1,6 @@
-import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from '@nestjs/common'
+import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common'
 import type { NodeRequest } from '@nestjs/platform-node'
-import { ErrorCode, MessageKey } from '@repo/shared'
+import { ErrorCode } from '@repo/shared'
 import { AuthService } from '../../modules/auth/auth.service.js'
 import type { AuthenticatedRequest } from '../decorators/current-user.decorators.js'
 import { BusinessException } from '../exceptions/business.exception.js'
@@ -14,12 +14,7 @@ export class AuthGuard implements CanActivate {
     const user = await this.authService.getSession(request.headers)
 
     if (!user) {
-      throw new BusinessException(
-        ErrorCode.Unauthorized,
-        MessageKey.Unauthorized,
-        undefined,
-        HttpStatus.UNAUTHORIZED,
-      )
+      throw new BusinessException(ErrorCode.Unauthorized)
     }
 
     ;(request as AuthenticatedRequest).user = user

@@ -5,7 +5,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { HttpStatus, Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import {
   AVATAR_UPLOAD_URL_TTL_SECONDS,
   type AvatarContentType,
@@ -91,7 +91,7 @@ export class StorageService {
 
   async verifyAvatarObject(userId: string, objectKey: string): Promise<void> {
     if (!isOwnedAvatarKey(userId, objectKey)) {
-      throw new BusinessException(ErrorCode.InvalidAvatarKey, MessageKey.InvalidAvatarKey)
+      throw new BusinessException(ErrorCode.InvalidAvatarKey)
     }
     const { client, bucket } = this.requireClient()
 
@@ -100,12 +100,7 @@ export class StorageService {
       head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: objectKey }))
     } catch (error) {
       if (isNotFoundError(error)) {
-        throw new BusinessException(
-          ErrorCode.AvatarNotFound,
-          MessageKey.AvatarNotFound,
-          undefined,
-          HttpStatus.NOT_FOUND,
-        )
+        throw new BusinessException(ErrorCode.AvatarNotFound)
       }
       throw error
     }
@@ -115,14 +110,7 @@ export class StorageService {
       contentType: head.ContentType,
     })
     if (!validation.ok) {
-      const httpStatus =
-        validation.code === ErrorCode.AvatarNotFound ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST
-      throw new BusinessException(
-        validation.code,
-        AVATAR_ERROR_MESSAGE_KEYS[validation.code],
-        undefined,
-        httpStatus,
-      )
+      throw new BusinessException(validation.code, AVATAR_ERROR_MESSAGE_KEYS[validation.code])
     }
   }
 
@@ -140,12 +128,7 @@ export class StorageService {
 
   private requireClient(): { client: S3Client; bucket: string } {
     if (!this.client || !this.bucket) {
-      throw new BusinessException(
-        ErrorCode.StorageUnavailable,
-        MessageKey.StorageUnavailable,
-        undefined,
-        HttpStatus.SERVICE_UNAVAILABLE,
-      )
+      throw new BusinessException(ErrorCode.StorageUnavailable)
     }
     return { client: this.client, bucket: this.bucket }
   }
