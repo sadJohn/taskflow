@@ -40,4 +40,14 @@ describe('NotificationQueueService', () => {
   it('未配置 Redis 时的空实现直接返回 false', async () => {
     await expect(disabledNotificationEnqueuer.enqueue(payload)).resolves.toBe(false)
   })
+
+  it('在应用关闭阶段关闭生产者队列，而非模块销毁阶段', async () => {
+    const close = vi.fn().mockResolvedValue(undefined)
+    const service = new NotificationQueueService({ add: vi.fn(), close } as unknown as Queue)
+
+    expect((service as unknown as { onModuleDestroy?: unknown }).onModuleDestroy).toBeUndefined()
+
+    await service.onApplicationShutdown()
+    expect(close).toHaveBeenCalledOnce()
+  })
 })

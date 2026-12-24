@@ -86,3 +86,17 @@ describe('JobSchedulerService.onApplicationBootstrap', () => {
     await expect(service.onApplicationBootstrap()).resolves.toBeUndefined()
   })
 })
+
+describe('JobSchedulerService 关闭', () => {
+  it('在应用关闭阶段关闭生产者队列，而非模块销毁阶段', async () => {
+    const close = vi.fn().mockResolvedValue(undefined)
+    const closingService = new JobSchedulerService({ close } as unknown as Queue)
+
+    expect(
+      (closingService as unknown as { onModuleDestroy?: unknown }).onModuleDestroy,
+    ).toBeUndefined()
+
+    await closingService.onApplicationShutdown()
+    expect(close).toHaveBeenCalledOnce()
+  })
+})

@@ -36,7 +36,7 @@ describe('RedisService', () => {
     expect(service.enabled).toBe(true)
     expect(service.isReady).toBe(true)
 
-    await service.onModuleDestroy()
+    await service.onApplicationShutdown()
     expect(closeRedisClientMock).toHaveBeenCalledWith(fakeClient)
   })
 
@@ -47,7 +47,7 @@ describe('RedisService', () => {
     expect(service.enabled).toBe(false)
     expect(service.isReady).toBe(false)
 
-    await service.onModuleDestroy()
+    await service.onApplicationShutdown()
     expect(closeRedisClientMock).not.toHaveBeenCalled()
   })
 })
