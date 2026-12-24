@@ -47,7 +47,7 @@ describe('ValidatedHeaders', () => {
     expect(headerEntry.factory('idempotency-key', contextWithHeaders({}))).toBeUndefined()
   })
 
-  it('绑定的 ZodValidationPipe 校验失败时抛出 ValidationException', () => {
-    expect(() => pipe.transform('')).toThrow(ValidationException)
+  it('绑定的 ZodValidationPipe 校验失败时抛出 ValidationException', async () => {
+    await expect(pipe.transform('')).rejects.toBeInstanceOf(ValidationException)
   })
 })

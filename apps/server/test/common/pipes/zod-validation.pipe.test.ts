@@ -9,20 +9,20 @@ const schema = z.object({
 })
 
 describe('ZodValidationPipe', () => {
-  it('校验通过时返回解析后的数据（剔除未声明字段）', () => {
+  it('校验通过时返回解析后的数据（剔除未声明字段）', async () => {
     const pipe = new ZodValidationPipe(schema)
 
-    expect(pipe.transform({ name: 'alice', age: 18, extra: true })).toEqual({
+    await expect(pipe.transform({ name: 'alice', age: 18, extra: true })).resolves.toEqual({
       name: 'alice',
       age: 18,
     })
   })
 
-  it('校验失败时抛出 ValidationException 并映射字段 messageKey', () => {
+  it('校验失败时抛出 ValidationException 并映射字段 messageKey', async () => {
     const pipe = new ZodValidationPipe(schema)
 
     try {
-      pipe.transform({ name: '', age: 'x' })
+      await pipe.transform({ name: '', age: 'x' })
       expect.unreachable('应当抛出 ValidationException')
     } catch (error) {
       expect(error).toBeInstanceOf(ValidationException)
@@ -33,5 +33,18 @@ describe('ZodValidationPipe', () => {
         { path: ['age'], messageKey: 'validation.invalid_type' },
       ])
     }
+  })
+
+  it('支持异步 refine 的 schema', async () => {
+    const asyncSchema = z.object({
+      email: z.string().refine(async (value) => value.includes('@'), { message: 'invalid email' }),
+    })
+    const pipe = new ZodValidationPipe(asyncSchema)
+
+    await expect(pipe.transform({ email: 'alice@example.com' })).resolves.toEqual({
+      email: 'alice@example.com',
+    })
+
+    await expect(pipe.transform({ email: 'alice' })).rejects.toBeInstanceOf(ValidationException)
   })
 })
