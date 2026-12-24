@@ -21,7 +21,7 @@ async function countAppliedMigrations(): Promise<number> {
       sql`SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations`,
     )
     const parsed = Array.isArray(result) ? result[0] : result
-    return Number((parsed as { rows: Array<{ count: number }> }).rows[0]?.count ?? 0)
+    return Number((parsed as unknown as { rows: Array<{ count: number }> }).rows[0]?.count ?? 0)
   } finally {
     await pool.end()
   }
@@ -41,9 +41,9 @@ describe('runMigrations', () => {
     try {
       const result = await db.execute(sql`SELECT to_regclass('public."user"') AS table_name`)
       const parsed = Array.isArray(result) ? result[0] : result
-      expect((parsed as { rows: Array<{ table_name: string | null }> }).rows[0]?.table_name).toBe(
-        '"user"',
-      )
+      expect(
+        (parsed as unknown as { rows: Array<{ table_name: string | null }> }).rows[0]?.table_name,
+      ).toBe('"user"')
     } finally {
       await pool.end()
     }
@@ -68,7 +68,7 @@ describe('runMigrations', () => {
         sql`SELECT count(*)::int AS count FROM migration_marker`,
       )
       const parsed = Array.isArray(result) ? result[0] : result
-      expect((parsed as { rows: Array<{ count: number }> }).rows[0]?.count).toBe(1)
+      expect((parsed as unknown as { rows: Array<{ count: number }> }).rows[0]?.count).toBe(1)
     } finally {
       await verifyPool.end()
     }
