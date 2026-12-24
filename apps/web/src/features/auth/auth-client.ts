@@ -1,6 +1,7 @@
 import { createAuthClient } from 'better-auth/react'
 import { getCurrentLanguage } from '@/i18n'
 import { env } from '@/lib/env'
+import { captureAuthErrorRequestId } from './auth-request-id'
 
 export const authClient = createAuthClient({
   baseURL: env.apiBaseUrl,
@@ -11,6 +12,10 @@ export const authClient = createAuthClient({
     customFetchImpl: (input, init) => fetch(input, init),
     onRequest(context) {
       context.headers.set('Accept-Language', getCurrentLanguage())
+    },
+    // 错误对象不带响应头，先截获失败响应的 X-Request-Id 供 toApiError 使用
+    onResponse(context) {
+      captureAuthErrorRequestId(context.response)
     },
   },
 })

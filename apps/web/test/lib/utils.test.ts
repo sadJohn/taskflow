@@ -69,6 +69,26 @@ describe('toastError', () => {
       errorSpy.mockRestore()
     }
   })
+
+  it('错误对象带请求号时在描述里展示，便于按请求号排查后端日志', () => {
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    try {
+      toastError(
+        new ApiError({
+          code: 'INTERNAL_ERROR',
+          status: 500,
+          message: '服务器内部错误',
+          messageKey: 'common.internal_error',
+          requestId: 'req-123',
+        }),
+      )
+      expect(errorSpy).toHaveBeenLastCalledWith(translateKey('common.internal_error'), {
+        description: translateKey('common.request_id', undefined, { requestId: 'req-123' }),
+      })
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
 })
 
 describe('toastSuccess', () => {

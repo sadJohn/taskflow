@@ -79,7 +79,10 @@ function hasControlCharacter(value: string): boolean {
   return false
 }
 
-/** 统一错误 toast：可传入 i18n Key 或错误对象，错误对象优先使用 ApiError.messageKey。 */
+/**
+ * 统一错误 toast：可传入 i18n Key 或错误对象，错误对象优先使用 ApiError.messageKey。
+ * 带请求号时（ApiError.requestId）附在描述里，便于用户反馈问题后按请求号查后端日志。
+ */
 export function toastError(input: unknown): void {
   const messageKey =
     typeof input === 'string'
@@ -87,7 +90,15 @@ export function toastError(input: unknown): void {
       : input instanceof ApiError && input.messageKey
         ? input.messageKey
         : 'common.internal_error'
-  toast.error(translateKey(messageKey))
+  const requestId = input instanceof ApiError ? input.requestId : undefined
+  const message = translateKey(messageKey)
+  if (!requestId) {
+    toast.error(message)
+    return
+  }
+  toast.error(message, {
+    description: translateKey('common.request_id', undefined, { requestId }),
+  })
 }
 
 /** 统一成功 toast：默认展示 common.ok，可传入指定 i18n Key。 */

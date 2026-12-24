@@ -4,6 +4,7 @@ import { request } from '@/lib/api-client'
 import { ApiError, isApiErrorStatus } from '@/lib/api-error'
 import { authClient } from './auth-client'
 import { getAuthErrorMessageKey } from './auth-errors'
+import { takeAuthErrorRequestId } from './auth-request-id'
 
 export interface SignInInput {
   email: string
@@ -36,6 +37,7 @@ function toApiError(error: AuthClientError): ApiError {
     messageKey,
     message: error.message || translateKey(messageKey),
     status,
+    requestId: takeAuthErrorRequestId(),
   })
 }
 

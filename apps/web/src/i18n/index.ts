@@ -34,6 +34,10 @@ export const t: TFunction = i18n.t.bind(i18n)
  * 翻译运行时才知道的 Key（如后端返回的 messageKey）。
  * Key 缺失时优先用 fallback，否则原样返回 Key，保证提示文案永不为空。
  */
-export function translateKey(key: string, fallback?: string): string {
-  return i18n.t(key as never, { defaultValue: fallback ?? key })
+export function translateKey(
+  key: string,
+  fallback?: string,
+  params?: Record<string, unknown>,
+): string {
+  return i18n.t(key as never, { defaultValue: fallback ?? key, ...params })
 }

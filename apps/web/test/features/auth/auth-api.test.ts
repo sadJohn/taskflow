@@ -8,10 +8,10 @@ import {
 } from '@/features/auth/auth-api'
 import { ApiError } from '@/lib/api-error'
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...headers },
   })
 }
 
@@ -95,6 +95,7 @@ describe('auth-api', () => {
         jsonResponse(
           { message: 'Invalid email or password', code: 'INVALID_EMAIL_OR_PASSWORD' },
           401,
+          { 'x-request-id': 'req-auth-1' },
         ),
       )
     vi.stubGlobal('fetch', failMock)
@@ -104,6 +105,8 @@ describe('auth-api', () => {
       status: 401,
       code: 'INVALID_EMAIL_OR_PASSWORD',
       messageKey: 'auth.error.invalidCredentials',
+      // Better Auth 的错误对象不含响应头，请求号由 onResponse 截获后带回
+      requestId: 'req-auth-1',
     })
 
     const outMock = vi.fn().mockResolvedValueOnce(jsonResponse({}, 200))
