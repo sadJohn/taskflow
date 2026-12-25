@@ -1,6 +1,20 @@
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { createDatabase } from './client.js'
+
+// pnpm deploy 后 @repo/db 在 node_modules 中是符号链接，Node 对 import.meta.url 取 realpath
+// 而 process.argv[1] 保留符号链接路径，需两侧都取 realpath 再比较，否则入口不会被识别
+export function isMainModule(entry: string | undefined, moduleUrl: string): boolean {
+  if (entry === undefined) {
+    return false
+  }
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(moduleUrl))
+  } catch {
+    return false
+  }
+}
 
 export interface RunMigrationsOptions {
   connectionString: string
@@ -28,7 +42,7 @@ async function main(): Promise<void> {
 }
 
 const entry = process.argv[1]
-if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
+if (isMainModule(entry, import.meta.url)) {
   main().catch((error: unknown) => {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
     process.exitCode = 1

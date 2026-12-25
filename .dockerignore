@@ -1,0 +1,12 @@
+.git
+node_modules
+**/node_modules
+**/dist
+.turbo
+.tanstack
+coverage
+.env*
+backups
+docs
+.screenshots
+*.tsbuildinfo
