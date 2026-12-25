@@ -1,6 +1,8 @@
 import type { Job } from 'bullmq'
 import { UnrecoverableError } from 'bullmq'
+import type { PinoLogger } from 'nestjs-pino'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getRequestId } from '../../../src/common/logging/request-context.js'
 import type { NotificationOutboxService } from '../../../src/modules/notifications/outbox/notification-outbox.service.js'
 import type { DailySummaryService } from '../../../src/modules/schedules/daily-summary.service.js'
 import type { DueTaskScanService } from '../../../src/modules/schedules/due-task-scan.service.js'
@@ -16,11 +18,15 @@ const { dueTaskScanRunMock, dailySummaryRunMock, idempotencyCleanupRunMock, flus
     flushPendingMock: vi.fn(),
   }))
 
+const pinoLoggerStub = {
+  runInContext: (fn: () => unknown) => fn(),
+} as unknown as PinoLogger
 const processor = new ScheduleProcessor(
   { run: dueTaskScanRunMock } as unknown as DueTaskScanService,
   { run: dailySummaryRunMock } as unknown as DailySummaryService,
   { run: idempotencyCleanupRunMock } as unknown as IdempotencyCleanupService,
   { flushPending: flushPendingMock } as unknown as NotificationOutboxService,
+  pinoLoggerStub,
 )
 const jobOf = (name: string): Job =>
   ({
@@ -28,6 +34,7 @@ const jobOf = (name: string): Job =>
     name,
     timestamp: Date.parse('2026-12-19T02:00:00.000Z'),
     data: {},
+    opts: { attempts: 3 },
   }) as unknown as Job
 
 beforeEach(() => {
@@ -78,5 +85,30 @@ describe('ScheduleProcessor.process', () => {
 
   it('未知作业名称抛 UnrecoverableError', async () => {
     await expect(processor.process(jobOf('unknown'))).rejects.toBeInstanceOf(UnrecoverableError)
+  })
+
+  it('作业处理与失败事件均绑定作业 requestId 日志上下文', async () => {
+    const observed: Array<string | undefined> = []
+    dueTaskScanRunMock.mockImplementationOnce(async () => {
+      observed.push(getRequestId())
+      return { scanned: 0, enqueued: 0 }
+    })
+    const runInContext = vi.fn((fn: () => unknown) => fn())
+    const processorWithSpy = new ScheduleProcessor(
+      { run: dueTaskScanRunMock } as unknown as DueTaskScanService,
+      { run: dailySummaryRunMock } as unknown as DailySummaryService,
+      { run: idempotencyCleanupRunMock } as unknown as IdempotencyCleanupService,
+      { flushPending: flushPendingMock } as unknown as NotificationOutboxService,
+      { runInContext } as unknown as PinoLogger,
+    )
+
+    await processorWithSpy.process(jobOf(SCHEDULE_JOB_NAMES.DueTaskScan))
+    processorWithSpy.onFailed(jobOf(SCHEDULE_JOB_NAMES.DueTaskScan), new Error('boom'))
+
+    expect(observed).toEqual(['j1'])
+    expect(runInContext).toHaveBeenCalledWith(expect.any(Function), {
+      bindings: { requestId: 'j1' },
+    })
+    expect(runInContext).toHaveBeenCalledTimes(2)
   })
 })

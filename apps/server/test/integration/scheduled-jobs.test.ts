@@ -4,6 +4,7 @@ import { Queue, Worker } from 'bullmq'
 import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { Redis } from 'ioredis'
+import type { PinoLogger } from 'nestjs-pino'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseBullConnection } from '../../src/modules/jobs/bull-connection.js'
 import { NotificationRepository } from '../../src/modules/notifications/notification.repository.js'
@@ -40,6 +41,7 @@ const notificationProcessor = new NotificationProcessor(
   notificationService,
   notificationJobRepository,
   { publishNotification: vi.fn() } as unknown as NotificationRealtimeGateway,
+  { runInContext: (fn: () => unknown) => fn() } as unknown as PinoLogger,
 )
 const notificationQueueService = new NotificationQueueService(notificationQueue)
 const dueTaskScan = new DueTaskScanService(

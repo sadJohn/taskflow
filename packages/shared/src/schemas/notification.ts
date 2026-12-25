@@ -45,6 +45,8 @@ export const notificationJobPayloadSchema = z.object({
   taskId: z.string().min(1).nullable(),
   dedupeKey: z.string().min(1).max(200),
   data: notificationDataSchema,
+  // 可选：携带来源请求的 requestId，供 Worker 日志串联；兼容历史 Outbox 行与定时任务作业
+  requestId: z.string().min(1).optional(),
 })
 
 export const notificationListQuerySchema = paginationQuerySchema.extend({

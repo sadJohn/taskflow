@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common'
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core'
+import { LoggerModule } from 'nestjs-pino'
 import { AppController } from './app.controller.js'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js'
 import { AuthGuard } from './common/guards/auth.guard.js'
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js'
+import { resolvePinoHttpOptions } from './common/logging/pino.config.js'
 import { ConfigModule } from './config/config.module.js'
+import { env } from './config/env.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { CommentModule } from './modules/comments/comment.module.js'
 import { DatabaseModule } from './modules/database/database.module.js'
@@ -21,6 +24,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
 
 @Module({
   imports: [
+    LoggerModule.forRoot({ pinoHttp: resolvePinoHttpOptions(env.NODE_ENV) }),
     ConfigModule,
     DatabaseModule,
     RedisModule,

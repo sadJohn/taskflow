@@ -1,6 +1,8 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq'
 import { Logger } from '@nestjs/common'
 import { type Job, UnrecoverableError } from 'bullmq'
+import { PinoLogger } from 'nestjs-pino'
+import { resolveJobRequestId, runWithLogContext } from '../../common/logging/request-context.js'
 import { withJobTimeout } from '../jobs/job-timeout.js'
 import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service.js'
 import { DailySummaryService } from './daily-summary.service.js'
@@ -21,11 +23,16 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly dailySummary: DailySummaryService,
     private readonly idempotencyCleanup: IdempotencyCleanupService,
     private readonly outbox: NotificationOutboxService,
+    private readonly pinoLogger: PinoLogger,
   ) {
     super()
   }
 
   async process(job: Job): Promise<void> {
+    return runWithLogContext(this.pinoLogger, resolveJobRequestId(job), () => this.processJob(job))
+  }
+
+  private async processJob(job: Job): Promise<void> {
     const label = `schedule job ${job.id ?? 'unknown'} (${job.name})`
     switch (job.name) {
       case SCHEDULE_JOB_NAMES.DueTaskScan:
@@ -54,8 +61,10 @@ export class ScheduleProcessor extends WorkerHost {
 
   @OnWorkerEvent('failed')
   onFailed(job: Job, error: Error): void {
-    this.logger.warn(
-      `定时作业失败 (jobId=${job.id ?? 'unknown'}, name=${job.name}, attemptsMade=${job.attemptsMade}, attempts=${job.opts.attempts ?? 'unknown'}, error=${error.message})`,
-    )
+    runWithLogContext(this.pinoLogger, resolveJobRequestId(job), () => {
+      this.logger.warn(
+        `定时作业失败 (jobId=${job.id ?? 'unknown'}, name=${job.name}, attemptsMade=${job.attemptsMade}, attempts=${job.opts.attempts ?? 'unknown'}, error=${error.message})`,
+      )
+    })
   }
 }

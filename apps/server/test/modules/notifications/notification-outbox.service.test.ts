@@ -1,6 +1,7 @@
 import type { DbExecutor } from '@repo/db'
 import type { NotificationJobPayload } from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { runWithRequestId } from '../../../src/common/logging/request-context.js'
 import type {
   NotificationOutboxRepository,
   NotificationOutboxRow,
@@ -70,6 +71,14 @@ describe('NotificationOutboxService.stage', () => {
 
     expect(id).toMatch(/^[0-9a-f-]{36}$/)
     expect(createMock).toHaveBeenCalledWith({ id, payload }, tx)
+  })
+
+  it('在请求上下文中暂存时把 requestId 一并写入负载', async () => {
+    createMock.mockImplementation(async (record: { id: string }) => record.id)
+
+    const id = await runWithRequestId('req-1', () => service.stage(tx, payload))
+
+    expect(createMock).toHaveBeenCalledWith({ id, payload: { ...payload, requestId: 'req-1' } }, tx)
   })
 })
 

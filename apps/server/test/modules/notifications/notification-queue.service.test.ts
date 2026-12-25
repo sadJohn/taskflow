@@ -1,6 +1,7 @@
 import type { NotificationJobPayload } from '@repo/shared'
 import type { Queue } from 'bullmq'
 import { describe, expect, it, vi } from 'vitest'
+import { runWithRequestId } from '../../../src/common/logging/request-context.js'
 import { DEFAULT_JOB_OPTIONS } from '../../../src/modules/jobs/jobs.constants.js'
 import { disabledNotificationEnqueuer } from '../../../src/modules/notifications/queue/notification-enqueuer.js'
 import { NOTIFICATION_JOB_NAMES } from '../../../src/modules/notifications/queue/notification-queue.constants.js'
@@ -28,6 +29,17 @@ describe('NotificationQueueService', () => {
     const options = add.mock.calls[0]?.[2] as Record<string, unknown>
     expect(options.jobId).toBeUndefined()
     expect(options.attempts).toBe(3)
+  })
+
+  it('把当前上下文的 requestId 带入作业负载，已有来源 requestId 时保持不变', async () => {
+    const add = vi.fn().mockResolvedValue({ id: 'j1' })
+    const service = new NotificationQueueService({ add } as unknown as Queue)
+
+    await runWithRequestId('req-1', () => service.enqueue(payload))
+    await runWithRequestId('req-2', () => service.enqueue({ ...payload, requestId: 'req-origin' }))
+
+    expect(add.mock.calls[0]?.[1]).toEqual({ ...payload, requestId: 'req-1' })
+    expect(add.mock.calls[1]?.[1]).toEqual({ ...payload, requestId: 'req-origin' })
   })
 
   it('队列异常时捕获并返回 false，不向业务抛错', async () => {

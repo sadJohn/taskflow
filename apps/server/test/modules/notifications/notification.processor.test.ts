@@ -1,7 +1,9 @@
 import type { NotificationDto, NotificationJobPayload } from '@repo/shared'
 import type { Job } from 'bullmq'
 import { UnrecoverableError } from 'bullmq'
+import type { PinoLogger } from 'nestjs-pino'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getRequestId } from '../../../src/common/logging/request-context.js'
 import type { NotificationService } from '../../../src/modules/notifications/notification.service.js'
 import type { NotificationJobRepository } from '../../../src/modules/notifications/notification-job.repository.js'
 import { isNotificationRelevant } from '../../../src/modules/notifications/notification-relevance.js'
@@ -17,7 +19,10 @@ const { createMock, findTaskStateMock, publishMock } = vi.hoisted(() => ({
 const service = { create: createMock } as unknown as NotificationService
 const repository = { findTaskState: findTaskStateMock } as unknown as NotificationJobRepository
 const realtime = { publishNotification: publishMock } as unknown as NotificationRealtimeGateway
-const processor = new NotificationProcessor(service, repository, realtime)
+const pinoLoggerStub = {
+  runInContext: (fn: () => unknown) => fn(),
+} as unknown as PinoLogger
+const processor = new NotificationProcessor(service, repository, realtime, pinoLoggerStub)
 const jobOf = (name: string, data: unknown): Job =>
   ({ id: 'j1', name, data, opts: { attempts: 3 } }) as unknown as Job
 
@@ -164,5 +169,49 @@ describe('NotificationProcessor.process', () => {
     await expect(processor.process(jobOf('send-notification', assignedPayload))).rejects.toThrow(
       'db down',
     )
+  })
+
+  it('在来源请求 requestId 的日志与业务上下文中处理作业', async () => {
+    findTaskStateMock.mockResolvedValue({
+      id: 't1',
+      userId: 'u1',
+      assigneeId: 'u2',
+      status: 'todo',
+      dueAt: null,
+    })
+    const observed: Array<string | undefined> = []
+    createMock.mockImplementationOnce(async () => {
+      observed.push(getRequestId())
+      return createdDto
+    })
+    const runInContext = vi.fn((fn: () => unknown) => fn())
+    const processorWithSpy = new NotificationProcessor(service, repository, realtime, {
+      runInContext,
+    } as unknown as PinoLogger)
+
+    await processorWithSpy.process(
+      jobOf('send-notification', { ...assignedPayload, requestId: 'req-abc' }),
+    )
+
+    expect(runInContext).toHaveBeenCalledWith(expect.any(Function), {
+      bindings: { requestId: 'req-abc' },
+    })
+    expect(observed).toEqual(['req-abc'])
+  })
+
+  it('失败事件日志同样绑定作业 requestId', () => {
+    const runInContext = vi.fn((fn: () => unknown) => fn())
+    const processorWithSpy = new NotificationProcessor(service, repository, realtime, {
+      runInContext,
+    } as unknown as PinoLogger)
+
+    processorWithSpy.onFailed(
+      jobOf('send-notification', { ...assignedPayload, requestId: 'req-abc' }),
+      new Error('boom'),
+    )
+
+    expect(runInContext).toHaveBeenCalledWith(expect.any(Function), {
+      bindings: { requestId: 'req-abc' },
+    })
   })
 })

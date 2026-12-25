@@ -67,6 +67,9 @@ describe('notificationJobPayloadSchema', () => {
   it('解析合法的通知作业负载', () => {
     expect(notificationJobPayloadSchema.parse(payload)).toEqual(payload)
     expect(notificationJobPayloadSchema.parse({ ...payload, taskId: null }).taskId).toBeNull()
+    expect(notificationJobPayloadSchema.parse({ ...payload, requestId: 'req-1' }).requestId).toBe(
+      'req-1',
+    )
   })
 
   it('拒绝缺少 recipientId 或非法 type 的负载', () => {

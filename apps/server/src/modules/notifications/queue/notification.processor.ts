@@ -2,6 +2,8 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq'
 import { Logger } from '@nestjs/common'
 import { notificationJobPayloadSchema } from '@repo/shared'
 import { type Job, UnrecoverableError } from 'bullmq'
+import { PinoLogger } from 'nestjs-pino'
+import { resolveJobRequestId, runWithLogContext } from '../../../common/logging/request-context.js'
 import { withJobTimeout } from '../../jobs/job-timeout.js'
 import { JOB_TIMEOUT_MS } from '../../jobs/jobs.constants.js'
 import { NotificationRealtimeGateway } from '../../realtime/notification-realtime.gateway.js'
@@ -22,11 +24,16 @@ export class NotificationProcessor extends WorkerHost {
     private readonly notifications: NotificationService,
     private readonly jobRepository: NotificationJobRepository,
     private readonly realtime: NotificationRealtimeGateway,
+    private readonly pinoLogger: PinoLogger,
   ) {
     super()
   }
 
   async process(job: Job): Promise<void> {
+    return runWithLogContext(this.pinoLogger, resolveJobRequestId(job), () => this.processJob(job))
+  }
+
+  private async processJob(job: Job): Promise<void> {
     if (job.name !== NOTIFICATION_JOB_NAMES.SendNotification) {
       throw new UnrecoverableError(`未知通知作业名称: ${job.name}`)
     }
@@ -71,8 +78,10 @@ export class NotificationProcessor extends WorkerHost {
 
   @OnWorkerEvent('failed')
   onFailed(job: Job, error: Error): void {
-    this.logger.warn(
-      `通知作业失败 (jobId=${job.id ?? 'unknown'}, attemptsMade=${job.attemptsMade}, attempts=${job.opts.attempts ?? 'unknown'}, error=${error.message})`,
-    )
+    runWithLogContext(this.pinoLogger, resolveJobRequestId(job), () => {
+      this.logger.warn(
+        `通知作业失败 (jobId=${job.id ?? 'unknown'}, attemptsMade=${job.attemptsMade}, attempts=${job.opts.attempts ?? 'unknown'}, error=${error.message})`,
+      )
+    })
   }
 }

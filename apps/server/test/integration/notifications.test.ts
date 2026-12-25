@@ -5,6 +5,7 @@ import { type Job, Queue, Worker } from 'bullmq'
 import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { Redis } from 'ioredis'
+import type { PinoLogger } from 'nestjs-pino'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
@@ -60,6 +61,7 @@ const processor = new NotificationProcessor(
   notificationService,
   notificationJobRepository,
   realtime as unknown as NotificationRealtimeGateway,
+  { runInContext: (fn: () => unknown) => fn() } as unknown as PinoLogger,
 )
 const jobOf = (data: NotificationJobPayload) =>
   ({

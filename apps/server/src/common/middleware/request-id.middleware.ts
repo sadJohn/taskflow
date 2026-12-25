@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Injectable, type NestMiddleware } from '@nestjs/common'
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node'
+import { runWithRequestId } from '../logging/request-context.js'
 
 export const REQUEST_ID_HEADER = 'x-request-id'
 
@@ -16,6 +17,7 @@ export class RequestIdMiddleware implements NestMiddleware<NodeRequest, NodeResp
 
     req.headers[REQUEST_ID_HEADER] = requestId
     res.setHeader(REQUEST_ID_HEADER, requestId)
-    next()
+    // 在请求上下文内继续执行，供 Service/Outbox 读取并随作业负载传递到 Worker
+    runWithRequestId(requestId, next)
   }
 }

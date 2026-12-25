@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common'
 import type { DbExecutor } from '@repo/db'
 import type { NotificationJobPayload } from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
+import { getRequestId } from '../../../common/logging/request-context.js'
 import type { NotificationEnqueuer } from '../queue/notification-enqueuer.js'
 import { NOTIFICATION_ENQUEUER } from '../queue/notification-enqueuer.js'
 import {
@@ -21,7 +22,10 @@ export class NotificationOutboxService {
   ) {}
 
   async stage(executor: DbExecutor, payload: NotificationJobPayload): Promise<string> {
-    return this.repository.create({ id: uuidv7(), payload }, executor)
+    // 请求上下文的 requestId 随负载持久化到 Outbox，事务提交后的即时发布与定时 relay 都能保留来源请求标识
+    const requestId = payload.requestId ?? getRequestId()
+    const stagedPayload = requestId === undefined ? payload : { ...payload, requestId }
+    return this.repository.create({ id: uuidv7(), payload: stagedPayload }, executor)
   }
 
   /** 事务提交后的即时发布尝试；失败不抛错，由 flushPending 定时补偿 */

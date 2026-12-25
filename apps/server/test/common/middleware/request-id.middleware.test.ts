@@ -1,5 +1,6 @@
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node'
 import { describe, expect, it, vi } from 'vitest'
+import { getRequestId } from '../../../src/common/logging/request-context.js'
 import {
   REQUEST_ID_HEADER,
   RequestIdMiddleware,
@@ -36,5 +37,20 @@ describe('RequestIdMiddleware', () => {
     expect(requestId).toMatch(UUID_PATTERN)
     expect(setHeader).toHaveBeenCalledWith(REQUEST_ID_HEADER, requestId)
     expect(next).toHaveBeenCalledOnce()
+  })
+
+  it('在后续处理链中注入当前请求的 requestId 上下文', () => {
+    const middleware = new RequestIdMiddleware()
+    const req = { headers: { [REQUEST_ID_HEADER]: 'incoming-id' } } as unknown as NodeRequest
+    const res = { setHeader: vi.fn() } as unknown as NodeResponse
+    let observed: string | undefined
+    const next = vi.fn(() => {
+      observed = getRequestId()
+    })
+
+    middleware.use(req, res, next)
+
+    expect(observed).toBe('incoming-id')
+    expect(getRequestId()).toBeUndefined()
   })
 })

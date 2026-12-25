@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core'
 import { type NestNodeApplication, NodeAdapter } from '@nestjs/platform-node'
 import { IDEMPOTENCY_KEY_HEADER } from '@repo/shared'
 import { toNodeHandler } from 'better-auth/node'
+import { Logger } from 'nestjs-pino'
 import { AppModule } from './app.module.js'
 import { registerGlobalMiddleware } from './common/middleware/register-global-middleware.js'
 import { REQUEST_ID_HEADER } from './common/middleware/request-id.middleware.js'
@@ -14,7 +15,10 @@ async function bootstrap(): Promise<void> {
   // Nest v12.3+ 推荐 NodeAdapter：直接跑在 node:http 上，请求/响应仍兼容 Express 风格 API
   const app = await NestFactory.create<NestNodeApplication>(AppModule, new NodeAdapter(), {
     bodyParser: false,
+    bufferLogs: true,
   })
+  app.useLogger(app.get(Logger))
+  app.flushLogs()
 
   app.setGlobalPrefix('api')
   // 必须早于 enableCors 注册：CORS 预检 OPTIONS 直接响应，不会继续进入后续中间件
