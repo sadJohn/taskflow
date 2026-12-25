@@ -2,47 +2,52 @@ import { NOTIFICATION_REALTIME_EVENT, notificationDtoSchema } from '@repo/shared
 import type { QueryClient } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
-import { io, type Socket } from 'socket.io-client'
 import { env } from '@/lib/env'
 import { invalidateNotificationQueries, NOTIFICATION_POLL_INTERVAL_MS } from './notification-query'
 
-type RealtimeSocket = Pick<Socket, 'on' | 'off' | 'disconnect'>
+export type NotificationRealtimeSource = Pick<
+  EventSource,
+  'addEventListener' | 'removeEventListener' | 'close'
+>
 
 export function resolveNotificationRefetchInterval(connected: boolean): number | false {
   return connected ? false : NOTIFICATION_POLL_INTERVAL_MS
 }
 
 export function attachNotificationRealtimeHandlers(
-  socket: RealtimeSocket,
+  source: NotificationRealtimeSource,
   queryClient: QueryClient,
   onConnectedChange: (connected: boolean) => void,
 ): () => void {
-  const handleConnect = () => {
+  const handleOpen = () => {
     onConnectedChange(true)
     // 断线期间可能漏掉事件，重连成功后重新拉取一次对齐
     void invalidateNotificationQueries(queryClient)
   }
-  const handleDisconnect = () => onConnectedChange(false)
-  const handleConnectError = () => onConnectedChange(false)
-  const handleNotification = (payload: unknown) => {
+  const handleError = () => onConnectedChange(false)
+  const handleNotification = (event: Event) => {
+    let payload: unknown
+    try {
+      payload = JSON.parse((event as MessageEvent<string>).data)
+    } catch {
+      return
+    }
     if (!notificationDtoSchema.safeParse(payload).success) return
     publishNotificationArrival()
     // 复用现有 REST 查询与 TanStack Query 缓存，由服务端数据作为权威来源
     void invalidateNotificationQueries(queryClient)
   }
-  socket.on('connect', handleConnect)
-  socket.on('disconnect', handleDisconnect)
-  socket.on('connect_error', handleConnectError)
-  socket.on(NOTIFICATION_REALTIME_EVENT, handleNotification)
+  source.addEventListener('open', handleOpen)
+  source.addEventListener('error', handleError)
+  source.addEventListener(NOTIFICATION_REALTIME_EVENT, handleNotification)
   return () => {
-    socket.off('connect', handleConnect)
-    socket.off('disconnect', handleDisconnect)
-    socket.off('connect_error', handleConnectError)
-    socket.off(NOTIFICATION_REALTIME_EVENT, handleNotification)
+    source.removeEventListener('open', handleOpen)
+    source.removeEventListener('error', handleError)
+    source.removeEventListener(NOTIFICATION_REALTIME_EVENT, handleNotification)
   }
 }
 
-let activeSocket: Socket | null = null
+let activeSource: EventSource | null = null
 let connected = false
 const listeners = new Set<() => void>()
 
@@ -53,16 +58,18 @@ function setConnected(next: boolean): void {
 }
 
 export function connectNotificationRealtime(queryClient: QueryClient): () => void {
-  const socket = io(env.apiBaseUrl, { withCredentials: true })
-  activeSocket = socket
-  const detach = attachNotificationRealtimeHandlers(socket, queryClient, (next) => {
-    if (activeSocket === socket) setConnected(next)
+  const source = new EventSource(`${env.apiBaseUrl}/api/notifications/stream`, {
+    withCredentials: true,
+  })
+  activeSource = source
+  const detach = attachNotificationRealtimeHandlers(source, queryClient, (next) => {
+    if (activeSource === source) setConnected(next)
   })
   return () => {
     detach()
-    socket.disconnect()
-    if (activeSocket === socket) {
-      activeSocket = null
+    source.close()
+    if (activeSource === source) {
+      activeSource = null
       setConnected(false)
     }
   }
