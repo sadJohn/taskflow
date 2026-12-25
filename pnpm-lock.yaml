@@ -211,22 +211,16 @@ importers:
         version: 3.1194.0
       '@nestjs/bullmq':
         specifier: ^12.0.2
-        version: 12.0.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(bullmq@6.9.0(ioredis@6.2.0)(pg@8.23.1))
+        version: 12.0.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(bullmq@6.9.0(ioredis@6.2.0)(pg@8.23.1))
       '@nestjs/common':
         specifier: ^12.7.3
         version: 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/core':
         specifier: ^12.7.3
-        version: 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        version: 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/platform-node':
         specifier: ^12.7.3
-        version: 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(rxjs@7.8.2)
-      '@nestjs/platform-socket.io':
-        specifier: ^12.7.3
-        version: 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(rxjs@7.8.2)
-      '@nestjs/websockets':
-        specifier: ^12.7.2
-        version: 12.7.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(@nestjs/platform-socket.io@12.7.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        version: 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
       '@repo/db':
         specifier: workspace:^
         version: link:../../packages/db
@@ -247,7 +241,7 @@ importers:
         version: 6.2.0
       nestjs-pino:
         specifier: ^5.3.2
-        version: 5.3.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(pino-http@11.0.0)(pino@10.4.0)(rxjs@7.8.2)
+        version: 5.3.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(pino-http@11.0.0)(pino@10.4.0)(rxjs@7.8.2)
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -260,9 +254,6 @@ importers:
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
-      socket.io:
-        specifier: ^4.8.4
-        version: 4.8.4
       uuidv7:
         specifier: ^1.2.1
         version: 1.2.1
@@ -282,9 +273,6 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
-      socket.io-client:
-        specifier: ^4.8.4
-        version: 4.8.4
 
   apps/web:
     dependencies:
@@ -342,9 +330,6 @@ importers:
       react-i18next:
         specifier: ^18.0.3
         version: 18.0.3(@types/react@19.3.4)(i18next@27.2.15(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
-      socket.io-client:
-        specifier: ^4.8.4
-        version: 4.8.4
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1202,13 +1187,6 @@ packages:
       '@nestjs/core': ^12.0.0
       rxjs: ^7.1.0
 
-  '@nestjs/platform-socket.io@12.7.3':
-    resolution: {integrity: sha512-YDE52/3hPTyEQrkr5xMJ2AjhIK4VyoWnkz1Qf+Eo5IrFYSZ2zaFeqNXGe6Tgw7Oi6fZZSJv2czUuhPsfE57mnA==}
-    peerDependencies:
-      '@nestjs/common': ^12.0.0
-      '@nestjs/websockets': ^12.0.0
-      rxjs: ^7.1.0
-
   '@nestjs/schematics@12.0.17':
     resolution: {integrity: sha512-gvYhkBjfK9NfDneVQkEpbne+z7Tq2A4/dwpTBdfYfjxSS/gV6w8DoMx2roYv9Ig5Dr3WWW9RXXE5SXTNDV+TZw==}
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0}
@@ -1217,18 +1195,6 @@ packages:
       typescript: ^6.0.0
     peerDependenciesMeta:
       prettier:
-        optional: true
-
-  '@nestjs/websockets@12.7.2':
-    resolution: {integrity: sha512-6q0rKTqD3+aCv0ikFDE3w0EuNYwKe5s5kfgM2TL9yU3h7mL9mt+hMl4dG2yrsz/i+k/p8EgmnOrn/IrJFGDgvQ==}
-    peerDependencies:
-      '@nestjs/common': ^12.0.0
-      '@nestjs/core': ^12.0.0
-      '@nestjs/platform-socket.io': ^12.0.0
-      reflect-metadata: ^0.1.12 || ^0.2.0
-      rxjs: ^7.1.0
-    peerDependenciesMeta:
-      '@nestjs/platform-socket.io':
         optional: true
 
   '@noble/ciphers@2.5.0':
@@ -2120,9 +2086,6 @@ packages:
     resolution: {integrity: sha512-4zXqqxCPZFUQ5ByaqaCrMCiaKo2aJ7df05sVEy+hdWMtDzNXIkPoy8S0ZpgYZSrBAii/3YtLAAkfq92lNeEd0g==}
     engines: {node: '>=18.0.0'}
 
-  '@socket.io/component-emitter@3.1.2':
-    resolution: {integrity: sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA==}
-
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
@@ -2338,9 +2301,6 @@ packages:
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
-  '@types/cors@2.8.19':
-    resolution: {integrity: sha512-mFNylyeyqN93lfe/9CSxOGREz8cpzAhH+E93xJ4xWQf62V8sQ/24reV2nyzUWM6H6Xji+GGHpkbLe7pVoUEskg==}
-
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
 
@@ -2363,9 +2323,6 @@ packages:
 
   '@types/react@19.3.4':
     resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
-
-  '@types/ws@8.18.2':
-    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript-eslint/types@8.76.0':
     resolution: {integrity: sha512-24hyaXm6fNuSu0vsfyRuhVRqh0EVlKEu0cSswcC2+j/1TwZgEkiP7ubE+u9D4NRO0HyUpdC/I6K+BrFfG4VU+g==}
@@ -2400,10 +2357,6 @@ packages:
 
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
-
-  accepts@1.3.9:
-    resolution: {integrity: sha512-rE953YTErUDjIGLSJLf0OXT8AsdAFY8mI6ghNtJxWLNz5LqNYWCIJ8QfIZlDQI+QtmVUOGB59UrxMVdZ1Kni9Q==}
-    engines: {node: '>= 0.6'}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -2944,17 +2897,6 @@ packages:
   encodeurl@2.0.3:
     resolution: {integrity: sha512-mIteYONiEfc4xWf2F1WXovh1c8npzS00vNeiUPdwFF+QlVJni+gNvpQltLMQhob8rew/bWWc/bGTuUr0EUGt0w==}
     engines: {node: '>= 0.8'}
-
-  engine.io-client@6.6.9:
-    resolution: {integrity: sha512-SW56tqPLLcpG30Jgq0wWmVrV7RPNmREu7H4u0OAxU8XBcuZW8QAZdILWX/tJlX1QrfzhbSU5Zdk5QQEuwuTqOQ==}
-
-  engine.io-parser@5.2.3:
-    resolution: {integrity: sha512-HqD3yTBfnBxIrbnM1DoD6Pcq8NECnh8d4As1Qgh0z5Gg3jRRIqijury0CL3ghu/edArpUYiYqQiDUQBIs4np3Q==}
-    engines: {node: '>=10.0.0'}
-
-  engine.io@6.6.13:
-    resolution: {integrity: sha512-KoGsH77uceU1N1dyTEYgHTsEk9aEpwraBlzGtgph/OiCX5v3S27h/uwqKi8K2QLxWNoHDKWE/jW0bWbQrwwSmQ==}
-    engines: {node: '>=10.2.0'}
 
   enhanced-resolve@5.27.3:
     resolution: {integrity: sha512-2NjfiEb9rnQdwYRribMsOKy+XV7pCs4tMw3Irqmdfw6re4dHxGdTkrbdXH54kdkOy2SOPN191ORPDpWN4K9zQQ==}
@@ -3593,10 +3535,6 @@ packages:
   natural-compare@1.4.0:
     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}
 
-  negotiator@0.6.5:
-    resolution: {integrity: sha512-vW9jHoEh5h9LhFq1ty5UHkTKj41A4KXFxNhGt9NjLgftg+90zM0JztED16gRa9p+b/8R36ACwBTomlsQVgXnFQ==}
-    engines: {node: '>= 0.6'}
-
   nestjs-pino@5.3.2:
     resolution: {integrity: sha512-Exc8ZVbubM+OVRJJRvXfxhLY4KCxrjLk/7tARYm/9uvpoes4tWWMjUMd1ayD/ZwxZWpYyZmUkxJJ4YSLOqpqMg==}
     engines: {node: '>=22.12.0'}
@@ -3626,10 +3564,6 @@ packages:
   object-assign@4.1.1:
     resolution: {integrity: sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==}
     engines: {node: '>=0.10.0'}
-
-  object-hash@3.0.0:
-    resolution: {integrity: sha512-RSn9F68PjH9HqtltsSnqYC1XXoWe9Bju5+213R98cNGttag9q9yAOTzdbsqvIa7aNm5WffBZFpWYr2aWrklWAw==}
-    engines: {node: '>= 6'}
 
   object-inspect@1.14.0:
     resolution: {integrity: sha512-IVgHNlp/jwQX271+Xzoq9LZNTWXxZK+cEOrGBOBxXNbn7fapnZ+Ts6TVMgNOuAezwG2wdtnMX97tTPK6VEnuOQ==}
@@ -4079,21 +4013,6 @@ packages:
     resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
     engines: {node: '>= 18'}
 
-  socket.io-adapter@2.5.9:
-    resolution: {integrity: sha512-SEuWaysGaqPiGApa6nvwVI5u/7k0U6em6XF4A4RbR8GY1kZUbNDAzw6v9HK/cZ0UQFcdayjLjBYxKjaB1/yPQw==}
-
-  socket.io-client@4.8.4:
-    resolution: {integrity: sha512-7wjKAvVXYOJsbmUgkWbnhPD4bFpkqrUR0++XOjpGFmqDqsqV1CI93VTraeExLxpjxEqrWgFoSRZu1ihjLWfkAA==}
-    engines: {node: '>=10.0.0'}
-
-  socket.io-parser@4.2.8:
-    resolution: {integrity: sha512-MaEK2iu9n/P98lbHyfUbP5nOHpHjH263/awehFrMBuWGFtyc9p+UkdNDZ0/lk+YAJQQC10832Kn3KG2DXyGvwg==}
-    engines: {node: '>=10.0.0'}
-
-  socket.io@4.8.4:
-    resolution: {integrity: sha512-9ZV9zg8vN8hO3Y25DhR7nUkJ1VDnBhq5O/JrXhFT9s6+F0gqytSASTHVfCFc2mJXaTfARroErplXlzFWwETZqQ==}
-    engines: {node: '>=10.2.0'}
-
   sonic-boom@4.2.1:
     resolution: {integrity: sha512-w6AxtubXa2wTXAUsZMMWERrsIRAdrK0Sc+FUytWvYAhBJLyuI4llrMIC1DtlNSdI99EI86KZum2MMq3EAZlF9Q==}
 
@@ -4477,28 +4396,12 @@ packages:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
     engines: {node: '>=0.10.0'}
 
-  ws@8.23.4:
-    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   xml-name-validator@5.0.0:
     resolution: {integrity: sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==}
     engines: {node: '>=18'}
 
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
-
-  xmlhttprequest-ssl@2.1.3:
-    resolution: {integrity: sha512-M6UMVO8dVCAxBudZ02FsKGXXxp//bKBqockRsXq81w4jfpvJuODR/6ZusSFeKma+5ozKgH3zeUKWyytaAP9eAA==}
-    engines: {node: '>=0.4.0'}
 
   xtend@4.0.2:
     resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
@@ -5270,17 +5173,17 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@nestjs/bull-shared@12.0.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)':
+  '@nestjs/bull-shared@12.0.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))':
     dependencies:
       '@nestjs/common': 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       tslib: 2.8.1
 
-  '@nestjs/bullmq@12.0.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(bullmq@6.9.0(ioredis@6.2.0)(pg@8.23.1))':
+  '@nestjs/bullmq@12.0.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(bullmq@6.9.0(ioredis@6.2.0)(pg@8.23.1))':
     dependencies:
-      '@nestjs/bull-shared': 12.0.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)
+      '@nestjs/bull-shared': 12.0.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))
       '@nestjs/common': 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       bullmq: 6.9.0(ioredis@6.2.0)(pg@8.23.1)
       tslib: 2.8.1
 
@@ -5318,7 +5221,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
+  '@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)':
     dependencies:
       '@nestjs/common': 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@standard-schema/spec': 1.1.0
@@ -5329,14 +5232,12 @@ snapshots:
       rxjs: 7.8.2
       tslib: 2.9.1
       uid: 2.0.2
-    optionalDependencies:
-      '@nestjs/websockets': 12.7.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(@nestjs/platform-socket.io@12.7.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
 
-  '@nestjs/platform-node@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(rxjs@7.8.2)':
+  '@nestjs/platform-node@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)':
     dependencies:
       '@fastify/proxy-addr': 5.1.3
       '@nestjs/common': 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       content-type: 2.1.0
       cookie: 0.7.2
       cookie-signature: 1.2.2
@@ -5359,18 +5260,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@nestjs/platform-socket.io@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(rxjs@7.8.2)':
-    dependencies:
-      '@nestjs/common': 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/websockets': 12.7.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(@nestjs/platform-socket.io@12.7.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      rxjs: 7.8.2
-      socket.io: 4.8.4
-      tslib: 2.9.1
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
   '@nestjs/schematics@12.0.17(chokidar@5.0.0)(prettier@3.10.3)(typescript@6.0.3)':
     dependencies:
       '@angular-devkit/core': 22.2.7(chokidar@5.0.0)
@@ -5383,18 +5272,6 @@ snapshots:
       prettier: 3.10.3
     transitivePeerDependencies:
       - chokidar
-
-  '@nestjs/websockets@12.7.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(@nestjs/platform-socket.io@12.7.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)':
-    dependencies:
-      '@nestjs/common': 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      iterare: 1.2.1
-      object-hash: 3.0.0
-      reflect-metadata: 0.2.2
-      rxjs: 7.8.2
-      tslib: 2.9.1
-    optionalDependencies:
-      '@nestjs/platform-socket.io': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(rxjs@7.8.2)
 
   '@noble/ciphers@2.5.0': {}
 
@@ -6052,8 +5929,6 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@socket.io/component-emitter@3.1.2': {}
-
   '@standard-schema/spec@1.1.0': {}
 
   '@standard-schema/utils@0.3.0': {}
@@ -6256,10 +6131,6 @@ snapshots:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
 
-  '@types/cors@2.8.19':
-    dependencies:
-      '@types/node': 26.6.12
-
   '@types/deep-eql@4.0.2': {}
 
   '@types/estree@1.0.11': {}
@@ -6284,10 +6155,6 @@ snapshots:
     dependencies:
       csstype: 3.2.4
 
-  '@types/ws@8.18.2':
-    dependencies:
-      '@types/node': 26.6.12
-
   '@typescript-eslint/types@8.76.0': {}
 
   '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))':
@@ -6305,11 +6172,6 @@ snapshots:
       vite: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
-
-  accepts@1.3.9:
-    dependencies:
-      mime-types: 2.1.35
-      negotiator: 0.6.5
 
   acorn-jsx@5.3.2(acorn@8.19.2):
     dependencies:
@@ -6630,36 +6492,6 @@ snapshots:
   emojilib@2.4.0: {}
 
   encodeurl@2.0.3: {}
-
-  engine.io-client@6.6.9:
-    dependencies:
-      '@socket.io/component-emitter': 3.1.2
-      debug: 4.4.3
-      engine.io-parser: 5.2.3
-      ws: 8.23.4
-      xmlhttprequest-ssl: 2.1.3
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  engine.io-parser@5.2.3: {}
-
-  engine.io@6.6.13:
-    dependencies:
-      '@types/cors': 2.8.19
-      '@types/node': 26.6.12
-      '@types/ws': 8.18.2
-      accepts: 1.3.9
-      cookie: 0.7.2
-      cors: 2.8.6
-      debug: 4.4.3
-      engine.io-parser: 5.2.3
-      ws: 8.23.4
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
 
   enhanced-resolve@5.27.3:
     dependencies:
@@ -7224,12 +7056,10 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  negotiator@0.6.5: {}
-
-  nestjs-pino@5.3.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3)(pino-http@11.0.0)(pino@10.4.0)(rxjs@7.8.2):
+  nestjs-pino@5.3.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(pino-http@11.0.0)(pino@10.4.0)(rxjs@7.8.2):
     dependencies:
       '@nestjs/common': 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/websockets@12.7.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core': 12.7.3(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       pino: 10.4.0
       pino-http: 11.0.0
       rxjs: 7.8.2
@@ -7251,8 +7081,6 @@ snapshots:
   node-releases@2.0.70: {}
 
   object-assign@4.1.1: {}
-
-  object-hash@3.0.0: {}
 
   object-inspect@1.14.0: {}
 
@@ -7789,46 +7617,6 @@ snapshots:
 
   smol-toml@1.9.1: {}
 
-  socket.io-adapter@2.5.9:
-    dependencies:
-      debug: 4.4.3
-      ws: 8.23.4
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  socket.io-client@4.8.4:
-    dependencies:
-      '@socket.io/component-emitter': 3.1.2
-      debug: 4.4.3
-      engine.io-client: 6.6.9
-      socket.io-parser: 4.2.8
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  socket.io-parser@4.2.8:
-    dependencies:
-      '@socket.io/component-emitter': 3.1.2
-      debug: 4.4.3
-    transitivePeerDependencies:
-      - supports-color
-
-  socket.io@4.8.4:
-    dependencies:
-      accepts: 1.3.9
-      cors: 2.8.6
-      debug: 4.4.3
-      engine.io: 6.6.13
-      socket.io-adapter: 2.5.9
-      socket.io-parser: 4.2.8
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
   sonic-boom@4.2.1:
     dependencies:
       atomic-sleep: 1.0.0
@@ -8092,13 +7880,9 @@ snapshots:
 
   word-wrap@1.2.5: {}
 
-  ws@8.23.4: {}
-
   xml-name-validator@5.0.0: {}
 
   xmlchars@2.2.0: {}
-
-  xmlhttprequest-ssl@2.1.3: {}
 
   xtend@4.0.2: {}
 

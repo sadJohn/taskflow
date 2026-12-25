@@ -1,76 +1,30 @@
-import { createServer, type Server as HttpServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { NOTIFICATION_REALTIME_EVENT, type NotificationDto } from '@repo/shared'
-import { Server } from 'socket.io'
-import { type Socket as ClientSocket, io as createClient } from 'socket.io-client'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { AuthService } from '../../src/modules/auth/auth.service.js'
 import {
-  NotificationRealtimeGateway,
-  userRoom,
-} from '../../src/modules/realtime/notification-realtime.gateway.js'
+  createServer,
+  type Server as HttpServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  request,
+} from 'node:http'
+import type { AddressInfo } from 'node:net'
+import type { ExecutionContext } from '@nestjs/common'
+import type { NodeResponse } from '@nestjs/platform-node'
+import { NOTIFICATION_REALTIME_EVENT, type NotificationDto } from '@repo/shared'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { AuthenticatedRequest } from '../../src/common/decorators/current-user.decorators.js'
+import { BusinessException } from '../../src/common/exceptions/business.exception.js'
+import { AuthGuard } from '../../src/common/guards/auth.guard.js'
+import type { AuthService } from '../../src/modules/auth/auth.service.js'
+import { NotificationRealtimeController } from '../../src/modules/realtime/notification-realtime.controller.js'
+import { NotificationRealtimeService } from '../../src/modules/realtime/notification-realtime.service.js'
 
 const authService = {
-  getSession: vi.fn(async (headers: { cookie?: string }) => {
+  getSession: vi.fn(async (headers: IncomingHttpHeaders) => {
     const cookie = headers.cookie ?? ''
     if (cookie.includes('session=u1')) return { id: 'u1', email: 'u1@example.com' }
     if (cookie.includes('session=u2')) return { id: 'u2', email: 'u2@example.com' }
     return null
   }),
 } as unknown as AuthService
-
-let httpServer: HttpServer
-let io: Server
-let gateway: NotificationRealtimeGateway
-let url: string
-const clients: ClientSocket[] = []
-
-beforeAll(async () => {
-  gateway = new NotificationRealtimeGateway(authService)
-  httpServer = createServer()
-  io = new Server(httpServer, { cors: { origin: true, credentials: true } })
-  gateway.afterInit(io)
-  io.on('connection', (socket) => {
-    void gateway.handleConnection(socket)
-  })
-  await new Promise<void>((resolve) => httpServer.listen(0, () => resolve()))
-  const address = httpServer.address() as AddressInfo
-  url = `http://127.0.0.1:${address.port}`
-})
-
-afterEach(async () => {
-  for (const client of clients.splice(0)) client.disconnect()
-  await vi.waitFor(() => {
-    expect(io.sockets.sockets.size).toBe(0)
-  })
-})
-
-afterAll(async () => {
-  for (const client of clients) client.disconnect()
-  await new Promise<void>((resolve) => io.close(() => resolve()))
-  if (httpServer.listening) {
-    await new Promise<void>((resolve, reject) => {
-      httpServer.close((error) => (error ? reject(error) : resolve()))
-    })
-  }
-})
-
-function connectAs(cookie?: string): ClientSocket {
-  const client = createClient(url, {
-    transports: ['websocket'],
-    reconnection: false,
-    ...(cookie ? { extraHeaders: { cookie } } : {}),
-  })
-  clients.push(client)
-  return client
-}
-
-function waitForConnect(client: ClientSocket): Promise<void> {
-  return new Promise((resolve, reject) => {
-    client.on('connect', () => resolve())
-    client.on('connect_error', (error) => reject(error))
-  })
-}
 
 const dto: NotificationDto = {
   id: 'n1',
@@ -90,56 +44,136 @@ const dto2: NotificationDto = {
   createdAt: '2026-12-20T10:01:00.000Z',
 }
 
-describe('Socket.IO 通知实时推送', () => {
-  it('无 Cookie 或非法 Cookie 握手返回 unauthorized', async () => {
-    for (const cookie of [undefined, 'session=forged']) {
-      const client = connectAs(cookie)
-      const error = await new Promise<Error>((resolve) => {
-        client.on('connect_error', (err) => resolve(err))
+const realtime = new NotificationRealtimeService()
+const controller = new NotificationRealtimeController(realtime)
+const guard = new AuthGuard(authService)
+
+let server: HttpServer
+let baseUrl: string
+const closers: Array<() => void> = []
+
+beforeAll(async () => {
+  server = createServer(async (req, res) => {
+    try {
+      const context = {
+        switchToHttp: () => ({ getRequest: () => req }),
+      } as unknown as ExecutionContext
+      await guard.canActivate(context)
+      controller.stream((req as AuthenticatedRequest).user, res as unknown as NodeResponse)
+    } catch (error) {
+      if (error instanceof BusinessException) {
+        res.statusCode = 401
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ code: error.code }))
+        return
+      }
+      res.statusCode = 500
+      res.end()
+    }
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+})
+
+afterEach(() => {
+  for (const close of closers.splice(0)) close()
+})
+
+afterAll(async () => {
+  realtime.onModuleDestroy()
+  server.closeAllConnections()
+  if (server.listening) {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+})
+
+function openStream(cookie?: string) {
+  const chunks: string[] = []
+  const req = request(`${baseUrl}/api/notifications/stream`, {
+    headers: cookie ? { cookie } : {},
+  })
+  const close = () => req.destroy()
+  closers.push(close)
+  req.end()
+
+  const headers = new Promise<IncomingHttpHeaders>((resolve) => {
+    req.on('response', (res: IncomingMessage) => {
+      res.setEncoding('utf8')
+      res.on('data', (chunk: string) => chunks.push(chunk))
+      resolve(res.headers)
+    })
+  })
+  const status = new Promise<number>((resolve) => {
+    req.on('response', (res: IncomingMessage) => resolve(res.statusCode ?? 0))
+  })
+  const text = () => chunks.join('')
+  return {
+    headers,
+    status,
+    text,
+    waitForText: async (substring: string) => {
+      await vi.waitFor(() => {
+        expect(text()).toContain(substring)
       })
-      expect(error.message).toBe('unauthorized')
-      expect(client.connected).toBe(false)
+    },
+    close,
+  }
+}
+
+describe('SSE 通知实时推送', () => {
+  it('无 Cookie 或伪造 Cookie 时返回 401 且不建立事件流', async () => {
+    for (const cookie of [undefined, 'session=forged']) {
+      const stream = openStream(cookie)
+      await expect(stream.status).resolves.toBe(401)
+      await stream.waitForText('"UNAUTHORIZED"')
+      stream.close()
     }
   })
 
-  it('认证后加入用户房间', async () => {
-    const client = connectAs('session=u1')
-    await waitForConnect(client)
-    await vi.waitFor(() => {
-      expect(io.sockets.adapter.rooms.has(userRoom('u1'))).toBe(true)
-    })
+  it('认证后返回 SSE 响应头并写入连接帧', async () => {
+    const stream = openStream('session=u1')
+    const headers = await stream.headers
+
+    expect(headers['content-type']).toBe('text/event-stream; charset=utf-8')
+    expect(headers['cache-control']).toBe('no-cache, no-transform')
+    expect(headers['x-accel-buffering']).toBe('no')
+    await stream.waitForText(': connected\n\n')
   })
 
-  it('跨用户隔离且同用户多连接均收到事件', async () => {
-    const u1a = connectAs('session=u1')
-    const u1b = connectAs('session=u1')
-    const u2 = connectAs('session=u2')
-    await Promise.all([waitForConnect(u1a), waitForConnect(u1b), waitForConnect(u2)])
-    await vi.waitFor(() => {
-      expect(io.sockets.adapter.rooms.get(userRoom('u1'))?.size).toBe(2)
-      expect(io.sockets.adapter.rooms.get(userRoom('u2'))?.size).toBe(1)
-    })
+  it('同一用户多连接均收到事件，其他用户隔离', async () => {
+    const u1a = openStream('session=u1')
+    const u1b = openStream('session=u1')
+    const u2 = openStream('session=u2')
+    await Promise.all([
+      u1a.waitForText(': connected'),
+      u1b.waitForText(': connected'),
+      u2.waitForText(': connected'),
+    ])
 
-    const receivedU1a: NotificationDto[] = []
-    const receivedU1b: NotificationDto[] = []
-    const receivedU2: NotificationDto[] = []
-    u1a.on(NOTIFICATION_REALTIME_EVENT, (payload: NotificationDto) => receivedU1a.push(payload))
-    u1b.on(NOTIFICATION_REALTIME_EVENT, (payload: NotificationDto) => receivedU1b.push(payload))
-    u2.on(NOTIFICATION_REALTIME_EVENT, (payload: NotificationDto) => receivedU2.push(payload))
-
-    gateway.publishNotification('u1', dto)
-    await vi.waitFor(() => {
-      expect(receivedU1a).toEqual([dto])
-      expect(receivedU1b).toEqual([dto])
-    })
+    const frame = `event: ${NOTIFICATION_REALTIME_EVENT}\ndata: ${JSON.stringify(dto)}\n\n`
+    realtime.publishNotification('u1', dto)
+    await Promise.all([u1a.waitForText(frame), u1b.waitForText(frame)])
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(receivedU2).toEqual([])
+    expect(u2.text()).not.toContain(NOTIFICATION_REALTIME_EVENT)
 
-    gateway.publishNotification('u2', dto2)
-    await vi.waitFor(() => {
-      expect(receivedU2).toEqual([dto2])
+    realtime.publishNotification('u2', dto2)
+    await u2.waitForText(JSON.stringify(dto2))
+    expect(u1a.text()).not.toContain(JSON.stringify(dto2))
+    expect(u1b.text()).not.toContain(JSON.stringify(dto2))
+  })
+
+  it('存在打开中的 SSE 连接时，销毁服务后 server.close 可在 1s 内完成', async () => {
+    const stream = openStream('session=u1')
+    await stream.waitForText(': connected')
+
+    realtime.onModuleDestroy()
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('server.close 超时')), 1000)
+      server.close((error) => {
+        clearTimeout(timer)
+        if (error) reject(error)
+        else resolve()
+      })
     })
-    expect(receivedU1a).toEqual([dto])
-    expect(receivedU1b).toEqual([dto])
   })
 })

@@ -31,7 +31,7 @@ import { NotificationQueueService } from '../../src/modules/notifications/queue/
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
-import type { NotificationRealtimeGateway } from '../../src/modules/realtime/notification-realtime.gateway.js'
+import type { NotificationRealtimeService } from '../../src/modules/realtime/notification-realtime.service.js'
 import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
@@ -60,7 +60,7 @@ const realtime = { publishNotification: vi.fn() }
 const processor = new NotificationProcessor(
   notificationService,
   notificationJobRepository,
-  realtime as unknown as NotificationRealtimeGateway,
+  realtime as unknown as NotificationRealtimeService,
   { runInContext: (fn: () => unknown) => fn() } as unknown as PinoLogger,
 )
 const jobOf = (data: NotificationJobPayload) =>

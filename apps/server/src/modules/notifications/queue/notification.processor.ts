@@ -6,7 +6,7 @@ import { PinoLogger } from 'nestjs-pino'
 import { resolveJobRequestId, runWithLogContext } from '../../../common/logging/request-context.js'
 import { withJobTimeout } from '../../jobs/job-timeout.js'
 import { JOB_TIMEOUT_MS } from '../../jobs/jobs.constants.js'
-import { NotificationRealtimeGateway } from '../../realtime/notification-realtime.gateway.js'
+import { NotificationRealtimeService } from '../../realtime/notification-realtime.service.js'
 import { NotificationService } from '../notification.service.js'
 import { NotificationJobRepository } from '../notification-job.repository.js'
 import { isNotificationRelevant } from '../notification-relevance.js'
@@ -23,7 +23,7 @@ export class NotificationProcessor extends WorkerHost {
   constructor(
     private readonly notifications: NotificationService,
     private readonly jobRepository: NotificationJobRepository,
-    private readonly realtime: NotificationRealtimeGateway,
+    private readonly realtime: NotificationRealtimeService,
     private readonly pinoLogger: PinoLogger,
   ) {
     super()

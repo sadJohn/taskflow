@@ -8,7 +8,7 @@ import type { NotificationService } from '../../../src/modules/notifications/not
 import type { NotificationJobRepository } from '../../../src/modules/notifications/notification-job.repository.js'
 import { isNotificationRelevant } from '../../../src/modules/notifications/notification-relevance.js'
 import { NotificationProcessor } from '../../../src/modules/notifications/queue/notification.processor.js'
-import type { NotificationRealtimeGateway } from '../../../src/modules/realtime/notification-realtime.gateway.js'
+import type { NotificationRealtimeService } from '../../../src/modules/realtime/notification-realtime.service.js'
 
 const { createMock, findTaskStateMock, publishMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
@@ -18,7 +18,7 @@ const { createMock, findTaskStateMock, publishMock } = vi.hoisted(() => ({
 
 const service = { create: createMock } as unknown as NotificationService
 const repository = { findTaskState: findTaskStateMock } as unknown as NotificationJobRepository
-const realtime = { publishNotification: publishMock } as unknown as NotificationRealtimeGateway
+const realtime = { publishNotification: publishMock } as unknown as NotificationRealtimeService
 const pinoLoggerStub = {
   runInContext: (fn: () => unknown) => fn(),
 } as unknown as PinoLogger
