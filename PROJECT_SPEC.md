@@ -271,9 +271,9 @@ P8.6 已完成：新增用户设置页面（头像、昵称、密码、账号注
 
 这里的优先级描述重要程度，不代表必须按照优先级数字从小到大完成所有工作。
 
-**实际执行顺序（与阶段编号无关）：** P2 → P8 最小前端闭环（已完成 MVP）→ P3 与 P8.5（已完成）→ P4（已完成）→ P5（已完成）→ P5.5（已完成）→ P6（已完成）→ 通知中心 Socket.IO 实时推送（已完成）→ P8.6（已完成）→ P9（下一步）→ P10；P7 贯穿所有阶段。
+**实际执行顺序（与阶段编号无关）：** P2 → P8 最小前端闭环（已完成 MVP）→ P3 与 P8.5（已完成）→ P4（已完成）→ P5（已完成）→ P5.5（已完成）→ P6（已完成）→ 通知中心 SSE 实时推送（已完成）→ P8.6（已完成）→ P9（下一步）→ P10；P7 贯穿所有阶段。
 
-P1.1 / P1.2 / P1.3、P2、P3、P4、P5、P5.5、P6、通知中心 Socket.IO 实时推送、P8.1–P8.5 与 P8.6 已完成，下一步从 P9 开始，不再重复实施上述阶段工作。
+P1.1 / P1.2 / P1.3、P2、P3、P4、P5、P5.5、P6、通知中心 SSE 实时推送、P8.1–P8.5 与 P8.6 已完成，下一步从 P9 开始，不再重复实施上述阶段工作。
 
 ---
 
@@ -1039,15 +1039,15 @@ Worker 可能在业务操作完成后、任务确认前中断。
 
 ## P5.5.2 前端通知中心
 
-- [x] 顶部导航铃铛入口与未读数角标（Socket.IO 实时推送，连接失败 / 断线保留 TanStack Query 30s 轮询降级）。
+- [x] 顶部导航铃铛入口与未读数角标（SSE 实时推送，连接失败 / 断线保留 TanStack Query 30s 轮询降级）。
 - [x] `/notifications` 通知列表页（全部 / 未读筛选、分页、加载 / 空 / 错误态）。
 - [x] 单条标记已读、全部已读与点击跳转关联任务。
 - [x] 通知类型文案、时间展示与中英文语言包。
 - [x] 退出登录清理通知私有缓存，避免切换用户后残留。
 
-> 已实现（P6 之后）：通知中心已由轮询替换为 Socket.IO 实时推送（后端 `RealtimeModule` + `NotificationRealtimeGateway`，前端 `socket.io-client`），复用现有通知查询 API 与 TanStack Query 缓存，并保留 30s 轮询作为连接失败 / 断线时的降级方案。
+> 已实现（P6 之后）：通知中心已由轮询替换为 SSE 实时推送（后端 `RealtimeModule` + `NotificationRealtimeController` / `NotificationRealtimeService`，前端 `EventSource` 订阅 `GET /api/notifications/stream`），复用现有通知查询 API 与 TanStack Query 缓存，并保留 30s 轮询作为连接失败 / 断线时的降级方案。
 
-实现说明：`readAt` 列迁移、通知查询 / 未读数 / 单条已读 / 全部已读 API 与用户隔离、前端 `features/notifications`、AppHeader 铃铛与 `/notifications` 页面、退出登录私有缓存清理、测试覆盖；实时推送方面包含后端全局 `RealtimeModule` 与 `NotificationRealtimeGateway`（Better Auth 会话 Cookie 握手认证、未认证连接拒绝、连接加入 `user:{userId}` 房间、通知落库后向接收者房间推送 `notification:new`、推送失败仅告警不影响作业）、共享事件常量 `NOTIFICATION_REALTIME_EVENT` 与 `NotificationDto` 负载校验、前端实时订阅（收到事件 invalidate 通知列表 / 未读数查询、连接成功停止 30s 轮询、未连接或断线自动恢复轮询、重连成功后重新拉取补齐断线事件）、窗口聚焦刷新保留；当前使用单实例内存 Adapter，多实例广播需引入 Socket.IO Redis Adapter（留待 P10 评估）。
+实现说明：`readAt` 列迁移、通知查询 / 未读数 / 单条已读 / 全部已读 API 与用户隔离、前端 `features/notifications`、AppHeader 铃铛与 `/notifications` 页面、退出登录私有缓存清理、测试覆盖；实时推送方面包含后端全局 `RealtimeModule` 与 `NotificationRealtimeService` / `NotificationRealtimeController`（`GET /api/notifications/stream` 复用 Better Auth 会话 Cookie 鉴权、未认证返回 401、按用户维护 SSE 连接集合与 20s 心跳保活、通知落库后写入 `notification:new` 事件、单连接写入失败仅告警并移除该连接、`onModuleDestroy` 关闭全部连接配合优雅退出）、共享事件常量 `NOTIFICATION_REALTIME_EVENT` 与 `NotificationDto` 负载校验、前端单例 `EventSource` 订阅（`withCredentials: true`，收到事件 invalidate 通知列表 / 未读数查询、`open` 停止 30s 轮询、`error` 恢复轮询、重连成功后重新拉取补齐断线事件）、窗口聚焦刷新保留；当前连接表位于单实例内存，多实例广播需引入 Redis pub/sub（留待 P10 评估）。
 
 ### 阶段完成条件
 
@@ -1885,7 +1885,7 @@ Outbox 不应成为项目最开始的必选架构。
 - [x] P5 异步任务与消息处理：BullMQ 基础设施（全局核心配置 + 业务队列内聚、`taskflow-notifications` / `taskflow-schedules` 队列、Worker 阻塞连接与生产者快速失败连接、优雅关闭）、异步通知（`task_assigned` / `task_commented` / 到期提醒 / 每日摘要，`notification` 表唯一约束幂等与相关性校验）、到期扫描与每日摘要（`upsertJobScheduler` 固定 id 幂等注册、UTC 02:00 摘要与 24h 回看延迟补偿）、失败重试（3 次指数退避、`UnrecoverableError`、30s / 60s 超时、failed 保留排查），配套单元测试与真实 Redis 集成测试。
 - [x] P5.5 通知中心：`notification.readAt` 迁移、通知查询 / 未读数 / 单条已读 / 全部已读 API 与用户隔离、前端 `features/notifications`、AppHeader 铃铛与 `/notifications` 页面、TanStack Query 30s 轮询与窗口聚焦刷新、退出登录私有缓存清理，配套共享契约与前后端测试。
 - [x] P6 可靠性与并发控制：任务 / 评论 / 项目写入纳入数据库事务并禁止事务内执行外部网络请求、任务更新行锁与事务内状态机 / 成员校验（成员移除联动加锁）、`Idempotency-Key` 幂等键与 `idempotency_key` 表及每日清理、认证 IP 限流（Better Auth）与敏感操作用户级内存限流（`RateLimitGuard` + `Retry-After`）、`notification_outbox` 表与即时发布 + 每 10s `outbox-relay` 兜底补发，配套 shared / db / server 单测与集成测试及端到端冒烟验证。
-- [x] 通知中心 Socket.IO 实时推送：后端全局 `RealtimeModule` 与 `NotificationRealtimeGateway`（Better Auth 会话 Cookie 握手认证、拒绝未认证连接、`user:{userId}` 房间、通知落库后推送 `notification:new`、推送失败仅告警不影响作业）、共享 `NOTIFICATION_REALTIME_EVENT` 与 `NotificationDto` 校验、前端单例 `socket.io-client` 订阅并 invalidate 现有通知查询（连接成功停止 30s 轮询、连接失败 / 断线恢复轮询、重连补齐断线事件）、单实例内存 Adapter（多实例广播留待 P10），配套网关单测、真实 Socket.IO 集成测试、前端实时模块测试与端到端冒烟验证。
+- [x] 通知中心 SSE 实时推送：后端全局 `RealtimeModule` 与 `NotificationRealtimeController` / `NotificationRealtimeService`（会话 Cookie 鉴权、未认证 401、按用户维护 SSE 连接、通知落库后推送 `notification:new`、心跳保活与断开清理、推送失败仅告警不影响作业、销毁时关闭连接配合优雅退出）、共享 `NOTIFICATION_REALTIME_EVENT` 与 `NotificationDto` 校验、前端单例 `EventSource` 订阅并 invalidate 现有通知查询（连接成功停止 30s 轮询、失败 / 断线恢复轮询、重连补齐断线事件）、单实例内存连接表（多实例广播留待 P10），配套服务单测、真实 HTTP SSE 集成测试、前端实时模块测试与端到端冒烟验证。
 - [x] P8.6 用户设置、第三方登录与深色模式：MinIO 服务与初始化容器、`StorageModule`（预签名 PUT、`HeadObject` 校验、对象清理与公共 URL 拼接）、`GET/PATCH /api/me`、头像上传确认、昵称与密码修改（含仅 GitHub 账号无密码提示）、`DELETE /api/me` 确认邮箱 + 会话失效 + 级联清理 + 头像清理、项目成员 / 评论 / 活动 / 负责人头像展示、Better Auth GitHub 登录（同邮箱可信提供者自动关联、回调异常提示）、右上角用户菜单与 `/settings` 设置页（头像裁剪压缩上传、昵称、密码、危险区域）、浅色 / 深色 / 跟随系统主题切换（`taskflow.theme` 持久化与首屏防闪烁），配套共享契约、前后端测试与本地端到端冒烟验证。
 
 ## 当前阶段：P8.6 已完成，下一步 P9 部署与生产环境
@@ -1916,7 +1916,7 @@ TaskFlow 采用渐进式开发。
 
 第五步：引入 Redis 和后台任务（P4 与 P5 已完成），并完成通知中心（P5.5 已完成）。
 
-第六步：深入解决事务、并发、幂等性和故障恢复问题（P6 已完成，并完成通知中心 Socket.IO 实时推送）。
+第六步：深入解决事务、并发、幂等性和故障恢复问题（P6 已完成，并完成通知中心 SSE 实时推送）。
 
 第七步：完善用户设置、第三方登录与深色模式（P8.6 已完成）。
 

@@ -4,7 +4,7 @@
 
 **Goal:** 补齐生产容器镜像、`docker-compose.prod.yml` 全栈编排（Caddy + server + web + Postgres + Redis）、数据库迁移入口、Redis 健康检查、结构化 JSON 日志、备份/恢复脚本与 GitHub Actions CI，并在本机用生产编排完整演练「构建镜像 → 迁移 → 启动 → 健康检查 → 备份 → 恢复 → 升级重启」。
 
-**Architecture:** 沿用 pnpm Workspace 结构，在仓库根作为 Docker build context 构建两个镜像：`apps/server/Dockerfile` 多阶段构建 NestJS 服务（含 `@repo/shared`、`@repo/db` 产物与迁移文件，生产阶段 `pnpm install --prod` 后以 `node` 非 root 用户运行）；`apps/web/Dockerfile` 用 Vite 构建静态资源后复制到 `caddy:2-alpine`，Caddy 同源提供 SPA 并反代 `/api/*` 与 `/socket.io/*` 到 `server:3000`。`docker-compose.prod.yml` 通过 `migrate` 一次性服务（同一 server 镜像执行 `node packages/db/dist/migrate.js`）保证启动前完成迁移，`server` 仅暴露内部端口，`web` 对外发布 `${WEB_PORT:-8080}`。备份/恢复用仓库脚本调用容器内 `pg_dump -Fc` / `pg_restore`，CI 用 GitHub Actions 跑格式、类型、测试、构建与生产编排冒烟。
+**Architecture:** 沿用 pnpm Workspace 结构，在仓库根作为 Docker build context 构建两个镜像：`apps/server/Dockerfile` 多阶段构建 NestJS 服务（含 `@repo/shared`、`@repo/db` 产物与迁移文件，生产阶段 `pnpm install --prod` 后以 `node` 非 root 用户运行）；`apps/web/Dockerfile` 用 Vite 构建静态资源后复制到 `caddy:2-alpine`，Caddy 同源提供 SPA 并反代 `/api/*` 到 `server:3000`（其中 `/api/notifications/stream` 为 SSE 长连接，单独 `flush_interval -1` 且不参与压缩）。`docker-compose.prod.yml` 通过 `migrate` 一次性服务（同一 server 镜像执行 `node packages/db/dist/migrate.js`）保证启动前完成迁移，`server` 仅暴露内部端口，`web` 对外发布 `${WEB_PORT:-8080}`。备份/恢复用仓库脚本调用容器内 `pg_dump -Fc` / `pg_restore`，CI 用 GitHub Actions 跑格式、类型、测试、构建与生产编排冒烟。
 
 **Tech Stack:** Docker / Docker Compose、Caddy 2、Postgres 19、Redis 8、NestJS、Drizzle ORM（`drizzle-orm/node-postgres/migrator`）、nestjs-pino（pino + pino-http）、pnpm、GitHub Actions、bash。
 
@@ -26,7 +26,7 @@
 
 ## Review Focus
 
-- **Caddy 反代路径遗漏**：经 `http://localhost:8080` 访问 `/api/auth/*`、`/api/health/live`、`/api/health/ready` 或 Socket.IO 握手 `/socket.io/?EIO=4&transport=polling` 时，若未正确转发或 WebSocket 升级失败，注册/登录与通知实时推送不可用 —— 必须通过 Caddy 端口验证这些路径（Task 2 验证步骤）。
+- **Caddy 反代路径遗漏**：经 `http://localhost:8080` 访问 `/api/auth/*`、`/api/health/live`、`/api/health/ready` 或通知 SSE 端点 `/api/notifications/stream` 时，若未正确转发或被压缩/缓冲，注册/登录与通知实时推送不可用 —— 必须通过 Caddy 端口验证这些路径（Task 2 验证步骤）。
 - **服务端口与运行用户泄漏**：`server` / `postgres` / `redis` 若发布到宿主机或被以 root 运行，生产安全检查不通过 —— 必须验证直连 `localhost:3000` 失败、`server` 内 `id -un` 为 `node`、`web` 内为 `caddy`（Task 2 验证步骤）。
 - **前端 API 地址与 Cookie 源不一致**：`PUBLIC_ORIGIN`、`BETTER_AUTH_URL`、`CORS_ORIGINS` 与 Web 构建参数 `VITE_API_BASE_URL` 不一致时，浏览器会请求错误源或 Cookie 不生效 —— 必须通过 `http://localhost:8080` 完成注册/登录链路验证（Task 2 / Task 5 验证步骤）。
 - **备份损坏与恢复中途失败**：`pg_dump` 失败留下半截文件、或恢复未先停服务/未 `--exit-on-error` 导致库半恢复 —— 脚本必须校验备份归档、恢复前停 `web`/`server` 并用标记数据验证恢复结果（Task 5 验证步骤）。
@@ -275,19 +275,31 @@ backups/
 
 ```caddyfile
 :8080 {
-	encode zstd gzip
+	@not_sse {
+		not path /api/notifications/stream
+	}
+	encode @not_sse zstd gzip
+
+	handle /api/notifications/stream {
+		reverse_proxy server:3000 {
+			flush_interval -1
+		}
+	}
 
 	handle /api/* {
 		reverse_proxy server:3000
 	}
 
-	handle /socket.io/* {
-		reverse_proxy server:3000
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
 	}
 
 	handle {
 		root * /srv
 		try_files {path} /index.html
+		header Cache-Control "no-cache"
 		file_server
 	}
 }
@@ -331,7 +343,7 @@ curl -fsS http://localhost:8080/api/health/ready
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/health
 curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/auth/get-session
-curl -fsS 'http://localhost:8080/socket.io/?EIO=4&transport=polling' | head -c 1
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/notifications/stream
 curl -s --max-time 2 http://localhost:3000/api/health/live; echo "exit=$?"
 $COMPOSE exec -T server id -un
 $COMPOSE exec -T web id -un
@@ -341,7 +353,7 @@ $COMPOSE up -d --wait
 ```
 Expected：
 
-- `/api/health/live` 返回统一包装 JSON 且 `data` 为 `{"status":"ok"}`；`/api/health/ready` 返回 `data` 为 `{"status":"ok","database":"ok","redis":"ok"}`；旧 `/api/health` 返回 `404`；首页含 `<div id="root">`；`/api/auth/get-session` 返回 `200`；Socket.IO 握手首字符为 `0`。
+- `/api/health/live` 返回统一包装 JSON 且 `data` 为 `{"status":"ok"}`；`/api/health/ready` 返回 `data` 为 `{"status":"ok","database":"ok","redis":"ok"}`；旧 `/api/health` 返回 `404`；首页含 `<div id="root">`；`/api/auth/get-session` 返回 `200`；未登录访问 `/api/notifications/stream` 返回 `401`（证明 SSE 路由经 Caddy 转发到 server）。
 - 直连 `localhost:3000` 失败（`exit` 非 0），仅 `web` 发布 `8080`。
 - `server` 用户为 `node`，`web` 用户为 `caddy`。
 - `stop server` 日志含 `数据库连接已关闭` 与 `Redis 连接已关闭`，随后 `up -d --wait` 恢复 healthy。

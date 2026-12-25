@@ -1,11 +1,16 @@
 :8080 {
-	encode zstd gzip
+	@not_sse {
+		not path /api/notifications/stream
+	}
+	encode @not_sse zstd gzip
 
-	handle /api/* {
-		reverse_proxy server:3000
+	handle /api/notifications/stream {
+		reverse_proxy server:3000 {
+			flush_interval -1
+		}
 	}
 
-	handle /socket.io/* {
+	handle /api/* {
 		reverse_proxy server:3000
 	}
 
