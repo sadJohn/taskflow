@@ -16,7 +16,10 @@ export function createRedisClient(url: string): Redis {
 
   // 连接失败属预期降级场景，必须监听 error 事件避免未处理错误导致进程崩溃
   client.on('error', (error) => {
-    logger.warn(`Redis 连接异常: ${error.message}`)
+    logger.warn(
+      { err: error instanceof Error ? error : new Error(String(error)) },
+      'Redis 连接异常',
+    )
   })
 
   return client
@@ -31,7 +34,8 @@ export async function closeRedisClient(client: Redis | null): Promise<void> {
       return
     } catch (error) {
       logger.warn(
-        `Redis 优雅关闭失败，强制断开: ${error instanceof Error ? error.message : String(error)}`,
+        { err: error instanceof Error ? error : new Error(String(error)) },
+        'Redis 优雅关闭失败，强制断开',
       )
     }
   }

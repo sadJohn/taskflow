@@ -56,7 +56,8 @@ export class JobSchedulerService implements OnApplicationBootstrap, OnApplicatio
     } catch (error) {
       // 调度器注册失败不阻断应用启动；扫描窗口（逾期回看 24h）可在恢复后补偿漏扫
       this.logger.warn(
-        `定时任务调度器注册失败: ${error instanceof Error ? error.message : String(error)}`,
+        { err: error instanceof Error ? error : new Error(String(error)) },
+        '定时任务调度器注册失败',
       )
     }
   }

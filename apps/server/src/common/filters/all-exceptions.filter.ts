@@ -9,12 +9,9 @@ import {
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node'
 import { type ApiResponse, ErrorCode, MessageKey, type ValidationErrorData } from '@repo/shared'
 import { BusinessException } from '../exceptions/business.exception.js'
-import {
-  ValidationException,
-  type ValidationIssueDetail,
-} from '../exceptions/validation.exception.js'
+import { ValidationException } from '../exceptions/validation.exception.js'
 import { resolveLanguage, translate } from '../i18n/translate.js'
-import { REQUEST_ID_HEADER } from '../middleware/request-id.middleware.js'
+import { readRequestIdHeader } from '../middleware/request-id.middleware.js'
 
 interface ErrorDescriptor {
   code: string
@@ -54,24 +51,33 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const request = ctx.getRequest<NodeRequest>()
     const response = ctx.getResponse<NodeResponse>()
     const lang = resolveLanguage(request.headers['accept-language'])
-    const requestId = request.headers[REQUEST_ID_HEADER] ?? '-'
+    const requestId = readRequestIdHeader(request.headers) ?? '-'
 
     const status =
       exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR
     const descriptor = this.describe(exception, status)
     const params = exception instanceof BusinessException ? exception.params : undefined
 
-    const logContext = `[${requestId}] ${request.method} ${request.url} -> ${status} ${descriptor.code}`
+    const logFields = {
+      requestId,
+      method: request.method ?? '-',
+      url: request.url ?? '-',
+      status,
+      code: descriptor.code,
+    }
 
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(
-        logContext,
-        exception instanceof Error ? exception.stack : String(exception),
+        {
+          ...logFields,
+          err: exception instanceof Error ? exception : new Error(String(exception)),
+        },
+        '请求处理失败',
       )
     } else if (exception instanceof ValidationException) {
-      this.logger.warn(`${logContext} | ${this.formatIssues(exception.issues)}`)
+      this.logger.warn({ ...logFields, issues: exception.issues }, '请求校验失败')
     } else {
-      this.logger.warn(logContext)
+      this.logger.warn(logFields, '请求处理失败')
     }
 
     const data: ValidationErrorData | null =
@@ -107,14 +113,5 @@ export class AllExceptionsFilter implements ExceptionFilter {
         messageKey: MessageKey.InternalError,
       }
     )
-  }
-
-  private formatIssues(issues: readonly ValidationIssueDetail[]): string {
-    return issues
-      .map((issue) => {
-        const path = issue.path.join('.')
-        return path ? `${path}: ${issue.messageKey}` : issue.messageKey
-      })
-      .join('; ')
   }
 }

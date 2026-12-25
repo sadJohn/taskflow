@@ -111,11 +111,22 @@ describe('AllExceptionsFilter', () => {
         ],
       },
     })
+    expect(Logger.prototype.warn).toHaveBeenCalledWith(
+      {
+        requestId: '-',
+        method: 'GET',
+        url: '/api/test',
+        status: HttpStatus.BAD_REQUEST,
+        code: ErrorCode.ValidationError,
+        issues: exception.issues,
+      },
+      '请求校验失败',
+    )
   })
 
   it('框架 HTTP 异常按状态码映射标准错误码', () => {
     const filter = new AllExceptionsFilter()
-    const { host, response } = createHost()
+    const { host, response } = createHost({ 'x-request-id': 'req-404' })
 
     filter.catch(new NotFoundException('missing'), host)
 
@@ -126,6 +137,16 @@ describe('AllExceptionsFilter', () => {
       message: '请求的资源不存在',
       data: null,
     })
+    expect(Logger.prototype.warn).toHaveBeenCalledWith(
+      {
+        requestId: 'req-404',
+        method: 'GET',
+        url: '/api/test',
+        status: HttpStatus.NOT_FOUND,
+        code: ErrorCode.NotFound,
+      },
+      '请求处理失败',
+    )
   })
 
   it('BadRequestException 映射为 VALIDATION_ERROR', () => {
@@ -144,8 +165,9 @@ describe('AllExceptionsFilter', () => {
   it('未捕获异常统一返回 500 通用提示，不暴露堆栈与底层报错', () => {
     const filter = new AllExceptionsFilter()
     const { host, response } = createHost({ 'x-request-id': 'req-1' })
+    const error = new Error('database connection refused: secret detail')
 
-    filter.catch(new Error('database connection refused: secret detail'), host)
+    filter.catch(error, host)
 
     expect(response.statusCode).toBe(HttpStatus.INTERNAL_SERVER_ERROR)
     expect(response.body).toMatchObject({
@@ -155,6 +177,38 @@ describe('AllExceptionsFilter', () => {
       data: null,
     })
     expect(JSON.stringify(response.body)).not.toContain('database connection refused')
-    expect(Logger.prototype.error).toHaveBeenCalled()
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      {
+        requestId: 'req-1',
+        method: 'GET',
+        url: '/api/test',
+        status: HttpStatus.INTERNAL_SERVER_ERROR,
+        code: ErrorCode.InternalError,
+        err: error,
+      },
+      '请求处理失败',
+    )
+  })
+
+  it('5xx 记录的结构化 err 包含堆栈，非 Error 抛错包装为 Error', () => {
+    const filter = new AllExceptionsFilter()
+    const { host } = createHost({ 'x-request-id': 'req-2' })
+
+    filter.catch('unexpected failure', host)
+
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      {
+        requestId: 'req-2',
+        method: 'GET',
+        url: '/api/test',
+        status: HttpStatus.INTERNAL_SERVER_ERROR,
+        code: ErrorCode.InternalError,
+        err: expect.any(Error),
+      },
+      '请求处理失败',
+    )
+    const call = vi.mocked(Logger.prototype.error).mock.calls[0]
+    const logged = call?.[0] as { err: Error }
+    expect(logged.err.stack).toContain('unexpected failure')
   })
 })

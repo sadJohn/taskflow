@@ -36,7 +36,8 @@ export class NotificationRealtimeGateway implements OnGatewayInit, OnGatewayConn
         next()
       } catch (error) {
         this.logger.warn(
-          `Socket 握手认证失败: ${error instanceof Error ? error.message : String(error)}`,
+          { err: error instanceof Error ? error : new Error(String(error)) },
+          'Socket 握手认证失败',
         )
         next(new Error('unauthorized'))
       }

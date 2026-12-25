@@ -166,7 +166,8 @@ export class CacheService {
 
   private warn(action: string, key: string, error: unknown): void {
     this.logger.warn(
-      `${action} (${key}): ${error instanceof Error ? error.message : String(error)}`,
+      { key, err: error instanceof Error ? error : new Error(String(error)) },
+      action,
     )
   }
 }

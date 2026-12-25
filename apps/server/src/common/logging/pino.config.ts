@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import type { Params } from 'nestjs-pino'
-import { REQUEST_ID_HEADER } from '../middleware/request-id.middleware.js'
+import { readRequestIdHeader } from '../middleware/request-id.middleware.js'
 
 export type PinoLogEnv = 'development' | 'test' | 'production'
 
@@ -14,12 +14,9 @@ export function resolvePinoHttpOptions(nodeEnv: PinoLogEnv): Params['pinoHttp'] 
   return {
     level: nodeEnv === 'test' ? 'silent' : 'info',
     autoLogging: false,
-    genReqId: (req: IncomingMessage, res: ServerResponse): string => {
-      const incoming = req.headers[REQUEST_ID_HEADER]
-      const requestId =
-        typeof incoming === 'string' && incoming.length > 0 ? incoming : randomUUID()
-      res.setHeader(REQUEST_ID_HEADER, requestId)
-      return requestId
+    // requestId 的生成与请求/响应头写入由更外层的 RequestIdMiddleware 统一负责，这里只复用其值作为 req.id
+    genReqId: (req: IncomingMessage): string => {
+      return readRequestIdHeader(req.headers) ?? randomUUID()
     },
     redact: {
       paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],

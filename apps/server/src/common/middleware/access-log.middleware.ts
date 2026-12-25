@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks'
 import { Injectable, Logger, type NestMiddleware } from '@nestjs/common'
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node'
-import { REQUEST_ID_HEADER } from './request-id.middleware.js'
+import { readRequestIdHeader } from './request-id.middleware.js'
 
 /**
  * 访问日志中间件：请求结束时记录方法、路径、状态码与耗时，并带上 requestId。
@@ -18,16 +18,22 @@ export class AccessLogMiddleware implements NestMiddleware<NodeRequest, NodeResp
     const url = req.url ?? '-'
 
     res.on('finish', () => {
-      const requestId = req.headers[REQUEST_ID_HEADER] ?? '-'
+      const requestId = readRequestIdHeader(req.headers) ?? '-'
       const duration = Math.round(performance.now() - start)
-      const line = `[${requestId}] ${method} ${url} ${res.statusCode} ${duration}ms`
+      const fields = {
+        requestId,
+        method,
+        url,
+        statusCode: res.statusCode,
+        durationMs: duration,
+      }
 
       if (res.statusCode >= 500) {
-        this.logger.error(line)
+        this.logger.error(fields, '请求错误')
       } else if (res.statusCode >= 400) {
-        this.logger.warn(line)
+        this.logger.warn(fields, '请求警告')
       } else {
-        this.logger.log(line)
+        this.logger.log(fields, '请求完成')
       }
     })
 

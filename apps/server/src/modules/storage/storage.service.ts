@@ -121,7 +121,8 @@ export class StorageService {
       await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: objectKey }))
     } catch (error) {
       this.logger.warn(
-        `删除对象失败 ${objectKey}: ${error instanceof Error ? error.message : String(error)}`,
+        { objectKey, err: error instanceof Error ? error : new Error(String(error)) },
+        '删除对象失败',
       )
     }
   }

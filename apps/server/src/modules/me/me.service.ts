@@ -5,7 +5,6 @@ import {
   type ConfirmAvatarUploadInput,
   type DeleteAccountInput,
   ErrorCode,
-  MessageKey,
   type UpdateProfileInput,
   type UserProfileDto,
 } from '@repo/shared'
@@ -89,7 +88,8 @@ export class MeService {
       await this.taskCache.invalidateUsers(userIds)
     } catch (error) {
       this.logger.warn(
-        `任务缓存失效失败: ${error instanceof Error ? error.message : String(error)}`,
+        { userIds, err: error instanceof Error ? error : new Error(String(error)) },
+        '任务缓存失效失败',
       )
     }
   }

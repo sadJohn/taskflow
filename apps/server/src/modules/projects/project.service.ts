@@ -159,7 +159,8 @@ export class ProjectService {
       await this.taskCache.invalidateUsers(userIds)
     } catch (error) {
       this.logger.warn(
-        `任务缓存失效失败: ${error instanceof Error ? error.message : String(error)}`,
+        { userIds, err: error instanceof Error ? error : new Error(String(error)) },
+        '任务缓存失效失败',
       )
     }
   }
@@ -241,7 +242,12 @@ export class ProjectService {
       await this.taskCache.invalidateUsers([targetUserId, ...remaining])
     } catch (error) {
       this.logger.warn(
-        `任务缓存失效失败: ${error instanceof Error ? error.message : String(error)}`,
+        {
+          projectId,
+          targetUserId,
+          err: error instanceof Error ? error : new Error(String(error)),
+        },
+        '任务缓存失效失败',
       )
     }
   }

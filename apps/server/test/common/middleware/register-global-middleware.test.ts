@@ -56,7 +56,14 @@ describe('registerGlobalMiddleware', () => {
 
     res.emit('finish')
     expect(Logger.prototype.log).toHaveBeenCalledWith(
-      expect.stringMatching(/^\[[0-9a-f-]+\] GET \/api\/auth\/get-session 200 \d+ms$/),
+      {
+        requestId: expect.any(String),
+        method: 'GET',
+        url: '/api/auth/get-session',
+        statusCode: 200,
+        durationMs: expect.any(Number),
+      },
+      '请求完成',
     )
   })
 })

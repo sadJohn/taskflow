@@ -32,9 +32,12 @@ export class NotificationQueueService implements NotificationEnqueuer, OnApplica
     } catch (error) {
       // 入队失败不能阻断业务主流程；事务型事件的可靠投递由 Outbox 即时发布与定时 relay 重试保障
       this.logger.warn(
-        `通知入队失败 (${payload.type}, recipient=${payload.recipientId}): ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+        {
+          type: payload.type,
+          recipientId: payload.recipientId,
+          err: error instanceof Error ? error : new Error(String(error)),
+        },
+        '通知入队失败',
       )
       return false
     }

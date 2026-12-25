@@ -596,10 +596,10 @@ COMPOSE="docker compose --env-file .env.production -f docker-compose.prod.yml"
 $COMPOSE up -d --build --wait
 curl -fsS -H 'Authorization: Bearer leak-check-token' http://localhost:8080/api/health/live > /dev/null
 $COMPOSE logs --no-log-prefix --tail 50 server | grep -v '^[[:space:]]*$' | while IFS= read -r line; do printf '%s' "$line" | jq -e . > /dev/null || exit 1; done
-$COMPOSE logs --no-log-prefix server | grep -c '"msg".*GET /api/health/live'
+$COMPOSE logs --no-log-prefix server | jq -c 'select(.context == "HTTP" and .method == "GET" and .url == "/api/health/live")' | wc -l
 $COMPOSE logs --no-log-prefix server | grep -c 'leak-check-token'
 ```
-Expected：所有日志行均通过 `jq -e .`（单行 JSON）；访问日志每请求一条且包含 `GET /api/health/live`；敏感 token 出现次数为 `0`。
+Expected：所有日志行均通过 `jq -e .`（单行 JSON）；访问日志每请求一条且结构化字段包含 `method: "GET"` 与 `url: "/api/health/live"`；敏感 token 出现次数为 `0`。
 
 - [ ] **Step 7: 展示改动，等待用户审核后提交**
 

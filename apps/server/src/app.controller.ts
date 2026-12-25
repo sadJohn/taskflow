@@ -32,8 +32,8 @@ export class AppController {
       await db.execute('SELECT 1 AS result')
     } catch (error) {
       this.logger.error(
+        { database: 'error', err: error instanceof Error ? error : new Error(String(error)) },
         '健康检查数据库查询失败',
-        error instanceof Error ? error.stack : String(error),
       )
       throw new BusinessException(ErrorCode.ServiceUnavailable)
     }
@@ -44,7 +44,7 @@ export class AppController {
         : 'down'
       : 'disabled'
     if (redisStatus === 'down') {
-      this.logger.error('健康检查 Redis 连接失败')
+      this.logger.error({ redis: redisStatus }, '健康检查 Redis 连接失败')
       throw new BusinessException(ErrorCode.ServiceUnavailable)
     }
 

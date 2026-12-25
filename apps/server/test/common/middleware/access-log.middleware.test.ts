@@ -41,7 +41,14 @@ describe('AccessLogMiddleware', () => {
     res.emit('finish')
 
     expect(Logger.prototype.log).toHaveBeenCalledWith(
-      expect.stringMatching(/^\[req-1\] GET \/api\/health 200 \d+ms$/),
+      {
+        requestId: 'req-1',
+        method: 'GET',
+        url: '/api/health',
+        statusCode: 200,
+        durationMs: expect.any(Number),
+      },
+      '请求完成',
     )
   })
 
@@ -56,7 +63,14 @@ describe('AccessLogMiddleware', () => {
     res.emit('finish')
 
     expect(Logger.prototype.log).toHaveBeenCalledWith(
-      expect.stringMatching(/^\[req-1\] GET \/api\/health 200 \d+ms$/),
+      {
+        requestId: 'req-1',
+        method: 'GET',
+        url: '/api/health',
+        statusCode: 200,
+        durationMs: expect.any(Number),
+      },
+      '请求完成',
     )
   })
 
@@ -68,13 +82,27 @@ describe('AccessLogMiddleware', () => {
     middleware.use(createRequest(), notFound as unknown as NodeResponse, vi.fn())
     notFound.emit('finish')
     expect(Logger.prototype.warn).toHaveBeenCalledWith(
-      expect.stringMatching(/^\[req-1\] GET \/api\/health 404 \d+ms$/),
+      {
+        requestId: 'req-1',
+        method: 'GET',
+        url: '/api/health',
+        statusCode: 404,
+        durationMs: expect.any(Number),
+      },
+      '请求警告',
     )
 
     middleware.use(createRequest(), failing as unknown as NodeResponse, vi.fn())
     failing.emit('finish')
     expect(Logger.prototype.error).toHaveBeenCalledWith(
-      expect.stringMatching(/^\[req-1\] GET \/api\/health 500 \d+ms$/),
+      {
+        requestId: 'req-1',
+        method: 'GET',
+        url: '/api/health',
+        statusCode: 500,
+        durationMs: expect.any(Number),
+      },
+      '请求错误',
     )
   })
 })

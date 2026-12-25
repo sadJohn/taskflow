@@ -60,7 +60,8 @@ export class NotificationProcessor extends WorkerHost {
     if (!created) {
       // 重复投递由 (user_id, dedupe_key) 唯一约束兜底，跳过而非报错
       this.logger.debug(
-        `通知已存在，跳过写入 (type=${payload.type}, recipient=${payload.recipientId})`,
+        { type: payload.type, recipientId: payload.recipientId },
+        '通知已存在，跳过写入',
       )
       return
     }
@@ -69,9 +70,12 @@ export class NotificationProcessor extends WorkerHost {
     } catch (error) {
       // 实时推送是旁路能力：通知已落库，推送失败不得让作业失败重试并重复写库
       this.logger.warn(
-        `通知实时推送失败 (type=${created.type}, recipient=${payload.recipientId}): ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+        {
+          type: created.type,
+          recipientId: payload.recipientId,
+          err: error instanceof Error ? error : new Error(String(error)),
+        },
+        '通知实时推送失败',
       )
     }
   }
@@ -80,7 +84,13 @@ export class NotificationProcessor extends WorkerHost {
   onFailed(job: Job, error: Error): void {
     runWithLogContext(this.pinoLogger, resolveJobRequestId(job), () => {
       this.logger.warn(
-        `通知作业失败 (jobId=${job.id ?? 'unknown'}, attemptsMade=${job.attemptsMade}, attempts=${job.opts.attempts ?? 'unknown'}, error=${error.message})`,
+        {
+          jobId: job.id ?? 'unknown',
+          attemptsMade: job.attemptsMade,
+          attempts: job.opts.attempts ?? 'unknown',
+          err: error,
+        },
+        '通知作业失败',
       )
     })
   }

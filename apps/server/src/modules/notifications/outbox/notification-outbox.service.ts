@@ -36,7 +36,8 @@ export class NotificationOutboxService {
       await this.deliver(rows)
     } catch (error) {
       this.logger.warn(
-        `通知 Outbox 即时发布失败: ${error instanceof Error ? error.message : String(error)}`,
+        { err: error instanceof Error ? error : new Error(String(error)) },
+        '通知 Outbox 即时发布失败',
       )
     }
   }

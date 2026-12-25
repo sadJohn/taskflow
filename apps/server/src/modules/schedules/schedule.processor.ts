@@ -63,7 +63,14 @@ export class ScheduleProcessor extends WorkerHost {
   onFailed(job: Job, error: Error): void {
     runWithLogContext(this.pinoLogger, resolveJobRequestId(job), () => {
       this.logger.warn(
-        `定时作业失败 (jobId=${job.id ?? 'unknown'}, name=${job.name}, attemptsMade=${job.attemptsMade}, attempts=${job.opts.attempts ?? 'unknown'}, error=${error.message})`,
+        {
+          jobId: job.id ?? 'unknown',
+          name: job.name,
+          attemptsMade: job.attemptsMade,
+          attempts: job.opts.attempts ?? 'unknown',
+          err: error,
+        },
+        '定时作业失败',
       )
     })
   }

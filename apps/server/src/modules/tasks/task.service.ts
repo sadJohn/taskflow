@@ -122,7 +122,12 @@ export class TaskService {
       await this.taskCache.invalidateUsers([...affected])
     } catch (error) {
       this.logger.warn(
-        `任务缓存失效失败: ${error instanceof Error ? error.message : String(error)}`,
+        {
+          userIds,
+          projectIds,
+          err: error instanceof Error ? error : new Error(String(error)),
+        },
+        '任务缓存失效失败',
       )
     }
   }
