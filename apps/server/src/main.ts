@@ -36,7 +36,8 @@ async function bootstrap(): Promise<void> {
   app.useBodyParser('json')
   app.useBodyParser('urlencoded', { extended: true })
 
-  await app.listen(env.PORT)
+  // 显式监听所有网卡：容器内需接受来自反向代理和其它容器的连接
+  await app.listen(env.PORT, '0.0.0.0')
 }
 
 void bootstrap()
