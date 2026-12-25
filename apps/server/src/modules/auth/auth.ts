@@ -1,6 +1,7 @@
 import { schema } from '@repo/db'
-import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+// 已通过 drizzleAdapter 提供完整适配器，使用 minimal 入口避免加载时初始化 Kysely
+import { betterAuth } from 'better-auth/minimal'
 import { env } from '../../config/env.js'
 import { db } from '../database/database.client.js'
 import {
