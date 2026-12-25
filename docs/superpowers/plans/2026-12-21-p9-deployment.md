@@ -26,11 +26,11 @@
 
 ## Review Focus
 
-- **Caddy 反代路径遗漏**：经 `http://localhost:8080` 访问 `/api/auth/*`、`/api/health` 或 Socket.IO 握手 `/socket.io/?EIO=4&transport=polling` 时，若未正确转发或 WebSocket 升级失败，注册/登录与通知实时推送不可用 —— 必须通过 Caddy 端口验证这些路径（Task 2 验证步骤）。
+- **Caddy 反代路径遗漏**：经 `http://localhost:8080` 访问 `/api/auth/*`、`/api/health/live`、`/api/health/ready` 或 Socket.IO 握手 `/socket.io/?EIO=4&transport=polling` 时，若未正确转发或 WebSocket 升级失败，注册/登录与通知实时推送不可用 —— 必须通过 Caddy 端口验证这些路径（Task 2 验证步骤）。
 - **服务端口与运行用户泄漏**：`server` / `postgres` / `redis` 若发布到宿主机或被以 root 运行，生产安全检查不通过 —— 必须验证直连 `localhost:3000` 失败、`server` 内 `id -un` 为 `node`、`web` 内为 `caddy`（Task 2 验证步骤）。
 - **前端 API 地址与 Cookie 源不一致**：`PUBLIC_ORIGIN`、`BETTER_AUTH_URL`、`CORS_ORIGINS` 与 Web 构建参数 `VITE_API_BASE_URL` 不一致时，浏览器会请求错误源或 Cookie 不生效 —— 必须通过 `http://localhost:8080` 完成注册/登录链路验证（Task 2 / Task 5 验证步骤）。
 - **备份损坏与恢复中途失败**：`pg_dump` 失败留下半截文件、或恢复未先停服务/未 `--exit-on-error` 导致库半恢复 —— 脚本必须校验备份归档、恢复前停 `web`/`server` 并用标记数据验证恢复结果（Task 5 验证步骤）。
-- **健康检查与迁移故障语义**：Redis 不可用时健康检查若返回 500 或导致容器被误重启、数据库不可用时若不返回 503、迁移失败时若 `server` 仍启动，都会掩盖故障 —— 控制器单测覆盖 `degraded`/503，Redis 启停演练与 `migrate` 非零退出检查在 Task 2 / Task 3 验证。
+- **健康检查与迁移故障语义**：`/api/health/live` 若依赖数据库/Redis 则会在故障时误触发容器重启，`/api/health/ready` 在数据库或 Redis 故障时若不返回 503、Redis 未配置时未视为就绪、旧 `/api/health` 未移除，迁移失败时若 `server` 仍启动，都会掩盖故障 —— 控制器单测覆盖 live 不触依赖、ready 的 200/503 分支与旧端点 404，Redis 启停演练在 Task 3 验证，`migrate` 非零退出检查在 Task 2 验证。
 - **日志重复或泄漏敏感头**：`pino-http` 自动访问日志与 `AccessLogMiddleware` 若同时开启会重复记录，且请求头可能带 `authorization`/`cookie` —— Task 4 单测断言 `autoLogging: false` 与 redact 规则，容器日志用 `jq` 验证为单行 JSON。
 
 ---
@@ -47,7 +47,7 @@
 - 新增 `Dockerfile`：多阶段构建，生产阶段非 root `node` 用户。
 - 新增 `src/common/logging/pino.config.ts`：pino 配置纯函数。
 - 修改 `src/app.module.ts`、`src/main.ts`：接入 `LoggerModule` 与 `nestjs-pino` Logger。
-- 修改 `src/app.controller.ts`、`src/modules/redis/redis.service.ts`：健康检查覆盖数据库与 Redis。
+- 修改 `src/app.controller.ts`、`src/modules/redis/redis.service.ts`：健康检查改为 `/api/health/live`、`/api/health/ready` 双探针并覆盖数据库与 Redis。
 - 新增 `test/common/logging/pino.config.test.ts`、`test/app.controller.test.ts`；修改 `test/modules/redis/redis.service.test.ts`。
 
 **`apps/web`**
@@ -300,7 +300,7 @@ backups/
 - `postgres`：`image: postgres:19-alpine`，`POSTGRES_USER=${POSTGRES_USER}`、`POSTGRES_PASSWORD=${POSTGRES_PASSWORD}`、`POSTGRES_DB=${POSTGRES_DB}`，卷 `postgres-data:/var/lib/postgresql`，healthcheck `["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]`，`interval: 5s`、`timeout: 5s`、`retries: 10`，`restart: unless-stopped`。
 - `redis`：`image: redis:8-alpine`，`command: ["redis-server", "--appendonly", "yes"]`，卷 `redis-data:/data`，healthcheck `["CMD", "redis-cli", "ping"]`，`restart: unless-stopped`。
 - `migrate`：`build: { context: ., dockerfile: apps/server/Dockerfile }`，`image: taskflow-server:local`，`command: ["node", "packages/db/dist/migrate.js"]`，`environment` 仅 `DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}`，`depends_on: { postgres: { condition: service_healthy } }`，`restart: "no"`。
-- `server`：同 `build` 与 `image`（Compose 复用同一镜像构建），`environment`：`NODE_ENV=production`、`PORT=3000`、`DATABASE_URL`（同 migrate）、`REDIS_URL=redis://redis:6379`、`BETTER_AUTH_URL=${PUBLIC_ORIGIN}`、`BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}`、`CORS_ORIGINS=${PUBLIC_ORIGIN}`、`GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}`、`GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}` 及全部 `S3_*`（缺省空串/默认值）；`depends_on`：`postgres` 与 `redis` `service_healthy`、`migrate` `service_completed_successfully`；healthcheck `["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))"]`，`interval: 5s`、`timeout: 5s`、`retries: 12`、`start_period: 10s`；`restart: unless-stopped`；`stop_grace_period: 15s`；**不配置 `ports`**。
+- `server`：同 `build` 与 `image`（Compose 复用同一镜像构建），`environment`：`NODE_ENV=production`、`PORT=3000`、`DATABASE_URL`（同 migrate）、`REDIS_URL=redis://redis:6379`、`BETTER_AUTH_URL=${PUBLIC_ORIGIN}`、`BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}`、`CORS_ORIGINS=${PUBLIC_ORIGIN}`、`GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}`、`GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}` 及全部 `S3_*`（缺省空串/默认值）；`depends_on`：`postgres` 与 `redis` `service_healthy`、`migrate` `service_completed_successfully`；healthcheck `["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))"]`，`interval: 5s`、`timeout: 5s`、`retries: 12`、`start_period: 10s`；`restart: unless-stopped`；`stop_grace_period: 15s`；**不配置 `ports`**。
 - `web`：`build: { context: ., dockerfile: apps/web/Dockerfile, args: { VITE_API_BASE_URL: ${PUBLIC_ORIGIN:-http://localhost:8080}, VITE_GITHUB_AUTH_ENABLED: ${VITE_GITHUB_AUTH_ENABLED:-false} } }`，`image: taskflow-web:local`，`ports: ["${WEB_PORT:-8080}:8080"]`，`depends_on: { server: { condition: service_healthy } }`，healthcheck `["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]`，`restart: unless-stopped`。
 - 顶层 `volumes: { postgres-data: {}, redis-data: {} }`。
 
@@ -325,12 +325,14 @@ Expected：`migrate` 退出码 0 且日志含 `[migrate] 迁移完成`；`postgr
 Run:
 
 ```bash
-curl -fsS http://localhost:8080/api/health
+COMPOSE="docker compose --env-file .env.production -f docker-compose.prod.yml"
+curl -fsS http://localhost:8080/api/health/live
+curl -fsS http://localhost:8080/api/health/ready
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/health
 curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/auth/get-session
 curl -fsS 'http://localhost:8080/socket.io/?EIO=4&transport=polling' | head -c 1
-curl -s --max-time 2 http://localhost:3000/api/health; echo "exit=$?"
-COMPOSE="docker compose --env-file .env.production -f docker-compose.prod.yml"
+curl -s --max-time 2 http://localhost:3000/api/health/live; echo "exit=$?"
 $COMPOSE exec -T server id -un
 $COMPOSE exec -T web id -un
 $COMPOSE stop server
@@ -339,7 +341,7 @@ $COMPOSE up -d --wait
 ```
 Expected：
 
-- `/api/health` 返回统一包装 JSON 且 `data.status` 为 `"ok"`；首页含 `<div id="root">`；`/api/auth/get-session` 返回 `200`；Socket.IO 握手首字符为 `0`。
+- `/api/health/live` 返回统一包装 JSON 且 `data` 为 `{"status":"ok"}`；`/api/health/ready` 返回 `data` 为 `{"status":"ok","database":"ok","redis":"ok"}`；旧 `/api/health` 返回 `404`；首页含 `<div id="root">`；`/api/auth/get-session` 返回 `200`；Socket.IO 握手首字符为 `0`。
 - 直连 `localhost:3000` 失败（`exit` 非 0），仅 `web` 发布 `8080`。
 - `server` 用户为 `node`，`web` 用户为 `caddy`。
 - `stop server` 日志含 `数据库连接已关闭` 与 `Redis 连接已关闭`，随后 `up -d --wait` 恢复 healthy。
@@ -350,7 +352,7 @@ Commit 信息：`feat(ops): 新增生产容器镜像与全栈编排`。
 
 ---
 
-### Task 3: 健康检查覆盖 Redis 状态
+### Task 3: 健康检查改为 live/ready 双探针并覆盖 Redis 状态
 
 **Files:**
 
@@ -364,65 +366,87 @@ Commit 信息：`feat(ops): 新增生产容器镜像与全栈编排`。
 - Consumes: `RedisService.enabled`（现有 getter）、`RedisService.isReady`、`ConfigService`。
 - Produces:
   - `RedisService.ping(): Promise<boolean>`：未启用返回 `false`；启用时执行 `client.ping()`，结果为 `'PONG'` 返回 `true`，任何异常返回 `false`（不抛错）。
-  - `AppController.check(): Promise<HealthResult>`，`HealthResult = { status: 'ok' | 'degraded'; database: 'ok'; redis: 'ok' | 'down' | 'disabled' }`；`AppController` 构造函数注入 `RedisService`（`RedisModule` 为 `@Global()`，无需在 `AppModule` 额外声明）。
-  - 语义：数据库 `SELECT 1` 失败保持抛 `BusinessException(ErrorCode.ServiceUnavailable, MessageKey.ServiceUnavailable, undefined, 503)`；数据库正常时 HTTP 200，`redis` 为 `disabled`（未配置）或 `ok`（ping 成功）时 `status: 'ok'`，`redis` 为 `down` 时 `status: 'degraded'`（不抛 503，避免 Redis 短暂故障触发容器重启）。
+  - `AppController.live(): LivenessResult`，`LivenessResult = { status: 'ok' }`：`GET /api/health/live` 存活探针，不访问数据库与 Redis，始终返回 HTTP 200。
+  - `AppController.ready(): Promise<ReadinessResult>`，`ReadinessResult = { status: 'ok'; database: 'ok'; redis: 'ok' | 'disabled' }`：`GET /api/health/ready` 就绪探针；`AppController` 构造函数注入 `RedisService`（`RedisModule` 为 `@Global()`，无需在 `AppModule` 额外声明）。
+  - 语义：移除原聚合端点 `GET /api/health`（返回 404）；`ready` 先执行数据库 `SELECT 1`，失败抛 `BusinessException(ErrorCode.ServiceUnavailable)`（HTTP 503）且不再检查 Redis；数据库正常时，`redis` 未配置（`disabled`）视为就绪返回 200，启用时 `ping()` 失败同样抛 `BusinessException(ErrorCode.ServiceUnavailable)`（HTTP 503 未就绪）；`ping()` 成功返回 `{ status: 'ok', database: 'ok', redis: 'ok' }`。
 
 - [ ] **Step 1: 编写控制器与 Redis ping 测试（先失败）**
 
-`apps/server/test/app.controller.test.ts`：用 `vi.hoisted` + `vi.mock('../../src/modules/database/database.client.js', () => ({ db: { execute: executeMock } }))` 模拟数据库（成功时返回 `{ rows: [{ result: 1 }] }`），用 `redisStub(overrides)` 构造 `Pick<RedisService, 'enabled' | 'ping'>` 对象并 `as unknown as RedisService`。测试用例与断言：
+`apps/server/test/app.controller.test.ts`：用 `vi.hoisted` + `vi.mock('../src/modules/database/database.client.js', () => ({ db: { execute: executeMock } }))` 模拟数据库（成功时返回 `{ rows: [{ result: 1 }] }`），用 `redisStub(overrides)` 构造 `Pick<RedisService, 'enabled' | 'ping'>` 对象并 `as unknown as RedisService`。测试用例与断言（`describe('AppController')` 内分 `live` 与 `ready` 两组）：
 
 ```ts
-it('Redis 未配置时返回 disabled 且状态 ok', async () => {
-  executeMock.mockResolvedValue({ rows: [{ result: 1 }] })
-  const ping = vi.fn()
-  const controller = new AppController(redisStub({ enabled: false, ping }))
-  await expect(controller.check()).resolves.toEqual({
-    status: 'ok',
-    database: 'ok',
-    redis: 'disabled',
-  })
-  expect(ping).not.toHaveBeenCalled()
-})
+describe('live', () => {
+  it('存活探针不检查任何外部依赖', () => {
+    const ping = vi.fn()
+    const controller = new AppController(redisStub({ enabled: true, ping }))
 
-it('Redis ping 成功返回 ok', async () => {
-  executeMock.mockResolvedValue({ rows: [{ result: 1 }] })
-  const controller = new AppController(
-    redisStub({ enabled: true, ping: vi.fn().mockResolvedValue(true) }),
-  )
-  await expect(controller.check()).resolves.toEqual({ status: 'ok', database: 'ok', redis: 'ok' })
-})
-
-it('Redis ping 失败返回 degraded 而不抛 503', async () => {
-  executeMock.mockResolvedValue({ rows: [{ result: 1 }] })
-  const controller = new AppController(
-    redisStub({ enabled: true, ping: vi.fn().mockResolvedValue(false) }),
-  )
-  await expect(controller.check()).resolves.toEqual({
-    status: 'degraded',
-    database: 'ok',
-    redis: 'down',
+    expect(controller.live()).toEqual({ status: 'ok' })
+    expect(executeMock).not.toHaveBeenCalled()
+    expect(ping).not.toHaveBeenCalled()
   })
 })
 
-it('数据库失败时抛 503 BusinessException', async () => {
-  executeMock.mockRejectedValue(new Error('db down'))
-  const controller = new AppController(
-    redisStub({ enabled: true, ping: vi.fn().mockResolvedValue(true) }),
-  )
-  const error = await controller.check().catch((caught: unknown) => caught)
-  expect(error).toBeInstanceOf(BusinessException)
-  expect((error as BusinessException).getStatus()).toBe(503)
+describe('ready', () => {
+  it('Redis 未配置时视为就绪，返回 disabled 且不调用 ping', async () => {
+    executeMock.mockResolvedValue({ rows: [{ result: 1 }] })
+    const ping = vi.fn()
+    const controller = new AppController(redisStub({ enabled: false, ping }))
+
+    await expect(controller.ready()).resolves.toEqual({
+      status: 'ok',
+      database: 'ok',
+      redis: 'disabled',
+    })
+    expect(ping).not.toHaveBeenCalled()
+  })
+
+  it('数据库与 Redis 均正常时就绪', async () => {
+    executeMock.mockResolvedValue({ rows: [{ result: 1 }] })
+    const controller = new AppController(
+      redisStub({ enabled: true, ping: vi.fn().mockResolvedValue(true) }),
+    )
+
+    await expect(controller.ready()).resolves.toEqual({
+      status: 'ok',
+      database: 'ok',
+      redis: 'ok',
+    })
+  })
+
+  it('Redis ping 失败时抛 503 未就绪', async () => {
+    executeMock.mockResolvedValue({ rows: [{ result: 1 }] })
+    const controller = new AppController(
+      redisStub({ enabled: true, ping: vi.fn().mockResolvedValue(false) }),
+    )
+
+    const error = await controller.ready().catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(BusinessException)
+    expect((error as BusinessException).code).toBe(ErrorCode.ServiceUnavailable)
+    expect((error as BusinessException).getStatus()).toBe(503)
+  })
+
+  it('数据库失败时抛 503 未就绪且不再检查 Redis', async () => {
+    executeMock.mockRejectedValue(new Error('db down'))
+    const ping = vi.fn().mockResolvedValue(true)
+    const controller = new AppController(redisStub({ enabled: true, ping }))
+
+    const error = await controller.ready().catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(BusinessException)
+    expect((error as BusinessException).code).toBe(ErrorCode.ServiceUnavailable)
+    expect((error as BusinessException).getStatus()).toBe(503)
+    expect(ping).not.toHaveBeenCalled()
+  })
 })
 ```
 
-`apps/server/test/modules/redis/redis.service.test.ts` 在现有 `describe` 中追加 `ping` 用例：未配置 `REDIS_URL` 的 service `ping()` 返回 `false`；启用时 `fakeClient.ping` resolve `'PONG'` 返回 `true`；`fakeClient.ping` reject 时返回 `false`（注意在 `beforeEach` 重置 `fakeClient.ping` mock 并设为 `vi.fn().mockResolvedValue('PONG')`）。
+`apps/server/test/modules/redis/redis.service.test.ts` 在现有 `describe` 中追加 `ping` 用例：未配置 `REDIS_URL` 的 service `ping()` 返回 `false` 且不创建客户端；启用时客户端 `ping` resolve `'PONG'` 返回 `true`；客户端 `ping` reject 时返回 `false`（每个用例单独构造包含 `ping` mock 的 fakeClient）。
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `pnpm --filter @repo/server test -- test/app.controller.test.ts test/modules/redis/redis.service.test.ts`
-Expected: FAIL，提示 `AppController` 构造参数不匹配或 `ping` 不存在。
+Run: `pnpm --filter @repo/server exec vitest run test/app.controller.test.ts test/modules/redis/redis.service.test.ts`
+Expected: FAIL，提示 `live` / `ready` 不存在或 `ping` 不存在。
 
-- [ ] **Step 3: 实现 `RedisService.ping` 与控制器健康检查**
+- [ ] **Step 3: 实现 `RedisService.ping` 与控制器 live/ready 探针**
 
 `RedisService` 新增：
 
@@ -437,11 +461,11 @@ async ping(): Promise<boolean> {
 }
 ```
 
-`AppController` 改为注入 `RedisService`，保留原有数据库失败日志与 `BusinessException`，数据库成功后按 Interfaces 的语义返回 `HealthResult`（`redisStatus` 通过 `this.redis.enabled ? ((await this.redis.ping()) ? 'ok' : 'down') : 'disabled'` 计算，`status = redisStatus === 'down' ? 'degraded' : 'ok'`）。
+`AppController` 改为注入 `RedisService`，移除 `check()` 与 `GET /api/health`，新增 `@Get('live') live()`（不访问依赖，直接返回 `{ status: 'ok' }`）与 `@Get('ready') ready()`：保留原有数据库失败日志与 `BusinessException`，数据库成功后按 Interfaces 的语义检查 Redis（`redisStatus` 通过 `this.redis.enabled ? ((await this.redis.ping()) ? 'ok' : 'down') : 'disabled'` 计算；为 `down` 时记录错误日志并抛 `BusinessException(ErrorCode.ServiceUnavailable)`，否则返回 `ReadinessResult`）。
 
 - [ ] **Step 4: 运行单测与静态验证**
 
-Run: `pnpm --filter @repo/server test -- test/app.controller.test.ts test/modules/redis/redis.service.test.ts && pnpm --filter @repo/server typecheck && pnpm lint && pnpm format:check`
+Run: `pnpm --filter @repo/server exec vitest run test/app.controller.test.ts test/modules/redis/redis.service.test.ts && pnpm --filter @repo/server typecheck && pnpm lint && pnpm format:check`
 Expected: PASS。
 
 - [ ] **Step 5: 容器内验证健康检查**
@@ -451,18 +475,21 @@ Run:
 ```bash
 COMPOSE="docker compose --env-file .env.production -f docker-compose.prod.yml"
 $COMPOSE up -d --build --wait
-curl -fsS http://localhost:8080/api/health
+curl -fsS http://localhost:8080/api/health/live
+curl -fsS http://localhost:8080/api/health/ready
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/health
 $COMPOSE stop redis
-curl -s -o /tmp/health-degraded.json -w '%{http_code}\n' http://localhost:8080/api/health && cat /tmp/health-degraded.json
+curl -s -o /tmp/health-live.json -w '%{http_code}\n' http://localhost:8080/api/health/live && cat /tmp/health-live.json
+curl -s -o /tmp/health-ready.json -w '%{http_code}\n' http://localhost:8080/api/health/ready && cat /tmp/health-ready.json
 $COMPOSE start redis
 sleep 3
-curl -fsS http://localhost:8080/api/health
+curl -fsS http://localhost:8080/api/health/ready
 ```
-Expected：首次与恢复后 `data` 为 `{"status":"ok","database":"ok","redis":"ok"}`；停止 Redis 后 HTTP 状态码 `200` 且 `data.status` 为 `"degraded"`、`data.redis` 为 `"down"`；启动 Redis 后恢复 `ok`（等待重连，必要时多等几秒）。
+Expected：首次与恢复后 `live` 的 `data` 为 `{"status":"ok"}`、`ready` 的 `data` 为 `{"status":"ok","database":"ok","redis":"ok"}`，旧 `/api/health` 返回 `404`；停止 Redis 后 `live` 仍为 HTTP `200`，`ready` 返回 HTTP `503` 且 `code` 为 `"SERVICE_UNAVAILABLE"`；启动 Redis 后 `ready` 恢复为 `200` 与 `ok`（等待重连，必要时多等几秒）。
 
 - [ ] **Step 6: 展示改动，等待用户审核后提交**
 
-Commit 信息：`feat(server): 健康检查补充 Redis 连接状态`。
+Commit 信息：`feat(server): 健康检查改为 live/ready 双探针`。
 
 ---
 
@@ -567,12 +594,12 @@ Run:
 ```bash
 COMPOSE="docker compose --env-file .env.production -f docker-compose.prod.yml"
 $COMPOSE up -d --build --wait
-curl -fsS -H 'Authorization: Bearer leak-check-token' http://localhost:8080/api/health > /dev/null
+curl -fsS -H 'Authorization: Bearer leak-check-token' http://localhost:8080/api/health/live > /dev/null
 $COMPOSE logs --no-log-prefix --tail 50 server | grep -v '^[[:space:]]*$' | while IFS= read -r line; do printf '%s' "$line" | jq -e . > /dev/null || exit 1; done
-$COMPOSE logs --no-log-prefix server | grep -c '"msg".*GET /api/health'
+$COMPOSE logs --no-log-prefix server | grep -c '"msg".*GET /api/health/live'
 $COMPOSE logs --no-log-prefix server | grep -c 'leak-check-token'
 ```
-Expected：所有日志行均通过 `jq -e .`（单行 JSON）；访问日志每请求一条且包含 `GET /api/health`；敏感 token 出现次数为 `0`。
+Expected：所有日志行均通过 `jq -e .`（单行 JSON）；访问日志每请求一条且包含 `GET /api/health/live`；敏感 token 出现次数为 `0`。
 
 - [ ] **Step 7: 展示改动，等待用户审核后提交**
 
@@ -630,12 +657,12 @@ COMPOSE="docker compose --env-file .env.production -f docker-compose.prod.yml"
 $COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM session; DELETE FROM account; DELETE FROM \"user\";"'
 $COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM \"user\""'
 ./scripts/restore-db.sh "$(ls -t backups/taskflow-*.dump | head -1)"
-curl -fsS http://localhost:8080/api/health
+curl -fsS http://localhost:8080/api/health/ready
 $COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM \"user\" WHERE email = '\''$MARKER_EMAIL'\''"'
 ```
 注：`MARKER_EMAIL` 需在同一 shell 会话中保留，或在恢复前重新导出同一变量值。
 
-Expected：删除后用户数为 `0`；恢复脚本结束且健康检查 `data.status` 为 `"ok"`；标记用户计数恢复为 `1`；`$COMPOSE ps` 中 `server`/`web` healthy。
+Expected：删除后用户数为 `0`；恢复脚本结束且就绪探针 `data` 为 `{"status":"ok","database":"ok","redis":"ok"}`；标记用户计数恢复为 `1`；`$COMPOSE ps` 中 `server`/`web` healthy。
 
 - [ ] **Step 5: 本机演练：升级重启与数据持久化**
 
@@ -650,9 +677,9 @@ $COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc
 $COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM \"user\" WHERE email = '\''$MARKER_EMAIL'\''"'
 $COMPOSE stop
 $COMPOSE up -d --wait
-curl -fsS http://localhost:8080/api/health
+curl -fsS http://localhost:8080/api/health/ready
 ```
-Expected：升级前后 `drizzle.__drizzle_migrations` 行数一致（重复迁移幂等、无 pending）；标记用户仍为 `1`；`stop`（不带 `-v`）再 `up` 后数据与健康检查正常。
+Expected：升级前后 `drizzle.__drizzle_migrations` 行数一致（重复迁移幂等、无 pending）；标记用户仍为 `1`；`stop`（不带 `-v`）再 `up` 后数据与就绪探针正常。
 
 - [ ] **Step 6: 清理演练标记数据（保留备份文件供文档示例可删除）**
 
@@ -681,7 +708,7 @@ Commit 信息：`chore(ops): 提供数据库备份恢复脚本`。
 - Consumes: 根目录脚本 `pnpm lint` / `typecheck` / `test` / `build`；`docker-compose.prod.yml`、`.env.production.example`、`scripts/*.sh`。
 - Produces：两个 job：
   - `quality`（`ubuntu-latest`）：`services` 启动 `postgres:19-alpine`（`POSTGRES_USER=postgres`、`POSTGRES_PASSWORD=postgres`、`POSTGRES_DB=taskflow_test`，端口 `5432:5432`，health options `--health-cmd "pg_isready -U postgres -d taskflow_test" --health-interval 5s --health-timeout 5s --health-retries 10`）与 `redis:8-alpine`（端口 `6379:6379`，health options `--health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10`）；步骤：`actions/checkout@v4` → `pnpm/action-setup@v4` → `actions/setup-node@v4`（`node-version: 24`、`cache: pnpm`）→ `pnpm install --frozen-lockfile` → `pnpm lint`（Biome check，同时覆盖格式检查）→ `pnpm typecheck` → `pnpm test`（env `TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/taskflow_test`、`REDIS_URL=redis://localhost:6379`）→ `pnpm build`。
-  - `docker`（`ubuntu-latest`）：步骤：checkout → `cp .env.production.example .env.production` → `bash -n scripts/backup-db.sh scripts/restore-db.sh` → `docker compose --env-file .env.production -f docker-compose.prod.yml config -q` → `docker compose ... build` → `docker compose ... up -d --wait --wait-timeout 120` → `curl -fsS http://localhost:8080/api/health` → `curl -fsS http://localhost:8080/ | grep -q '<div id="root">'` → `if: always()` 时 `docker compose ... down -v` 清理。
+  - `docker`（`ubuntu-latest`）：步骤：checkout → `cp .env.production.example .env.production` → `bash -n scripts/backup-db.sh scripts/restore-db.sh` → `docker compose --env-file .env.production -f docker-compose.prod.yml config -q` → `docker compose ... build` → `docker compose ... up -d --wait --wait-timeout 120` → `curl -fsS http://localhost:8080/api/health/live` → `curl -fsS http://localhost:8080/api/health/ready` → `curl -fsS http://localhost:8080/ | grep -q '<div id="root">'` → `if: always()` 时 `docker compose ... down -v` 清理。
   - 触发条件：`pull_request`、`push`（`branches: [main]`）、`workflow_dispatch`；设置 `concurrency` 按 `workflow + ref` 取消旧运行。
 
 - [ ] **Step 1: 编写 `.github/workflows/ci.yml`**
@@ -722,7 +749,7 @@ Commit 信息：`ci: 新增 GitHub Actions 质量检查与生产编排冒烟`。
   - **环境要求与准备**：Docker / Docker Compose、Node 24（本机开发）、复制 `.env.production.example` 为 `.env.production` 并修改 `POSTGRES_PASSWORD`、`BETTER_AUTH_SECRET`（至少 32 字符），说明 `PUBLIC_ORIGIN` 与 Cookie/CORS/Caddy 的关系。
   - **构建与启动**：`$COMPOSE build`、`$COMPOSE up -d --wait`；说明 `migrate` 一次性服务通过 `depends_on: service_completed_successfully` 在 `server` 之前执行，失败会阻断启动；列出 `ps`/`logs` 排查命令。
   - **数据库迁移**：新环境初始化（空卷首次启动自动迁移）、增量迁移（修改 schema 后 `pnpm --filter @repo/db db:generate` 生成新迁移目录并重建镜像，重新 `up -d --build --wait` 或 `$COMPOSE run --rm migrate`）、幂等性与状态检查说明。
-  - **健康检查**：`GET /api/health` 响应字段 `status`/`database`/`redis`；数据库失败 503，Redis 未配置 `disabled`、故障 `degraded` 仍返回 200（业务可降级，不触发容器重启）；本地 `curl` 示例。
+  - **健康检查**：双探针 `GET /api/health/live`（存活探针，不访问数据库/Redis，始终 200，`data` 为 `{"status":"ok"}`）与 `GET /api/health/ready`（就绪探针，`data` 字段 `status`/`database`/`redis`；数据库失败或 Redis 故障均返回 503，Redis 未配置时 `redis` 为 `disabled` 视为就绪返回 200）；`server` 容器 healthcheck 与 `depends_on` 使用 `/api/health/ready`；旧聚合端点 `/api/health` 已移除（404）；本地 `curl` 示例。
   - **备份与恢复**：脚本用法、备份文件位置 `backups/`、`pg_dump -Fc` 归档校验、恢复会停止 `web`/`server` 并重建数据库、恢复后自动执行迁移与健康检查；建议备份保留策略与把备份复制到异机；恢复演练步骤。
   - **升级与回滚**：`up -d --build --wait` 升级流程与数据卷持久化说明；回滚 = 回退代码重建镜像 + 用升级前备份 `scripts/restore-db.sh` 恢复（先恢复再启动新版本，或恢复后启动旧版本镜像）。
   - **数据库连接池**：明确 `packages/db/src/client.ts` 参数 `max: 10`、`connectionTimeoutMillis: 5_000`、`idleTimeoutMillis: 30_000`；每个 server 容器独立连接池，扩容时保证 `实例数 × 10 + 余量 < Postgres max_connections`。

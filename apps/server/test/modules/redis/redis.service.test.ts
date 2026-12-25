@@ -50,4 +50,36 @@ describe('RedisService', () => {
     await service.onApplicationShutdown()
     expect(closeRedisClientMock).not.toHaveBeenCalled()
   })
+
+  it('未配置 REDIS_URL 时 ping 返回 false 且不调用客户端', async () => {
+    const service = new RedisService(configWithRedisUrl(undefined))
+
+    await expect(service.ping()).resolves.toBe(false)
+    expect(createRedisClientMock).not.toHaveBeenCalled()
+  })
+
+  it('客户端 ping 返回 PONG 时判定为 true', async () => {
+    const pingMock = vi.fn().mockResolvedValue('PONG')
+    createRedisClientMock.mockReturnValue({
+      status: 'ready',
+      ping: pingMock,
+    } as unknown as Redis)
+
+    const service = new RedisService(configWithRedisUrl('redis://localhost:6379'))
+
+    await expect(service.ping()).resolves.toBe(true)
+    expect(pingMock).toHaveBeenCalledOnce()
+  })
+
+  it('客户端 ping 抛错时返回 false 而不向外抛', async () => {
+    const pingMock = vi.fn().mockRejectedValue(new Error('connection lost'))
+    createRedisClientMock.mockReturnValue({
+      status: 'ready',
+      ping: pingMock,
+    } as unknown as Redis)
+
+    const service = new RedisService(configWithRedisUrl('redis://localhost:6379'))
+
+    await expect(service.ping()).resolves.toBe(false)
+  })
 })

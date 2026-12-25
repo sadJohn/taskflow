@@ -30,7 +30,7 @@ mono-starter/
 │       └── src/
 │           ├── common/           # middleware / interceptors / filters / exceptions / pipes / i18n
 │           ├── config/           # env 校验 + 全局 ConfigModule / ConfigService
-│           ├── app.controller.ts # 健康检查 GET /api/health
+│           ├── app.controller.ts # 健康检查 GET /api/health/live 与 /api/health/ready
 │           ├── app.module.ts
 │           └── main.ts
 ├── packages/
@@ -79,11 +79,14 @@ docker compose -f docker-compose.dev.yml up -d
 pnpm dev
 ```
 
-启动后访问健康检查接口：
+启动后访问健康检查接口（双探针）：
 
 ```bash
-curl http://localhost:3000/api/health
-# {"code":"SUCCESS","messageKey":"common.ok","message":"操作成功","data":{"status":"ok"},"timestamp":...}
+curl http://localhost:3000/api/health/live
+# 存活探针：{"code":"SUCCESS","messageKey":"common.ok","message":"操作成功","data":{"status":"ok"},"timestamp":...}
+
+curl http://localhost:3000/api/health/ready
+# 就绪探针：{"code":"SUCCESS","messageKey":"common.ok","message":"操作成功","data":{"status":"ok","database":"ok","redis":"ok"},"timestamp":...}
 ```
 
 ### 关于依赖安装
