@@ -16,27 +16,35 @@ const forcePathStyleSchema = z
  * 环境变量契约。应用启动即校验，缺失或类型错误直接抛错阻断启动，
  * 避免错误配置拖到运行期才暴露。
  */
-export const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(3000),
-  DATABASE_URL: z.url(),
-  BETTER_AUTH_SECRET: z.string().min(32),
-  BETTER_AUTH_URL: z.url(),
-  // GitHub OAuth 可选：两者同时配置时才启用 GitHub 登录，不阻断未配置时的启动
-  GITHUB_CLIENT_ID: optionalString(),
-  GITHUB_CLIENT_SECRET: optionalString(),
-  REDIS_URL: z.url().optional(),
-  // 允许的跨域来源，逗号分隔；留空时开发环境放行所有、生产环境默认关闭跨域
-  CORS_ORIGINS: corsOriginsSchema,
-  // 对象存储均可选：未配置完整时 StorageService 降级为不可用，不阻断应用启动
-  S3_ENDPOINT: optionalUrl(),
-  S3_REGION: z.preprocess(emptyToUndefined, z.string().default('us-east-1')),
-  S3_BUCKET: optionalString(),
-  S3_ACCESS_KEY_ID: optionalString(),
-  S3_SECRET_ACCESS_KEY: optionalString(),
-  S3_FORCE_PATH_STYLE: forcePathStyleSchema,
-  S3_PUBLIC_URL: optionalUrl(),
-})
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3000),
+    DATABASE_URL: z.url(),
+    // 数据库连接池大小：max 为最大连接数，min 为空闲时保留的最小连接数
+    DB_POOL_MAX: z.coerce.number().int().min(1).default(10),
+    DB_POOL_MIN: z.coerce.number().int().min(0).default(0),
+    BETTER_AUTH_SECRET: z.string().min(32),
+    BETTER_AUTH_URL: z.url(),
+    // GitHub OAuth 可选：两者同时配置时才启用 GitHub 登录，不阻断未配置时的启动
+    GITHUB_CLIENT_ID: optionalString(),
+    GITHUB_CLIENT_SECRET: optionalString(),
+    REDIS_URL: z.url().optional(),
+    // 允许的跨域来源，逗号分隔；留空时开发环境放行所有、生产环境默认关闭跨域
+    CORS_ORIGINS: corsOriginsSchema,
+    // 对象存储均可选：未配置完整时 StorageService 降级为不可用，不阻断应用启动
+    S3_ENDPOINT: optionalUrl(),
+    S3_REGION: z.preprocess(emptyToUndefined, z.string().default('us-east-1')),
+    S3_BUCKET: optionalString(),
+    S3_ACCESS_KEY_ID: optionalString(),
+    S3_SECRET_ACCESS_KEY: optionalString(),
+    S3_FORCE_PATH_STYLE: forcePathStyleSchema,
+    S3_PUBLIC_URL: optionalUrl(),
+  })
+  .refine((env) => env.DB_POOL_MAX >= env.DB_POOL_MIN, {
+    message: 'DB_POOL_MAX 不能小于 DB_POOL_MIN',
+    path: ['DB_POOL_MAX'],
+  })
 
 export type Env = z.infer<typeof envSchema>
 
