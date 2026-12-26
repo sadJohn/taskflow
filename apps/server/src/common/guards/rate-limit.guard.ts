@@ -1,8 +1,7 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import type { NodeResponse } from '@nestjs/platform-node'
+import type { NodeRequest, NodeResponse } from '@nestjs/platform-node'
 import { ErrorCode } from '@repo/shared'
-import type { AuthenticatedRequest } from '../decorators/current-user.decorators.js'
 import {
   RATE_LIMIT_METADATA_KEY,
   type RateLimitOptions,
@@ -29,8 +28,9 @@ export class RateLimitGuard implements CanActivate {
     )
     if (!options) return true
 
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>()
-    const subject = request.user?.id ?? 'anonymous'
+    const request = context.switchToHttp().getRequest<NodeRequest>()
+    // 按客户端 IP 限流：生产经 Caddy 反代时由 NodeAdapter 的 trustProxy 解析 X-Forwarded-For 得到真实客户端地址
+    const subject = request.ip ?? 'unknown'
     const now = Date.now()
     if (this.buckets.size > MAX_RATE_LIMIT_BUCKETS) {
       this.pruneExpired(now)

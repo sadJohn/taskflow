@@ -15,9 +15,12 @@ interface MockResponse {
   setHeader: ReturnType<typeof vi.fn>
 }
 
-function createContext(userId: string): { context: ExecutionContext; response: MockResponse } {
+function createContext(
+  ip: string,
+  userId?: string,
+): { context: ExecutionContext; response: MockResponse } {
   const response: MockResponse = { setHeader: vi.fn() }
-  const request = { user: { id: userId } }
+  const request = { ip, ...(userId ? { user: { id: userId } } : {}) }
   const context = {
     getHandler: () => ({}),
     getClass: () => ({}),
@@ -61,7 +64,7 @@ describe('RateLimitGuard', () => {
 
   it('未配置限流元数据时直接放行且不创建桶', () => {
     const { guard, getAllAndOverride } = createGuard(undefined)
-    const { context } = createContext('u1')
+    const { context } = createContext('10.0.0.1')
 
     expect(guard.canActivate(context)).toBe(true)
     expect(getAllAndOverride).toHaveBeenCalledWith('taskflow:rate-limit', [
@@ -71,9 +74,9 @@ describe('RateLimitGuard', () => {
     expect((guard as unknown as { buckets: Map<string, unknown> }).buckets.size).toBe(0)
   })
 
-  it('同一用户前 2 次通过，第 3 次抛出 429 并设置 Retry-After', () => {
+  it('同一 IP 前 2 次通过，第 3 次抛出 429 并设置 Retry-After', () => {
     const { guard } = createGuard(options)
-    const { context, response } = createContext('u1')
+    const { context, response } = createContext('10.0.0.1')
 
     expect(guard.canActivate(context)).toBe(true)
     expect(guard.canActivate(context)).toBe(true)
@@ -82,10 +85,20 @@ describe('RateLimitGuard', () => {
     expect(response.setHeader).toHaveBeenCalledWith('Retry-After', '60')
   })
 
-  it('不同用户拥有独立计数，互不影响', () => {
+  it('同一 IP 的不同用户共享计数', () => {
     const { guard } = createGuard(options)
-    const first = createContext('u1')
-    const second = createContext('u2')
+    const first = createContext('10.0.0.1', 'u1')
+    const second = createContext('10.0.0.1', 'u2')
+
+    expect(guard.canActivate(first.context)).toBe(true)
+    expect(guard.canActivate(second.context)).toBe(true)
+    expectTooManyRequests(() => guard.canActivate(first.context))
+  })
+
+  it('不同 IP 拥有独立计数，互不影响', () => {
+    const { guard } = createGuard(options)
+    const first = createContext('10.0.0.1')
+    const second = createContext('10.0.0.2')
 
     expect(guard.canActivate(first.context)).toBe(true)
     expect(guard.canActivate(first.context)).toBe(true)
@@ -95,9 +108,9 @@ describe('RateLimitGuard', () => {
     expect(guard.canActivate(second.context)).toBe(true)
   })
 
-  it('窗口过期后计数重置，用户恢复可调用', () => {
+  it('窗口过期后计数重置，该 IP 恢复可调用', () => {
     const { guard } = createGuard(options)
-    const { context } = createContext('u1')
+    const { context } = createContext('10.0.0.1')
 
     expect(guard.canActivate(context)).toBe(true)
     expect(guard.canActivate(context)).toBe(true)
@@ -125,12 +138,12 @@ describe('RateLimitGuard', () => {
     }
     expect(buckets.size).toBe(MAX_RATE_LIMIT_BUCKETS + 2)
 
-    const { context } = createContext('u1')
+    const { context } = createContext('10.0.0.1')
     expect(guard.canActivate(context)).toBe(true)
 
     expect(buckets.has('member-add:active')).toBe(true)
     expect(buckets.has('expired:0')).toBe(false)
-    expect(buckets.has('member-add:u1')).toBe(true)
+    expect(buckets.has('member-add:10.0.0.1')).toBe(true)
     expect(buckets.size).toBe(2)
   })
 })

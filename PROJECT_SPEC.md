@@ -1147,7 +1147,7 @@ Outbox 不应成为项目最开始的必选架构。
 - **事务边界与原子写路径**：`@repo/db` 导出 `DbExecutor` / `DbTransaction`，`DatabaseTransactionService.run()` 作为 Service 层统一事务入口；任务创建 / 更新 / 删除、评论创建、项目创建与成员移除在同一数据库事务内完成业务行、活动记录与 Outbox 事件写入，缓存版本失效与通知发布严格放在事务提交之后，事务内不执行 Redis / 队列等外部网络请求。
 - **任务并发更新与冲突响应**：保持 PostgreSQL 默认 `READ COMMITTED`，任务更新在事务内先 `SELECT ... FOR UPDATE` 锁定任务行，基于锁后最新行重新校验归属、项目成员资格、负责人资格与状态机流转；并发请求被串行化，非法状态流转返回 409 `INVALID_TASK_STATUS_TRANSITION`、负责人非项目成员返回 400 `INVALID_TASK_ASSIGNEE`、任务不可见 / 已删除返回 404；成员移除与任务分配并发时同样在事务内锁定项目内任务行以保证不变量。通知已读使用 `WHERE read_at IS NULL` 条件更新，加入项目成员依赖复合主键 `ON CONFLICT DO NOTHING`，通知写入依赖 `(user_id, dedupe_key)` 唯一约束。
 - **幂等键**：`POST /api/tasks` 与 `POST /api/projects` 支持可选请求头 `Idempotency-Key`（1–128 位可见 ASCII 非空白字符），通过 `idempotency_key` 表 `(user_id, scope, key)` 唯一索引与「幂等行 + 业务写入同事务」实现：同键同请求体重放首次结果且不重复产生业务数据与后置副作用；同键不同请求体返回 409 `IDEMPOTENCY_KEY_CONFLICT`；并发同键由唯一索引阻塞串行化，仅执行一次；业务失败事务回滚后同键可重试。幂等记录由每日 `idempotency-cleanup` 定时任务清理 7 天前数据。
-- **限流**：认证接口由 Better Auth 进程内存限流按 IP 维度限制（登录 5 次 / 分钟、注册 3 次 / 分钟，超限返回 429）；敏感业务操作（添加项目成员）由 `RateLimitGuard` 按用户维度固定窗口限流（10 次 / 分钟），超限返回标准 `ApiResponse`（`code: "TOO_MANY_REQUESTS"`、`messageKey: "common.too_many_requests"`）并携带 `Retry-After` 响应头，不同用户桶互不影响。仅在多实例共享限流状态时再评估 Redis 分布式限流。
+- **限流**：认证接口由 Better Auth 进程内存限流按 IP 维度限制（登录 5 次 / 分钟、注册 3 次 / 分钟，超限返回 429）；敏感业务操作（添加项目成员）由 `RateLimitGuard` 按客户端 IP 维度固定窗口限流（10 次 / 分钟，经 Caddy 反代时通过 NodeAdapter `trustProxy` 解析 `X-Forwarded-For` 得到真实客户端 IP），超限返回标准 `ApiResponse`（`code: "TOO_MANY_REQUESTS"`、`messageKey: "common.too_many_requests"`）并携带 `Retry-After` 响应头，不同 IP 桶互不影响。仅在多实例共享限流状态时再评估 Redis 分布式限流。
 - **通知 Outbox 与评估结论**：任务分配 / 评论事件属于「数据库提交成功后必须送达通知」的业务事件，Redis 不可用或进程在提交与入队之间崩溃会导致事件静默丢失，当前业务不接受该丢失，因此引入 `notification_outbox` 表。事件在业务事务内写入 Outbox（`payload` 为 `NotificationJobPayload`），提交后立即尝试发布入队；入队失败仅记录 `attempts` / `last_error` 并保留 pending，由每 10s 运行的 `outbox-relay` 定时任务兜底补发；结合通知 `(user_id, dedupe_key)` 唯一约束与投递前相关性校验实现 at-least-once 投递、业务效果幂等。到期扫描与每日摘要仍由可重复调度任务直接入队（下次扫描 / 回看窗口可补偿），本期不迁移到 Outbox。
 
 ### 阶段完成条件
@@ -1744,7 +1744,7 @@ Outbox 不应成为项目最开始的必选架构。
 ## 19.9 限流约定
 
 - 认证接口（`POST /api/auth/sign-in/email` 5 次 / 分钟、`POST /api/auth/sign-up/email` 3 次 / 分钟）由 Better Auth 按 IP 维度内存限流，超限返回 `429`（使用 Better Auth 自身错误响应格式）。
-- 敏感业务操作由 `RateLimitGuard` 按用户维度固定窗口限流（如 `POST /api/projects/:id/members` 10 次 / 分钟），超限返回标准 `ApiResponse`：`code: "TOO_MANY_REQUESTS"`、`messageKey: "common.too_many_requests"`，并在响应头携带以秒为单位的 `Retry-After`。
+- 敏感业务操作由 `RateLimitGuard` 按客户端 IP 维度固定窗口限流（如 `POST /api/projects/:id/members` 10 次 / 分钟），超限返回标准 `ApiResponse`：`code: "TOO_MANY_REQUESTS"`、`messageKey: "common.too_many_requests"`，并在响应头携带以秒为单位的 `Retry-After`。
 - 不同用户的限流桶互相隔离；当前为单实例进程内存实现，多实例需要共享限流状态时再切换 Redis。
 
 ## 19.10 用户资料与账号 API

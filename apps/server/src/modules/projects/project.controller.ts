@@ -87,7 +87,7 @@ export class ProjectController {
   }
 
   @Post(':id/members')
-  // Nest 先执行类级 @UseGuards(AuthGuard) 再执行方法级守卫，RateLimitGuard 可读取 request.user.id
+  // 按客户端 IP 维度限流
   @UseGuards(RateLimitGuard)
   @RateLimit({ name: 'project-member-add', limit: 10, windowMs: 60_000 })
   async addMember(

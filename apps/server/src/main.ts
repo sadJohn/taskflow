@@ -13,7 +13,9 @@ import { auth } from './modules/auth/auth.js'
 
 async function bootstrap(): Promise<void> {
   // Nest v12.3+ 推荐 NodeAdapter：直接跑在 node:http 上，请求/响应仍兼容 Express 风格 API
-  const app = await NestFactory.create<NestNodeApplication>(AppModule, new NodeAdapter(), {
+  // trustProxy 限定为本机回环与容器私有网段（Caddy 反代），使 req.ip 取 X-Forwarded-For 中的真实客户端 IP
+  const adapter = new NodeAdapter({ trustProxy: ['loopback', 'linklocal', 'uniquelocal'] })
+  const app = await NestFactory.create<NestNodeApplication>(AppModule, adapter, {
     bodyParser: false,
     bufferLogs: true,
   })

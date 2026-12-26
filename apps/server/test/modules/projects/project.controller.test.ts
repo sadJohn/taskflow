@@ -37,7 +37,7 @@ describe('ProjectController.create', () => {
 })
 
 describe('ProjectController.addMember 限流元数据', () => {
-  it('类级守卫为 AuthGuard，方法级守卫为 RateLimitGuard（Nest 先类级后方法级，保证可读到用户）', () => {
+  it('类级守卫为 AuthGuard，方法级守卫为 RateLimitGuard', () => {
     const classGuards = Reflect.getMetadata(GUARDS_METADATA, ProjectController)
     expect(classGuards).toContain(AuthGuard)
 
