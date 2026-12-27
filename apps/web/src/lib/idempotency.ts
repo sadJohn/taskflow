@@ -1,3 +1,5 @@
+import { nanoid } from 'nanoid'
+
 export interface PendingSubmission {
   key: string
   fingerprint: string
@@ -14,5 +16,5 @@ export function resolveIdempotencyKey(
   if (previous && previous.fingerprint === fingerprint) {
     return previous
   }
-  return { key: crypto.randomUUID(), fingerprint }
+  return { key: nanoid(), fingerprint }
 }
