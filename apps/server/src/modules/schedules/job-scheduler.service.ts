@@ -1,10 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  type OnApplicationBootstrap,
-  type OnApplicationShutdown,
-} from '@nestjs/common'
+import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import type { Queue } from 'bullmq'
 import { DEFAULT_JOB_OPTIONS } from '../jobs/jobs.constants.js'
 import {
@@ -19,15 +13,10 @@ import {
 } from './schedule.constants.js'
 
 @Injectable()
-export class JobSchedulerService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class JobSchedulerService implements OnApplicationBootstrap {
   private readonly logger = new Logger(JobSchedulerService.name)
 
   constructor(@Inject(SCHEDULE_PRODUCER_QUEUE) private readonly queue: Queue) {}
-
-  // 与 NotificationQueueService 一致：生产者队列在 HTTP 排空后才关闭
-  async onApplicationShutdown(): Promise<void> {
-    await this.queue.close()
-  }
 
   async onApplicationBootstrap(): Promise<void> {
     try {

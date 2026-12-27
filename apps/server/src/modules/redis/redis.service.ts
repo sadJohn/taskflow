@@ -1,10 +1,10 @@
-import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import type { Redis } from 'ioredis'
 import { ConfigService } from '../../config/config.service.js'
 import { closeRedisClient, createRedisClient } from './redis.client.js'
 
 @Injectable()
-export class RedisService implements OnApplicationShutdown {
+export class RedisService {
   private readonly logger = new Logger(RedisService.name)
   private readonly client: Redis | null
 
@@ -34,9 +34,8 @@ export class RedisService implements OnApplicationShutdown {
     }
   }
 
-  // 连接必须晚于 HTTP 排空关闭：onModuleDestroy 早于 httpServer.close()，
-  // 此时在途请求仍会访问 Redis，提前断开会让它们失败
-  async onApplicationShutdown(): Promise<void> {
+  // 由 ShutdownService 在 HTTP 排空与队列生产者关闭后显式调用
+  async close(): Promise<void> {
     if (!this.client) return
     await closeRedisClient(this.client)
     this.logger.log('Redis 连接已关闭')

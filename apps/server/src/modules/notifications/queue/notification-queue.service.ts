@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 import type { NotificationJobPayload } from '@repo/shared'
 import type { Queue } from 'bullmq'
 import { getRequestId } from '../../../common/logging/request-context.js'
@@ -10,16 +10,10 @@ import {
 } from './notification-queue.constants.js'
 
 @Injectable()
-export class NotificationQueueService implements NotificationEnqueuer, OnApplicationShutdown {
+export class NotificationQueueService implements NotificationEnqueuer {
   private readonly logger = new Logger(NotificationQueueService.name)
 
   constructor(@Inject(NOTIFICATION_PRODUCER_QUEUE) private readonly queue: Queue) {}
-
-  // 生产者队列必须晚于 HTTP 排空关闭：事务提交后的即时发布依赖它，
-  // 在途请求还没结束时关掉会让入队失败并留下 failed 的 outbox 记录
-  async onApplicationShutdown(): Promise<void> {
-    await this.queue.close()
-  }
 
   async enqueue(payload: NotificationJobPayload): Promise<boolean> {
     try {

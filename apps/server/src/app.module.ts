@@ -5,6 +5,7 @@ import { AppController } from './app.controller.js'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js'
 import { AuthGuard } from './common/guards/auth.guard.js'
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js'
+import { ShutdownService } from './common/lifecycle/shutdown.service.js'
 import { resolvePinoHttpOptions } from './common/logging/pino.config.js'
 import { ConfigModule } from './config/config.module.js'
 import { env } from './config/env.js'
@@ -42,6 +43,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
   ],
   controllers: [AppController],
   providers: [
+    ShutdownService,
     AuthGuard,
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

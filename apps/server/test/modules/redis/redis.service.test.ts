@@ -25,7 +25,7 @@ describe('RedisService', () => {
     closeRedisClientMock.mockReset()
   })
 
-  it('配置 REDIS_URL 时创建客户端，并在销毁时关闭连接', async () => {
+  it('配置 REDIS_URL 时创建客户端，并在 close 时关闭连接', async () => {
     const fakeClient = { status: 'ready' } as unknown as Redis
     createRedisClientMock.mockReturnValue(fakeClient)
     closeRedisClientMock.mockResolvedValue(undefined)
@@ -36,18 +36,18 @@ describe('RedisService', () => {
     expect(service.enabled).toBe(true)
     expect(service.isReady).toBe(true)
 
-    await service.onApplicationShutdown()
+    await service.close()
     expect(closeRedisClientMock).toHaveBeenCalledWith(fakeClient)
   })
 
-  it('未配置 REDIS_URL 时禁用连接，销毁时不关闭客户端', async () => {
+  it('未配置 REDIS_URL 时禁用连接，close 时不关闭客户端', async () => {
     const service = new RedisService(configWithRedisUrl(undefined))
 
     expect(createRedisClientMock).not.toHaveBeenCalled()
     expect(service.enabled).toBe(false)
     expect(service.isReady).toBe(false)
 
-    await service.onApplicationShutdown()
+    await service.close()
     expect(closeRedisClientMock).not.toHaveBeenCalled()
   })
 
