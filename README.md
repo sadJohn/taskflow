@@ -116,6 +116,8 @@ pnpm --filter @repo/server add @nestjs/core @nestjs/common @nestjs/platform-node
 
 单包操作示例：`pnpm --filter @repo/server dev`。
 
+生产部署（生产镜像、全栈编排、数据库迁移、备份恢复与 CI 等）见 [部署运维手册](./docs/deployment.md)。
+
 ---
 
 ## 环境变量
