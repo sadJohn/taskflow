@@ -11,6 +11,7 @@ import { ConfigModule } from './config/config.module.js'
 import { env } from './config/env.js'
 import { AiModule } from './modules/ai/ai.module.js'
 import { AiModelModule } from './modules/ai/ai-model.module.js'
+import { KnowledgeQueueModule } from './modules/ai/knowledge/queue/knowledge-queue.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { CommentModule } from './modules/comments/comment.module.js'
 import { DatabaseModule } from './modules/database/database.module.js'
@@ -34,6 +35,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
     JobsModule.register(),
     NotificationQueueModule.register(),
     ScheduleQueueModule.register(),
+    KnowledgeQueueModule.register(),
     AiModelModule,
     AiModule,
     AuthModule,

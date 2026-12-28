@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationShutdown, Optional } from '@nestjs/common'
 import type { Queue } from 'bullmq'
 import type { Pool } from 'pg'
+import { KNOWLEDGE_PRODUCER_QUEUE } from '../../modules/ai/knowledge/queue/knowledge-queue.constants.js'
 import { DATABASE_POOL } from '../../modules/database/database.constants.js'
 import { NOTIFICATION_PRODUCER_QUEUE } from '../../modules/notifications/queue/notification-queue.constants.js'
 import { RedisService } from '../../modules/redis/redis.service.js'
@@ -22,6 +23,9 @@ export class ShutdownService implements OnApplicationShutdown {
     @Optional()
     @Inject(SCHEDULE_PRODUCER_QUEUE)
     private readonly scheduleQueue: Queue | undefined,
+    @Optional()
+    @Inject(KNOWLEDGE_PRODUCER_QUEUE)
+    private readonly knowledgeQueue: Queue | undefined,
     private readonly redisService: RedisService,
     @Inject(DATABASE_POOL) private readonly pool: Pool,
   ) {}
@@ -29,6 +33,7 @@ export class ShutdownService implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> {
     await this.notificationQueue?.close()
     await this.scheduleQueue?.close()
+    await this.knowledgeQueue?.close()
     await this.redisService.close()
     await this.pool.end()
     this.logger.log('数据库连接已关闭')

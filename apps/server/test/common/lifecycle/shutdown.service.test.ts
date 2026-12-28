@@ -16,6 +16,11 @@ function createDeps() {
       calls.push('schedule-queue')
     }),
   } as unknown as Queue
+  const knowledgeQueue = {
+    close: vi.fn(async () => {
+      calls.push('knowledge-queue')
+    }),
+  } as unknown as Queue
   const redisService = {
     close: vi.fn(async () => {
       calls.push('redis')
@@ -27,23 +32,36 @@ function createDeps() {
     }),
   } as unknown as Pool
 
-  return { calls, notificationQueue, scheduleQueue, redisService, pool }
+  return { calls, notificationQueue, scheduleQueue, knowledgeQueue, redisService, pool }
 }
 
 describe('ShutdownService', () => {
   it('在应用关闭阶段按队列生产者 → Redis → 数据库的显式顺序释放资源', async () => {
-    const { calls, notificationQueue, scheduleQueue, redisService, pool } = createDeps()
-    const service = new ShutdownService(notificationQueue, scheduleQueue, redisService, pool)
+    const { calls, notificationQueue, scheduleQueue, knowledgeQueue, redisService, pool } =
+      createDeps()
+    const service = new ShutdownService(
+      notificationQueue,
+      scheduleQueue,
+      knowledgeQueue,
+      redisService,
+      pool,
+    )
 
     expect((service as unknown as { onModuleDestroy?: unknown }).onModuleDestroy).toBeUndefined()
 
     await service.onApplicationShutdown()
-    expect(calls).toEqual(['notification-queue', 'schedule-queue', 'redis', 'db'])
+    expect(calls).toEqual([
+      'notification-queue',
+      'schedule-queue',
+      'knowledge-queue',
+      'redis',
+      'db',
+    ])
   })
 
   it('未注册生产者队列时跳过队列关闭，仍按序关闭 Redis 与数据库', async () => {
     const { calls, redisService, pool } = createDeps()
-    const service = new ShutdownService(undefined, undefined, redisService, pool)
+    const service = new ShutdownService(undefined, undefined, undefined, redisService, pool)
 
     await service.onApplicationShutdown()
     expect(calls).toEqual(['redis', 'db'])

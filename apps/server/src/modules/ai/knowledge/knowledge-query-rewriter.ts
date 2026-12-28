@@ -25,12 +25,10 @@ export class KnowledgeQueryRewriter {
   }): Promise<string> {
     if (input.history.length === 0) return input.message
 
-    const history = input.history
-      .slice(-AI_REWRITE_RECENT_MESSAGES)
-      .map(({ role, content }) => ({
-        role,
-        content: content.slice(0, AI_REWRITE_MESSAGE_MAX_CHARS),
-      }))
+    const history = input.history.slice(-AI_REWRITE_RECENT_MESSAGES).map(({ role, content }) => ({
+      role,
+      content: content.slice(0, AI_REWRITE_MESSAGE_MAX_CHARS),
+    }))
 
     try {
       const result = await generateText({
