@@ -60,9 +60,15 @@
 export function buildSupportChatRequestPayload(
   messages: UIMessage[],
   timezone?: string,
-): { message: string; history: Array<{ role: 'user' | 'assistant'; content: string }>; timezone?: string }
+): {
+  message: string
+  history: Array<{ role: 'user' | 'assistant'; content: string }>
+  timezone?: string
+}
 export function createSupportTransport(): DefaultChatTransport<UIMessage>
-export interface UseSupportChatOptions { onError?: (error: unknown) => void }
+export interface UseSupportChatOptions {
+  onError?: (error: unknown) => void
+}
 export interface UseSupportChatResult {
   messages: UIMessage[]
   status: ChatStatus
@@ -75,7 +81,7 @@ export function useSupportChat(options?: UseSupportChatOptions): UseSupportChatR
 
 - 固定行为：
   - `buildSupportChatRequestPayload`：从 `messages` 末尾向前找最后一条 `role === 'user'` 的消息作为 `message`（文本 `trim()`，找不到则为空串）；其之前的消息按顺序过滤 `role` 为 `user`/`assistant` 且文本非空，映射 `{ role, content }` 后 `.slice(-10)`；`timezone` 非空时才能出现在返回对象中。
-  - `createSupportTransport`：`api: \`${env.apiBaseUrl}/api/ai/support/chat\``、`credentials: 'include'`、`headers: () => ({ 'Accept-Language': getCurrentLanguage() })`、自定义 `fetch` 错误解析与助手 transport 相同（复用 `createApiErrorFromResponse`）；`prepareSendMessagesRequest: ({ messages }) => ({ body: buildSupportChatRequestPayload(messages, resolveBrowserTimezone()) })`。
+  - `createSupportTransport`：`api: \`${env.apiBaseUrl}/api/ai/support/chat\``、`credentials: 'include'`、`headers: () => ({ 'Accept-Language': getCurrentLanguage() })`、自定义 `fetch`错误解析与助手 transport 相同（复用`createApiErrorFromResponse`）；`prepareSendMessagesRequest: ({ messages }) => ({ body: buildSupportChatRequestPayload(messages, resolveBrowserTimezone()) })`。
   - `useSupportChat`：transport 只创建一次（`useRef`），`useChat({ transport, onError: (error) => optionsRef.current?.onError?.(error) })`；无持久化、无 `X-Conversation-Id` 处理。
 - i18n 新增 Key（Task 1 先补齐全部 `support.*` 与 `nav.support`、`welcome.cta.support`，Task 2 直接使用）：`nav.support`、`welcome.cta.support`、`support.title`、`support.description`、`support.welcome`、`support.examples.whatCanDo`、`support.examples.howToCreateProject`、`support.examples.howToAssignTask`、`support.examples.loginMethods`、`support.input.placeholder`、`support.input.hint`、`support.footer`、`support.goToAssistant`、`support.error`。
 

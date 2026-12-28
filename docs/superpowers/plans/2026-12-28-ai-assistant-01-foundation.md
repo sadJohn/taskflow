@@ -219,7 +219,9 @@ describe('AI 共享契约', () => {
       history: [],
     })
     const full = Array.from({ length: AI_SUPPORT_HISTORY_MAX_ITEMS }, () => message)
-    expect(aiSupportChatRequestSchema.safeParse({ message: 'hi', history: full }).success).toBe(true)
+    expect(aiSupportChatRequestSchema.safeParse({ message: 'hi', history: full }).success).toBe(
+      true,
+    )
     expect(
       aiSupportChatRequestSchema.safeParse({ message: 'hi', history: [...full, message] }).success,
     ).toBe(false)
@@ -281,24 +283,46 @@ git commit -m "feat(shared): 新增 AI 助手共享契约与错误码"
 // packages/db/src/schema/ai.ts
 export const aiMessageRoleEnum = pgEnum('ai_message_role', AI_MESSAGE_ROLES)
 export const aiDocumentStatusEnum = pgEnum('ai_document_status', AI_DOCUMENT_STATUSES)
-export const aiConversation = pgTable('ai_conversation', { id, userId, title, createdAt, updatedAt })
+export const aiConversation = pgTable('ai_conversation', {
+  id,
+  userId,
+  title,
+  createdAt,
+  updatedAt,
+})
 export const aiMessage = pgTable('ai_message', { id, conversationId, role, content, createdAt })
 export const aiKnowledgeDocument = pgTable('ai_knowledge_document', {
-  id, title, fileName, mimeType, sizeBytes, sourceText, status, errorMessage, chunkCount, createdBy, createdAt, updatedAt,
+  id,
+  title,
+  fileName,
+  mimeType,
+  sizeBytes,
+  sourceText,
+  status,
+  errorMessage,
+  chunkCount,
+  createdBy,
+  createdAt,
+  updatedAt,
 })
 export const aiKnowledgeChunk = pgTable('ai_knowledge_chunk', {
-  id, documentId, chunkIndex, content, embedding, createdAt,
+  id,
+  documentId,
+  chunkIndex,
+  content,
+  embedding,
+  createdAt,
 })
 ```
 
 精确列与约束：
 
-| 表 | 列与约束 |
-| --- | --- |
-| `ai_conversation` | `id text PK default uuidv7()`；`user_id text not null FK user.id onDelete cascade`；`title text not null` + check `char_length(btrim(title)) > 0`；`created_at`/`updated_at timestamptz defaultNow not null`；索引 `(user_id, updated_at)`（名 `ai_conversation_user_id_updated_at_idx`）与 `(user_id, id)`（`ai_conversation_user_id_id_idx`） |
-| `ai_message` | `id text PK default uuidv7()`；`conversation_id text not null FK ai_conversation.id onDelete cascade`；`role ai_message_role not null`；`content text not null`；`created_at timestamptz defaultNow not null`；索引 `(conversation_id, created_at, id)`（`ai_message_conversation_id_created_at_id_idx`） |
-| `ai_knowledge_document` | `id text PK default uuidv7()`；`title`/`file_name`/`mime_type`/`source_text text not null`；`size_bytes integer not null` + check `size_bytes > 0`；`status ai_document_status not null default 'pending'`；`error_message text`；`chunk_count integer not null default 0`；`created_by text FK user.id onDelete set null`；时间戳；索引 `status`（`ai_knowledge_document_status_idx`）、`updated_at`（`ai_knowledge_document_updated_at_idx`）；check `title`/`file_name` 去空白非空 |
-| `ai_knowledge_chunk` | `id text PK default uuidv7()`；`document_id text not null FK ai_knowledge_document.id onDelete cascade`；`chunk_index integer not null`；`content text not null`；`embedding vector('embedding', { dimensions: AI_EMBEDDING_DIMENSIONS }).notNull()`；`created_at`；唯一约束 `(document_id, chunk_index)`（`ai_knowledge_chunk_document_id_chunk_index_unique`）；HNSW 索引 `ai_knowledge_chunk_embedding_hnsw_idx`：`index(...).using('hnsw', table.embedding.op('vector_cosine_ops'))` |
+| 表                      | 列与约束                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai_conversation`       | `id text PK default uuidv7()`；`user_id text not null FK user.id onDelete cascade`；`title text not null` + check `char_length(btrim(title)) > 0`；`created_at`/`updated_at timestamptz defaultNow not null`；索引 `(user_id, updated_at)`（名 `ai_conversation_user_id_updated_at_idx`）与 `(user_id, id)`（`ai_conversation_user_id_id_idx`）                                                                                                                                          |
+| `ai_message`            | `id text PK default uuidv7()`；`conversation_id text not null FK ai_conversation.id onDelete cascade`；`role ai_message_role not null`；`content text not null`；`created_at timestamptz defaultNow not null`；索引 `(conversation_id, created_at, id)`（`ai_message_conversation_id_created_at_id_idx`）                                                                                                                                                                                |
+| `ai_knowledge_document` | `id text PK default uuidv7()`；`title`/`file_name`/`mime_type`/`source_text text not null`；`size_bytes integer not null` + check `size_bytes > 0`；`status ai_document_status not null default 'pending'`；`error_message text`；`chunk_count integer not null default 0`；`created_by text FK user.id onDelete set null`；时间戳；索引 `status`（`ai_knowledge_document_status_idx`）、`updated_at`（`ai_knowledge_document_updated_at_idx`）；check `title`/`file_name` 去空白非空    |
+| `ai_knowledge_chunk`    | `id text PK default uuidv7()`；`document_id text not null FK ai_knowledge_document.id onDelete cascade`；`chunk_index integer not null`；`content text not null`；`embedding vector('embedding', { dimensions: AI_EMBEDDING_DIMENSIONS }).notNull()`；`created_at`；唯一约束 `(document_id, chunk_index)`（`ai_knowledge_chunk_document_id_chunk_index_unique`）；HNSW 索引 `ai_knowledge_chunk_embedding_hnsw_idx`：`index(...).using('hnsw', table.embedding.op('vector_cosine_ops'))` |
 
 - 迁移 SQL 首行必须是 `CREATE EXTENSION IF NOT EXISTS vector;`（由人工在生成的 SQL 顶部补充，其余结构不改）。
 - Compose 与 CI 的 PostgreSQL 镜像统一改为 `pgvector/pgvector:pg19`，数据卷挂载保持 `/var/lib/postgresql` 不变。
@@ -323,9 +347,7 @@ beforeAll(async () => {
   const adminUrl = new URL(databaseUrl)
   adminUrl.pathname = '/postgres'
   const admin = createDatabase(adminUrl.toString())
-  await admin.db.execute(
-    sql.raw(`CREATE DATABASE "${new URL(databaseUrl).pathname.slice(1)}"`),
-  )
+  await admin.db.execute(sql.raw(`CREATE DATABASE "${new URL(databaseUrl).pathname.slice(1)}"`))
   await admin.pool.end()
   await migrate(db, {
     migrationsFolder: fileURLToPath(new URL('../../../../packages/db/drizzle', import.meta.url)),
@@ -355,7 +377,9 @@ describe('AI 数据表迁移', () => {
   })
 
   it('管理员注销后知识文档保留且 created_by 置空', async () => {
-    await db.insert(schema.user).values({ id: 'admin-1', name: 'Admin', email: 'admin@example.com' })
+    await db
+      .insert(schema.user)
+      .values({ id: 'admin-1', name: 'Admin', email: 'admin@example.com' })
     await db.insert(schema.aiKnowledgeDocument).values({
       title: '手册',
       fileName: 'manual.md',
@@ -479,10 +503,9 @@ import { adminEmailsSchema, isAdminEmail } from '../../src/config/admin-emails.j
 
 describe('adminEmailsSchema', () => {
   it('按逗号拆分、去空白、转小写并去重', () => {
-    expect(adminEmailsSchema.parse(' Admin@Example.com , , admin@example.com, second@example.com ')).toEqual([
-      'admin@example.com',
-      'second@example.com',
-    ])
+    expect(
+      adminEmailsSchema.parse(' Admin@Example.com , , admin@example.com, second@example.com '),
+    ).toEqual(['admin@example.com', 'second@example.com'])
   })
 
   it('未配置或空白字符串解析为空数组', () => {
@@ -522,13 +545,15 @@ describe('AdminGuard', () => {
   const guard = new AdminGuard()
 
   it('管理员放行', () => {
-    expect(guard.canActivate(contextFor({ id: 'u1', email: 'admin@example.com', isAdmin: true }))).toBe(true)
+    expect(
+      guard.canActivate(contextFor({ id: 'u1', email: 'admin@example.com', isAdmin: true })),
+    ).toBe(true)
   })
 
   it('非管理员抛出 403 Forbidden', () => {
-    expect(() => guard.canActivate(contextFor({ id: 'u2', email: 'u@example.com', isAdmin: false }))).toThrow(
-      BusinessException,
-    )
+    expect(() =>
+      guard.canActivate(contextFor({ id: 'u2', email: 'u@example.com', isAdmin: false })),
+    ).toThrow(BusinessException)
     try {
       guard.canActivate(contextFor({ id: 'u2', email: 'u@example.com', isAdmin: false }))
     } catch (error) {
@@ -568,6 +593,7 @@ Expected: FAIL，缺少 `admin-emails.ts`、`admin.guard.ts` 且 `UserProfileDto
 5. `MeService` 构造函数注入 `ConfigService`，`toProfileDto` 增加 `isAdmin`；确认 `MeModule` 无需改动（`ConfigModule` 为 `@Global`）。
 6. 同步环境变量模板与文档：
    - `.env.example` 末尾追加：
+
      ```dotenv
      GOOGLE_GENERATIVE_AI_API_KEY=
      AI_MODEL=gemini-3.6-flash
@@ -624,9 +650,27 @@ git commit -m "feat(server): 新增 AI 环境变量配置与管理员身份识�
 ```ts
 it('按 dueFrom / dueTo 闭区间过滤任务并排除无截止时间任务', async () => {
   await db.insert(schema.task).values([
-    { userId: 'u1', title: '范围内', status: 'todo', priority: 'medium', dueAt: new Date('2026-12-30T10:00:00.000Z') },
-    { userId: 'u1', title: '边界', status: 'todo', priority: 'medium', dueAt: new Date('2027-01-04T00:00:00.000Z') },
-    { userId: 'u1', title: '范围外', status: 'todo', priority: 'medium', dueAt: new Date('2027-01-05T00:00:00.000Z') },
+    {
+      userId: 'u1',
+      title: '范围内',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: new Date('2026-12-30T10:00:00.000Z'),
+    },
+    {
+      userId: 'u1',
+      title: '边界',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: new Date('2027-01-04T00:00:00.000Z'),
+    },
+    {
+      userId: 'u1',
+      title: '范围外',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: new Date('2027-01-05T00:00:00.000Z'),
+    },
     { userId: 'u1', title: '无截止', status: 'todo', priority: 'medium', dueAt: null },
   ])
   const result = await service.list('u1', {
@@ -650,6 +694,7 @@ Expected: FAIL，缓存键对 `dueFrom`/`dueTo` 变体未产生不同 key，且�
 - [ ] **Step 3: 实现时间范围过滤与缓存键**
 
 1. `packages/shared/src/schemas/task.ts` 的 `taskListQuerySchema` 增加：
+
    ```ts
    dueFrom: z.iso.datetime({ offset: true }).optional(),
    dueTo: z.iso.datetime({ offset: true }).optional(),

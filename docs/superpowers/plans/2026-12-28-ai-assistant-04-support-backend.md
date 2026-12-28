@@ -124,7 +124,10 @@ it('startSupportChat 将 AbortSignal 传给 streamText', async () => {
   knowledgeMock.retrieveContext.mockResolvedValue({ chunks: [], hasKnowledgeBase: false })
   mockStream('ok')
   const controller = new AbortController()
-  await createService().startSupportChat({ message: 'hi', history: [] }, { signal: controller.signal })
+  await createService().startSupportChat(
+    { message: 'hi', history: [] },
+    { signal: controller.signal },
+  )
   expect(streamTextMock.mock.calls[0]?.[0].abortSignal).toBe(controller.signal)
 })
 ```

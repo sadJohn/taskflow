@@ -129,7 +129,7 @@ export function useAssistantChat(options: UseAssistantChatOptions): UseAssistant
   - `shouldSubmitOnKeyDown`：`key === 'Enter' && !shiftKey && !isComposing` 返回 `true`，其余 `false`。
   - `formatConversationTime`：差值 <60 秒返回 `Intl.RelativeTimeFormat(locale ?? 'zh-CN', { numeric: 'auto' }).format(0, 'second')`；否则按分钟/小时/天取整格式化（<60 分钟按分钟、<24 小时按小时、否则按天，负数表示过去时间）。
   - `parseAiConversationSearch`：`search.c` 为非空字符串时返回 `{ c: value.trim() }`，否则返回 `{}`。
-  - `createAssistantTransport`：`api: \`${env.apiBaseUrl}/api/ai/chat\``、`credentials: 'include'`、`headers: () => ({ 'Accept-Language': getCurrentLanguage() })`、自定义 `fetch` 在 `!response.ok` 时解析 JSON 并 `throw createApiErrorFromResponse(response.status, body, response.headers.get('x-request-id') ?? undefined)`；`prepareSendMessagesRequest: ({ messages }) => ({ body: buildChatRequestPayload({ messages, conversationId: getConversationId(), timezone: resolveBrowserTimezone() }) })`。
+  - `createAssistantTransport`：`api: \`${env.apiBaseUrl}/api/ai/chat\``、`credentials: 'include'`、`headers: () => ({ 'Accept-Language': getCurrentLanguage() })`、自定义 `fetch`在`!response.ok`时解析 JSON 并`throw createApiErrorFromResponse(response.status, body, response.headers.get('x-request-id') ?? undefined)`；`prepareSendMessagesRequest: ({ messages }) => ({ body: buildChatRequestPayload({ messages, conversationId: getConversationId(), timezone: resolveBrowserTimezone() }) })`。
   - `useAssistantChat`：`conversationIdRef` 每次渲染同步；`onResponse` 读取 `response.headers.get(AI_CONVERSATION_ID_HEADER)`，非空且与当前不同则调用 `onConversationIdChange`；`onFinish` 用 `listMessages(id)` 校准 `setMessages(mapAiMessagesToUIMessages(items))` 并调用 `onConversationsChange?.()`；`onError` 调用 `options.onError` 并在已有会话 ID 时尝试校准；`stop` 直接调用 SDK `stop()`，由 `onFinish`/状态回归后的校准兜底；`reset` 清空 `messages`。
 - i18n Key 固定集合（`zh-CN` / `en-US` 同步）：`nav.ai`；`ai.title`、`ai.description`、`ai.newConversation`、`ai.conversations`、`ai.conversationTitle`（`AI 助手 · {{title}}`）、`ai.emptyConversations`、`ai.deleteTitle`、`ai.deleteDescription`、`ai.deleteConfirm`、`ai.deleteSuccess`、`ai.mobileSelectPlaceholder`、`ai.empty.title`、`ai.empty.description`、`ai.empty.examples.dueThisWeek`、`ai.empty.examples.activeProjects`、`ai.empty.examples.taskOverview`、`ai.empty.examples.howToUse`、`ai.input.placeholder`、`ai.input.hint`、`ai.input.send`、`ai.input.stop`、`ai.message.assistant`、`ai.message.thinking`、`ai.message.tool.list_projects`、`ai.message.tool.get_project`、`ai.message.tool.list_tasks`、`ai.message.tool.get_task`、`ai.message.tool.unknown`、`ai.message.tool.loading`、`ai.message.tool.done`、`ai.message.tool.error`、`ai.message.error`、`ai.error.unavailable`、`ai.error.unavailableHint`、`ai.error.conversationNotFound`、`ai.error.requestFailed`、`ai.messages.loading`、`ai.messages.loadError`、`ai.messages.retry`、`ai.scrollToBottom`。copy 示例：`ai.empty.title` = 「有什么可以帮你？」/「How can I help?」；`ai.input.hint` = 「Enter 发送，Shift + Enter 换行 · AI 可能出错，请核对重要信息」。
 
@@ -167,12 +167,22 @@ function userMessage(text: string): UIMessage {
 
 describe('AI 聊天纯函数', () => {
   it('请求体裁剪只保留最新用户文本、会话 ID 与时区', () => {
-    const messages = [userMessage('第一句'), { ...userMessage('第二句'), parts: [
-      { type: 'text', text: ' 第二句 ' },
-      { type: 'text', text: '补充' },
-    ] as UIMessage['parts'] }]
-    expect(buildChatRequestPayload({ messages, conversationId: 'c1', timezone: 'Asia/Shanghai' })).toEqual({
-      message: '第二句 补充', conversationId: 'c1', timezone: 'Asia/Shanghai',
+    const messages = [
+      userMessage('第一句'),
+      {
+        ...userMessage('第二句'),
+        parts: [
+          { type: 'text', text: ' 第二句 ' },
+          { type: 'text', text: '补充' },
+        ] as UIMessage['parts'],
+      },
+    ]
+    expect(
+      buildChatRequestPayload({ messages, conversationId: 'c1', timezone: 'Asia/Shanghai' }),
+    ).toEqual({
+      message: '第二句 补充',
+      conversationId: 'c1',
+      timezone: 'Asia/Shanghai',
     })
     expect(buildChatRequestPayload({ messages, conversationId: null, timezone: '' })).toEqual({
       message: '第二句 补充',
@@ -182,16 +192,22 @@ describe('AI 聊天纯函数', () => {
 
   it('工具 parts 状态映射覆盖静态/动态工具与错误状态', () => {
     expect(getToolPartView({ type: 'tool-list_tasks', state: 'input-streaming' })).toEqual({
-      toolName: 'list_tasks', status: 'loading',
+      toolName: 'list_tasks',
+      status: 'loading',
     })
     expect(getToolPartView({ type: 'tool-list_tasks', state: 'output-available' })).toEqual({
-      toolName: 'list_tasks', status: 'done',
+      toolName: 'list_tasks',
+      status: 'done',
     })
     expect(getToolPartView({ type: 'tool-get_task', state: 'output-error' })).toEqual({
-      toolName: 'get_task', status: 'error',
+      toolName: 'get_task',
+      status: 'error',
     })
-    expect(getToolPartView({ type: 'dynamic-tool', toolName: 'get_project', state: 'input-available' })).toEqual({
-      toolName: 'get_project', status: 'loading',
+    expect(
+      getToolPartView({ type: 'dynamic-tool', toolName: 'get_project', state: 'input-available' }),
+    ).toEqual({
+      toolName: 'get_project',
+      status: 'loading',
     })
     expect(getToolPartView({ type: 'text', text: 'hi' })).toBeNull()
     expect(getToolPartView(null)).toBeNull()
@@ -204,8 +220,20 @@ describe('AI 聊天纯函数', () => {
 
   it('会话消息映射为仅含文本 parts 的 UIMessage', () => {
     const ui = mapAiMessagesToUIMessages([
-      { id: 'm1', conversationId: 'c1', role: 'user', content: '你好', createdAt: '2026-12-28T00:00:00.000Z' },
-      { id: 'm2', conversationId: 'c1', role: 'assistant', content: '你好！', createdAt: '2026-12-28T00:00:01.000Z' },
+      {
+        id: 'm1',
+        conversationId: 'c1',
+        role: 'user',
+        content: '你好',
+        createdAt: '2026-12-28T00:00:00.000Z',
+      },
+      {
+        id: 'm2',
+        conversationId: 'c1',
+        role: 'assistant',
+        content: '你好！',
+        createdAt: '2026-12-28T00:00:01.000Z',
+      },
     ])
     expect(ui).toEqual([
       { id: 'm1', role: 'user', parts: [{ type: 'text', text: '你好' }] },
@@ -214,8 +242,14 @@ describe('AI 聊天纯函数', () => {
   })
 
   it('识别 AI 不可用错误并处理键盘发送规则', () => {
-    expect(isAiUnavailableError(new ApiError({ code: 'AI_UNAVAILABLE', message: '不可用', status: 503 }))).toBe(true)
-    expect(isAiUnavailableError(new ApiError({ code: 'NOT_FOUND', message: '不存在', status: 404 }))).toBe(false)
+    expect(
+      isAiUnavailableError(
+        new ApiError({ code: 'AI_UNAVAILABLE', message: '不可用', status: 503 }),
+      ),
+    ).toBe(true)
+    expect(
+      isAiUnavailableError(new ApiError({ code: 'NOT_FOUND', message: '不存在', status: 404 })),
+    ).toBe(false)
     expect(isAiUnavailableError(new Error('network'))).toBe(false)
     expect(shouldSubmitOnKeyDown({ key: 'Enter', shiftKey: false, isComposing: false })).toBe(true)
     expect(shouldSubmitOnKeyDown({ key: 'Enter', shiftKey: true, isComposing: false })).toBe(false)
@@ -290,8 +324,8 @@ git commit -m "feat(web): 搭建 AI 聊天传输层、查询 hooks 与文案"
 // chat-message.tsx
 interface ChatMessageProps {
   message: UIMessage
-  isStreaming?: boolean        // 助手气泡末尾显示闪烁光标
-  showToolParts?: boolean      // 默认 true；游客客服传 false
+  isStreaming?: boolean // 助手气泡末尾显示闪烁光标
+  showToolParts?: boolean // 默认 true；游客客服传 false
 }
 export function ChatMessage(props: ChatMessageProps): ReactNode
 

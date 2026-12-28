@@ -109,10 +109,7 @@ export function formatFileSize(bytes: number): string
 ```ts
 import { AI_KNOWLEDGE_MAX_BYTES } from '@repo/shared'
 import { describe, expect, it } from 'vitest'
-import {
-  formatFileSize,
-  validateKnowledgeFile,
-} from '@/features/ai/knowledge-file'
+import { formatFileSize, validateKnowledgeFile } from '@/features/ai/knowledge-file'
 
 describe('knowledge-file', () => {
   it('校验扩展名白名单与 5MB 大小上限', () => {
@@ -146,12 +143,24 @@ import { shouldPollKnowledgeDocuments } from '@/features/ai/ai-hooks'
 
 it('存在 pending/processing 文档时轮询，否则停止', () => {
   const base = {
-    id: 'd1', title: '手册', fileName: 'a.md', mimeType: 'text/markdown', sizeBytes: 10,
-    errorMessage: null, chunkCount: 1, createdAt: '2026-12-28T00:00:00.000Z', updatedAt: '2026-12-28T00:00:00.000Z',
+    id: 'd1',
+    title: '手册',
+    fileName: 'a.md',
+    mimeType: 'text/markdown',
+    sizeBytes: 10,
+    errorMessage: null,
+    chunkCount: 1,
+    createdAt: '2026-12-28T00:00:00.000Z',
+    updatedAt: '2026-12-28T00:00:00.000Z',
   }
   expect(shouldPollKnowledgeDocuments(undefined)).toBe(false)
   expect(shouldPollKnowledgeDocuments([])).toBe(false)
-  expect(shouldPollKnowledgeDocuments([{ ...base, status: 'ready' }, { ...base, id: 'd2', status: 'failed' }])).toBe(false)
+  expect(
+    shouldPollKnowledgeDocuments([
+      { ...base, status: 'ready' },
+      { ...base, id: 'd2', status: 'failed' },
+    ]),
+  ).toBe(false)
   expect(shouldPollKnowledgeDocuments([{ ...base, status: 'pending' }])).toBe(true)
   expect(shouldPollKnowledgeDocuments([{ ...base, status: 'processing' }])).toBe(true)
 })
@@ -267,6 +276,7 @@ export const Route = createFileRoute('/_auth/admin/knowledge')({
 
 - 页面固定结构：标题 `admin.knowledge.title` + 说明 `admin.knowledge.description`（`space-y-1`，与现有任务/项目页标题区一致），下方 `space-y-6` 依次渲染 `<KnowledgeUploadCard />` 与 `<KnowledgeDocumentList page={page} onPageChange={setPage} />`；`page` 为 `useState(1)`；内容宽度沿用 `AppShell` 的 `max-w-5xl`。
 - `UserMenu`：`user` prop 类型改为 `Pick<UserProfileDto, 'name' | 'email' | 'imageUrl' | 'isAdmin'>`；在分隔线后、设置项之前，当 `user.isAdmin` 为 true 时渲染：
+
   ```tsx
   <DropdownMenuItem asChild>
     <Link to="/admin/knowledge">
@@ -275,6 +285,7 @@ export const Route = createFileRoute('/_auth/admin/knowledge')({
     </Link>
   </DropdownMenuItem>
   ```
+
   `AppHeader` 已将完整 `UserProfileDto`（含 `isAdmin`）传入 `UserMenu`，无需改动。
 
 - [ ] **Step 1: 实现路由页面与管理员菜单项**

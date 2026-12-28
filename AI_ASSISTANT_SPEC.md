@@ -28,11 +28,11 @@
 
 ### 1.1 三类用户场景
 
-| 场景 | 用户 | 能力 |
-| --- | --- | --- |
-| AI 助手 | 已登录用户 | 多会话持久化聊天；只读工具查询自己的项目/任务；结合站点知识库回答产品使用问题 |
-| 智能客服 | 未登录游客 | 单次页面内多轮对话（不落库）；仅基于站点知识库作答，不访问任何用户私有数据 |
-| 知识库管理 | 管理员 | 上传站点说明/FAQ 文档、查看索引状态、重新索引、删除文档 |
+| 场景       | 用户       | 能力                                                                          |
+| ---------- | ---------- | ----------------------------------------------------------------------------- |
+| AI 助手    | 已登录用户 | 多会话持久化聊天；只读工具查询自己的项目/任务；结合站点知识库回答产品使用问题 |
+| 智能客服   | 未登录游客 | 单次页面内多轮对话（不落库）；仅基于站点知识库作答，不访问任何用户私有数据    |
+| 知识库管理 | 管理员     | 上传站点说明/FAQ 文档、查看索引状态、重新索引、删除文档                       |
 
 ### 1.2 明确边界
 
@@ -47,15 +47,15 @@
 
 ### 2.1 依赖（按需引入）
 
-| 位置 | 依赖 | 用途 |
-| --- | --- | --- |
-| `apps/server` | `ai` | Vercel AI SDK 核心：`streamText`、工具调用、`embedMany`、流式输出 |
-| `apps/server` | `@ai-sdk/google` | Google Gemini 对话模型与 Embedding 模型 Provider |
-| `apps/server` | `unpdf` | 解析上传的 PDF 文本 |
-| `apps/server` | `mammoth` | 解析上传的 DOCX 文本 |
-| `apps/server` | `@langchain/textsplitters`（+ `@langchain/core`） | 文档分片：`RecursiveCharacterTextSplitter` / `MarkdownTextSplitter` |
-| `apps/web` | `ai` + `@ai-sdk/react` | `useChat` + `DefaultChatTransport` 管理流式对话、消息 parts、停止生成与错误处理 |
-| `apps/web` | `streamdown` | 流式 Markdown 渲染（处理未闭合语法） |
+| 位置          | 依赖                                              | 用途                                                                            |
+| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `apps/server` | `ai`                                              | Vercel AI SDK 核心：`streamText`、工具调用、`embedMany`、流式输出               |
+| `apps/server` | `@ai-sdk/google`                                  | Google Gemini 对话模型与 Embedding 模型 Provider                                |
+| `apps/server` | `unpdf`                                           | 解析上传的 PDF 文本                                                             |
+| `apps/server` | `mammoth`                                         | 解析上传的 DOCX 文本                                                            |
+| `apps/server` | `@langchain/textsplitters`（+ `@langchain/core`） | 文档分片：`RecursiveCharacterTextSplitter` / `MarkdownTextSplitter`             |
+| `apps/web`    | `ai` + `@ai-sdk/react`                            | `useChat` + `DefaultChatTransport` 管理流式对话、消息 parts、停止生成与错误处理 |
+| `apps/web`    | `streamdown`                                      | 流式 Markdown 渲染（处理未闭合语法）                                            |
 
 前后端统一使用 AI SDK 的 UI Message Stream 协议（见 4.3）：服务端输出 `streamText` 的 UI 消息流，前端直接由 `useChat` 消费，不自定义流事件格式。
 
@@ -77,57 +77,58 @@
 
 ### 3.1 `ai_conversation`
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | `text` PK，默认 `uuidv7()` | 会话 ID |
-| `user_id` | `text` FK → `user.id`，`onDelete: cascade` | 归属用户 |
-| `title` | `text` not null | 会话标题，创建时由首条用户消息截断生成（最多 40 字符） |
-| `created_at` / `updated_at` | `timestamptz` | 时间戳；追加消息时更新 `updated_at` |
+| 字段                        | 类型                                       | 说明                                                   |
+| --------------------------- | ------------------------------------------ | ------------------------------------------------------ |
+| `id`                        | `text` PK，默认 `uuidv7()`                 | 会话 ID                                                |
+| `user_id`                   | `text` FK → `user.id`，`onDelete: cascade` | 归属用户                                               |
+| `title`                     | `text` not null                            | 会话标题，创建时由首条用户消息截断生成（最多 40 字符） |
+| `created_at` / `updated_at` | `timestamptz`                              | 时间戳；追加消息时更新 `updated_at`                    |
 
 索引：`(user_id, updated_at)` 支撑侧边栏按最近更新排序；`(user_id, id)` 辅助归属校验。
 
 ### 3.2 `ai_message`
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | `text` PK，默认 `uuidv7()` | 消息 ID |
-| `conversation_id` | `text` FK → `ai_conversation.id`，`onDelete: cascade` | 所属会话 |
-| `role` | 枚举 `user` / `assistant` | 消息角色 |
-| `content` | `text` not null | 消息文本（仅存最终文本，不存工具调用中间过程） |
-| `created_at` | `timestamptz` | 创建时间 |
+| 字段              | 类型                                                  | 说明                                           |
+| ----------------- | ----------------------------------------------------- | ---------------------------------------------- |
+| `id`              | `text` PK，默认 `uuidv7()`                            | 消息 ID                                        |
+| `conversation_id` | `text` FK → `ai_conversation.id`，`onDelete: cascade` | 所属会话                                       |
+| `role`            | 枚举 `user` / `assistant`                             | 消息角色                                       |
+| `content`         | `text` not null                                       | 消息文本（仅存最终文本，不存工具调用中间过程） |
+| `created_at`      | `timestamptz`                                         | 创建时间                                       |
 
 索引：`(conversation_id, created_at, id)` 支撑按时间顺序加载历史消息。
 
 ### 3.3 `ai_knowledge_document`
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | `text` PK，默认 `uuidv7()` | 文档 ID |
-| `title` | `text` not null | 展示标题，默认取文件名（可传参覆盖） |
-| `file_name` | `text` not null | 原始文件名 |
-| `mime_type` | `text` not null | 上传 MIME 类型 |
-| `size_bytes` | `integer` not null | 上传字节数 |
-| `source_text` | `text` not null | 提取后的纯文本，用于分块、Embedding 与重新索引 |
-| `status` | 枚举 `pending` / `processing` / `ready` / `failed` | 索引状态 |
-| `error_message` | `text` nullable | 失败原因摘要 |
-| `chunk_count` | `integer` not null default 0 | 已生成分块数 |
-| `created_by` | `text` FK → `user.id`，`onDelete: set null`，nullable | 上传管理员（管理员注销不删除站点知识） |
-| `created_at` / `updated_at` | `timestamptz` | 时间戳 |
+| 字段                        | 类型                                                  | 说明                                           |
+| --------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
+| `id`                        | `text` PK，默认 `uuidv7()`                            | 文档 ID                                        |
+| `title`                     | `text` not null                                       | 展示标题，默认取文件名（可传参覆盖）           |
+| `file_name`                 | `text` not null                                       | 原始文件名                                     |
+| `mime_type`                 | `text` not null                                       | 上传 MIME 类型                                 |
+| `size_bytes`                | `integer` not null                                    | 上传字节数                                     |
+| `source_text`               | `text` not null                                       | 提取后的纯文本，用于分块、Embedding 与重新索引 |
+| `status`                    | 枚举 `pending` / `processing` / `ready` / `failed`    | 索引状态                                       |
+| `error_message`             | `text` nullable                                       | 失败原因摘要                                   |
+| `chunk_count`               | `integer` not null default 0                          | 已生成分块数                                   |
+| `created_by`                | `text` FK → `user.id`，`onDelete: set null`，nullable | 上传管理员（管理员注销不删除站点知识）         |
+| `created_at` / `updated_at` | `timestamptz`                                         | 时间戳                                         |
 
 索引：`status`、`updated_at`。数据库层校验 `title` / `file_name` 非空白、`size_bytes > 0`。
 
 ### 3.4 `ai_knowledge_chunk`
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | `text` PK，默认 `uuidv7()` | 分块 ID |
-| `document_id` | `text` FK → `ai_knowledge_document.id`，`onDelete: cascade` | 所属文档 |
-| `chunk_index` | `integer` not null | 分块序号，从 0 开始 |
-| `content` | `text` not null | 分块文本 |
-| `embedding` | `vector(1536)` not null | pgvector 向量，维度由 `AI_EMBEDDING_DIMENSIONS` 常量统一约束 |
-| `created_at` | `timestamptz` | 创建时间 |
+| 字段          | 类型                                                        | 说明                                                         |
+| ------------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| `id`          | `text` PK，默认 `uuidv7()`                                  | 分块 ID                                                      |
+| `document_id` | `text` FK → `ai_knowledge_document.id`，`onDelete: cascade` | 所属文档                                                     |
+| `chunk_index` | `integer` not null                                          | 分块序号，从 0 开始                                          |
+| `content`     | `text` not null                                             | 分块文本                                                     |
+| `embedding`   | `vector(1536)` not null                                     | pgvector 向量，维度由 `AI_EMBEDDING_DIMENSIONS` 常量统一约束 |
+| `created_at`  | `timestamptz`                                               | 创建时间                                                     |
 
 约束与索引：
+
 - 唯一约束 `(document_id, chunk_index)`。
 - 向量索引：HNSW，`vector_cosine_ops`（余弦距离），支撑 Top-K 相似度检索。
 - 迁移前置：`CREATE EXTENSION IF NOT EXISTS vector;`。
@@ -162,27 +163,27 @@ apps/server/src/modules/ai/
 
 #### 登录用户（需 `AuthGuard`）
 
-| 方法与路径 | 说明 |
-| --- | --- |
-| `POST /api/ai/chat` | 流式对话。请求体经 `prepareSendMessagesRequest` 裁剪为 `{ message: string, conversationId?: string, timezone?: string }`（Zod `aiChatRequestSchema` 校验）；未传 `conversationId` 时自动创建会话，响应头 `X-Conversation-Id` 返回会话 ID；响应体为 AI SDK UI Message Stream |
-| `GET /api/ai/conversations` | 分页查询会话列表（`page` / `pageSize`），按 `updated_at` 倒序 |
-| `GET /api/ai/conversations/:id/messages` | 加载指定会话的全部消息（按时间升序，`{ items: AiMessageDto[] }`） |
-| `DELETE /api/ai/conversations/:id` | 删除自己的会话（级联删除消息）；不存在或非本人返回 404 |
+| 方法与路径                               | 说明                                                                                                                                                                                                                                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/ai/chat`                      | 流式对话。请求体经 `prepareSendMessagesRequest` 裁剪为 `{ message: string, conversationId?: string, timezone?: string }`（Zod `aiChatRequestSchema` 校验）；未传 `conversationId` 时自动创建会话，响应头 `X-Conversation-Id` 返回会话 ID；响应体为 AI SDK UI Message Stream |
+| `GET /api/ai/conversations`              | 分页查询会话列表（`page` / `pageSize`），按 `updated_at` 倒序                                                                                                                                                                                                               |
+| `GET /api/ai/conversations/:id/messages` | 加载指定会话的全部消息（按时间升序，`{ items: AiMessageDto[] }`）                                                                                                                                                                                                           |
+| `DELETE /api/ai/conversations/:id`       | 删除自己的会话（级联删除消息）；不存在或非本人返回 404                                                                                                                                                                                                                      |
 
 #### 游客（公开，无需登录）
 
-| 方法与路径 | 说明 |
-| --- | --- |
+| 方法与路径                  | 说明                                                                                                                                                                                                                                                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /api/ai/support/chat` | 游客客服流式对话。请求体经 `prepareSendMessagesRequest` 裁剪为 `{ message: string, history: Array<{ role: 'user' \| 'assistant', content: string }>, timezone?: string }`（Zod `aiSupportChatRequestSchema`），历史最多保留最近 10 条并校验角色；仅注入知识库上下文，不注册任何工具，响应同为 UI Message Stream |
 
 #### 管理员（需 `AuthGuard` + `AdminGuard`）
 
-| 方法与路径 | 说明 |
-| --- | --- |
-| `GET /api/ai/admin/documents` | 分页查询知识文档列表及索引状态 |
+| 方法与路径                                      | 说明                                                                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/ai/admin/documents`                   | 分页查询知识文档列表及索引状态                                                                                             |
 | `POST /api/ai/admin/documents?fileName=&title=` | 上传文档：请求体为文件原始字节流，`fileName` 必填、`title` 可选；服务端按扩展名解析文本、写入 `pending` 文档并入队索引任务 |
-| `POST /api/ai/admin/documents/:id/reindex` | 清空旧分块并重新入队索引（更换 Embedding 模型后使用） |
-| `DELETE /api/ai/admin/documents/:id` | 删除文档（级联删除分块） |
+| `POST /api/ai/admin/documents/:id/reindex`      | 清空旧分块并重新入队索引（更换 Embedding 模型后使用）                                                                      |
+| `DELETE /api/ai/admin/documents/:id`            | 删除文档（级联删除分块）                                                                                                   |
 
 ### 4.3 流式协议（AI SDK UI Message Stream）
 
@@ -190,7 +191,6 @@ apps/server/src/modules/ai/
 - 流内包含文本 parts 与工具调用 parts（`tool-*`）：前端 `useChat` 的 `message.parts` 可直接渲染文本、工具调用状态（如「正在查询任务…」）与结果摘要，无需自行维护事件解析状态机。
 - 客户端错误：非 2xx 响应按标准 `ApiResponse` JSON 解析（例如 `503 AI_UNAVAILABLE`、`404` 会话不存在、校验错误）；流中途模型异常由 AI SDK 流内错误表示，前端通过 `useChat` 的 `onError` 提示并保留已生成内容。
 - 服务端流程：
-
   1. 校验参数、登录态、会话归属与 AI 配置（可失败点全部在写出响应头之前，保证错误响应仍是标准 JSON）。
   2. 校验请求体 `message`（非空、长度上限）；保存用户消息（登录用户）；加载最近 20 条数据库历史消息作为模型上下文；标题为空时按首条消息生成。
   3. 根据最新提问做知识库检索（见第 5 节），拼装系统提示词（身份、当前日期时间与时区、工具使用规范、知识库上下文、防提示注入约束）。
@@ -205,12 +205,12 @@ apps/server/src/modules/ai/
 
 工具在每次请求时通过 `createAssistantTools(userId)` 绑定当前用户，全部复用现有 Service 并返回裁剪后的结构（裁剪长文本、限制条数），避免上下文过大：
 
-| 工具 | 入参（Zod） | 复用服务与返回 |
-| --- | --- | --- |
-| `list_projects` | `status?`、`limit?`（1–50，默认 20） | `ProjectService.list`：项目 id、名称、描述、状态、角色、更新时间 |
-| `get_project` | `projectId` | `ProjectService.get` + `listMembers`：项目详情与成员（姓名、邮箱、角色）；无权限/不存在时返回 `{ found: false }` 供模型自然回复 |
-| `list_tasks` | `status?`、`priority?`、`projectId?`、`q?`、`dueFrom?`、`dueTo?`、`limit?`（1–50，默认 20） | `TaskService.list`：返回 `total` 与任务列表（id、标题、状态、优先级、截止时间、所属项目、负责人、描述摘要） |
-| `get_task` | `taskId` | `TaskService.get`：任务详情；无权限/不存在时返回 `{ found: false }` |
+| 工具            | 入参（Zod）                                                                                 | 复用服务与返回                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `list_projects` | `status?`、`limit?`（1–50，默认 20）                                                        | `ProjectService.list`：项目 id、名称、描述、状态、角色、更新时间                                                                |
+| `get_project`   | `projectId`                                                                                 | `ProjectService.get` + `listMembers`：项目详情与成员（姓名、邮箱、角色）；无权限/不存在时返回 `{ found: false }` 供模型自然回复 |
+| `list_tasks`    | `status?`、`priority?`、`projectId?`、`q?`、`dueFrom?`、`dueTo?`、`limit?`（1–50，默认 20） | `TaskService.list`：返回 `total` 与任务列表（id、标题、状态、优先级、截止时间、所属项目、负责人、描述摘要）                     |
+| `get_task`      | `taskId`                                                                                    | `TaskService.get`：任务详情；无权限/不存在时返回 `{ found: false }`                                                             |
 
 `TaskListQuery` 与 `TaskRepository` 增量支持 `dueFrom` / `dueTo`（ISO 时间，`dueAt >= dueFrom`、`dueAt <= dueTo`），供工具筛选时间范围，同时不影响现有前端调用。
 
@@ -271,11 +271,11 @@ apps/server/src/modules/ai/
 
 ### 7.1 页面与入口
 
-| 路由 | 权限 | 说明 |
-| --- | --- | --- |
+| 路由                                | 权限              | 说明                                             |
+| ----------------------------------- | ----------------- | ------------------------------------------------ |
 | `/ai`（支持 `?c=<conversationId>`） | 需登录（`_auth`） | AI 助手：双栏卡片（左侧会话列表 + 右侧聊天面板） |
-| `/support` | 公开 | 游客智能客服：居中单栏聊天卡片，无会话列表 |
-| `/admin/knowledge` | 需登录且为管理员 | 知识库管理：上传卡片 + 文档列表表格 |
+| `/support`                          | 公开              | 游客智能客服：居中单栏聊天卡片，无会话列表       |
+| `/admin/knowledge`                  | 需登录且为管理员  | 知识库管理：上传卡片 + 文档列表表格              |
 
 入口：
 
@@ -414,12 +414,12 @@ apps/web/src/features/ai/
 
 ## 8. 环境变量与配置
 
-| 变量 | 必填 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | 设为空时禁用 AI | 无 | Google AI Studio API Key，`@ai-sdk/google` 默认读取该变量；启动时由 Zod 校验读取 |
-| `AI_MODEL` | 否 | `gemini-3.6-flash` | 对话模型 |
-| `AI_EMBEDDING_MODEL` | 否 | `gemini-embedding-2` | 知识库向量模型；未配置 Key 时 RAG 不可用 |
-| `ADMIN_EMAILS` | 否 | 空 | 管理员邮箱白名单，逗号分隔；为空时无管理员 |
+| 变量                           | 必填            | 默认值               | 说明                                                                             |
+| ------------------------------ | --------------- | -------------------- | -------------------------------------------------------------------------------- |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | 设为空时禁用 AI | 无                   | Google AI Studio API Key，`@ai-sdk/google` 默认读取该变量；启动时由 Zod 校验读取 |
+| `AI_MODEL`                     | 否              | `gemini-3.6-flash`   | 对话模型                                                                         |
+| `AI_EMBEDDING_MODEL`           | 否              | `gemini-embedding-2` | 知识库向量模型；未配置 Key 时 RAG 不可用                                         |
+| `ADMIN_EMAILS`                 | 否              | 空                   | 管理员邮箱白名单，逗号分隔；为空时无管理员                                       |
 
 - 校验规则：`ADMIN_EMAILS` 逐项校验邮箱格式；AI 相关变量全部可选，不阻断未配置时的应用启动。
 - 同步更新：`.env.example`、`.env.production.example`、`docker-compose.prod.yml` 的 `server` 环境变量透传，以及部署文档中的变量说明。

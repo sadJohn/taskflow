@@ -75,10 +75,10 @@ export class AiModelService {
   constructor(private readonly config: ConfigService)
   isChatAvailable(): boolean
   isEmbeddingAvailable(): boolean
-  requireChatModel(): LanguageModel       // 不可用抛 BusinessException(ErrorCode.AiUnavailable)
+  requireChatModel(): LanguageModel // 不可用抛 BusinessException(ErrorCode.AiUnavailable)
   requireEmbeddingModel(): EmbeddingModel // 不可用抛 BusinessException(ErrorCode.AiEmbeddingUnavailable)
   embedDocuments(texts: string[]): Promise<number[][]> // taskType: 'RETRIEVAL_DOCUMENT'，outputDimensionality: 1536
-  embedQuery(text: string): Promise<number[]>          // taskType: 'RETRIEVAL_QUERY'，outputDimensionality: 1536
+  embedQuery(text: string): Promise<number[]> // taskType: 'RETRIEVAL_QUERY'，outputDimensionality: 1536
 }
 
 // apps/server/src/modules/ai/ai-model.module.ts
@@ -152,7 +152,10 @@ describe('AiModelService', () => {
       expect.objectContaining({ code: 'AI_UNAVAILABLE', messageKey: 'ai.error.unavailable' }),
     )
     expect(() => service.requireEmbeddingModel()).toThrowError(
-      expect.objectContaining({ code: 'AI_EMBEDDING_UNAVAILABLE', messageKey: 'ai.error.embedding_unavailable' }),
+      expect.objectContaining({
+        code: 'AI_EMBEDDING_UNAVAILABLE',
+        messageKey: 'ai.error.embedding_unavailable',
+      }),
     )
     expect(createGoogleMock).not.toHaveBeenCalled()
   })
@@ -376,22 +379,46 @@ import {
 } from '../../../src/modules/ai/ai-tools.js'
 
 const projectDto = {
-  id: 'p1', name: '项目一', description: 'd'.repeat(300), status: 'active' as const,
-  ownerId: 'u1', role: 'owner' as const, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-02T00:00:00.000Z',
+  id: 'p1',
+  name: '项目一',
+  description: 'd'.repeat(300),
+  status: 'active' as const,
+  ownerId: 'u1',
+  role: 'owner' as const,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-02T00:00:00.000Z',
 }
 const taskDto = {
-  id: 't1', userId: 'u1', title: '任务一', description: 'x'.repeat(400), status: 'todo' as const,
-  priority: 'high' as const, dueAt: null, projectId: null, assigneeId: null,
-  createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-02T00:00:00.000Z',
+  id: 't1',
+  userId: 'u1',
+  title: '任务一',
+  description: 'x'.repeat(400),
+  status: 'todo' as const,
+  priority: 'high' as const,
+  dueAt: null,
+  projectId: null,
+  assigneeId: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-02T00:00:00.000Z',
 }
 
 function createDeps() {
   const projects = {
     list: vi.fn().mockResolvedValue({ items: [projectDto], total: 1, page: 1, pageSize: 20 }),
     get: vi.fn().mockResolvedValue(projectDto),
-    listMembers: vi.fn().mockResolvedValue([
-      { projectId: 'p1', userId: 'u1', email: 'u1@example.com', name: '用户一', imageUrl: null, role: 'owner', joinedAt: '2026-12-01T00:00:00.000Z' },
-    ]),
+    listMembers: vi
+      .fn()
+      .mockResolvedValue([
+        {
+          projectId: 'p1',
+          userId: 'u1',
+          email: 'u1@example.com',
+          name: '用户一',
+          imageUrl: null,
+          role: 'owner',
+          joinedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ]),
   }
   const tasks = {
     list: vi.fn().mockResolvedValue({ items: [taskDto], total: 1, page: 1, pageSize: 20 }),
@@ -419,7 +446,11 @@ describe('AI 只读工具', () => {
     const deps = createDeps()
     const result = await executeListProjects('u1', { status: 'active', limit: 5 }, deps)
     expect(deps.projects.list).toHaveBeenCalledWith('u1', {
-      page: 1, pageSize: 5, status: 'active', sortBy: 'updatedAt', sortOrder: 'desc',
+      page: 1,
+      pageSize: 5,
+      status: 'active',
+      sortBy: 'updatedAt',
+      sortOrder: 'desc',
     })
     expect(result.items[0]?.description).toBe(`${'d'.repeat(200)}…`)
   })
@@ -428,36 +459,64 @@ describe('AI 只读工具', () => {
     const deps = createDeps()
     const found = await executeGetProject('u1', { projectId: 'p1' }, deps)
     expect(found.found).toBe(true)
-    if (found.found) expect(found.members).toEqual([{ name: '用户一', email: 'u1@example.com', role: 'owner' }])
+    if (found.found)
+      expect(found.members).toEqual([{ name: '用户一', email: 'u1@example.com', role: 'owner' }])
 
-    deps.projects.get.mockRejectedValue(new BusinessException(ErrorCode.NotFound, MessageKey.ProjectNotFound))
-    await expect(executeGetProject('u2', { projectId: 'p1' }, deps)).resolves.toEqual({ found: false })
+    deps.projects.get.mockRejectedValue(
+      new BusinessException(ErrorCode.NotFound, MessageKey.ProjectNotFound),
+    )
+    await expect(executeGetProject('u2', { projectId: 'p1' }, deps)).resolves.toEqual({
+      found: false,
+    })
   })
 
   it('list_tasks 透传时间与筛选条件并裁剪描述摘要', async () => {
     const deps = createDeps()
-    const result = await executeListTasks('u1', {
-      projectId: 'p1', dueFrom: '2026-12-28T00:00:00.000Z', dueTo: '2027-01-04T00:00:00.000Z', limit: 10,
-    }, deps)
-    expect(deps.tasks.list).toHaveBeenCalledWith('u1', expect.objectContaining({
-      page: 1, pageSize: 10, projectId: 'p1',
-      dueFrom: '2026-12-28T00:00:00.000Z', dueTo: '2027-01-04T00:00:00.000Z',
-      sortBy: 'dueAt', sortOrder: 'asc',
-    }))
+    const result = await executeListTasks(
+      'u1',
+      {
+        projectId: 'p1',
+        dueFrom: '2026-12-28T00:00:00.000Z',
+        dueTo: '2027-01-04T00:00:00.000Z',
+        limit: 10,
+      },
+      deps,
+    )
+    expect(deps.tasks.list).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({
+        page: 1,
+        pageSize: 10,
+        projectId: 'p1',
+        dueFrom: '2026-12-28T00:00:00.000Z',
+        dueTo: '2027-01-04T00:00:00.000Z',
+        sortBy: 'dueAt',
+        sortOrder: 'asc',
+      }),
+    )
     expect(result.total).toBe(1)
     expect(result.items[0]?.description).toBe(`${'x'.repeat(300)}…`)
   })
 
   it('list_tasks 对无权限项目返回空结果而非抛错', async () => {
     const deps = createDeps()
-    deps.tasks.list.mockRejectedValue(new BusinessException(ErrorCode.NotFound, MessageKey.ProjectNotFound))
-    await expect(executeListTasks('u2', { projectId: 'p1' }, deps)).resolves.toEqual({ total: 0, items: [] })
+    deps.tasks.list.mockRejectedValue(
+      new BusinessException(ErrorCode.NotFound, MessageKey.ProjectNotFound),
+    )
+    await expect(executeListTasks('u2', { projectId: 'p1' }, deps)).resolves.toEqual({
+      total: 0,
+      items: [],
+    })
   })
 
   it('get_task 无权限或不存在时返回 found:false', async () => {
     const deps = createDeps()
-    await expect(executeGetTask('u1', { taskId: 't1' }, deps)).resolves.toMatchObject({ found: true })
-    deps.tasks.get.mockRejectedValue(new BusinessException(ErrorCode.NotFound, MessageKey.TaskNotFound))
+    await expect(executeGetTask('u1', { taskId: 't1' }, deps)).resolves.toMatchObject({
+      found: true,
+    })
+    deps.tasks.get.mockRejectedValue(
+      new BusinessException(ErrorCode.NotFound, MessageKey.TaskNotFound),
+    )
     await expect(executeGetTask('u2', { taskId: 't1' }, deps)).resolves.toEqual({ found: false })
   })
 })
@@ -593,35 +652,68 @@ beforeEach(() => {
 describe('AiService 会话 CRUD', () => {
   it('listConversations 映射分页 DTO', async () => {
     repositoryMock.listConversations.mockResolvedValue({
-      items: [{ id: 'c1', userId: 'u1', title: '标题', createdAt: new Date('2026-12-28T00:00:00.000Z'), updatedAt: new Date('2026-12-28T01:00:00.000Z') }],
+      items: [
+        {
+          id: 'c1',
+          userId: 'u1',
+          title: '标题',
+          createdAt: new Date('2026-12-28T00:00:00.000Z'),
+          updatedAt: new Date('2026-12-28T01:00:00.000Z'),
+        },
+      ],
       total: 1,
     })
     const result = await createService().listConversations('u1', { page: 1, pageSize: 20 })
     expect(repositoryMock.listConversations).toHaveBeenCalledWith('u1', { page: 1, pageSize: 20 })
     expect(result).toEqual({
-      items: [{ id: 'c1', title: '标题', createdAt: '2026-12-28T00:00:00.000Z', updatedAt: '2026-12-28T01:00:00.000Z' }],
-      total: 1, page: 1, pageSize: 20,
+      items: [
+        {
+          id: 'c1',
+          title: '标题',
+          createdAt: '2026-12-28T00:00:00.000Z',
+          updatedAt: '2026-12-28T01:00:00.000Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
     })
   })
 
   it('listMessages 校验归属并返回升序消息，非本人/不存在抛 404', async () => {
     repositoryMock.findConversationById.mockResolvedValue(null)
     await expect(createService().listMessages('u2', 'c1')).rejects.toMatchObject({
-      code: 'NOT_FOUND', messageKey: 'ai.error.conversation_not_found',
+      code: 'NOT_FOUND',
+      messageKey: 'ai.error.conversation_not_found',
     })
     repositoryMock.findConversationById.mockResolvedValue({ id: 'c1', userId: 'u1' })
     repositoryMock.listMessages.mockResolvedValue([
-      { id: 'm1', conversationId: 'c1', role: 'user', content: 'hi', createdAt: new Date('2026-12-28T00:00:00.000Z') },
+      {
+        id: 'm1',
+        conversationId: 'c1',
+        role: 'user',
+        content: 'hi',
+        createdAt: new Date('2026-12-28T00:00:00.000Z'),
+      },
     ])
     await expect(createService().listMessages('u1', 'c1')).resolves.toEqual({
-      items: [{ id: 'm1', conversationId: 'c1', role: 'user', content: 'hi', createdAt: '2026-12-28T00:00:00.000Z' }],
+      items: [
+        {
+          id: 'm1',
+          conversationId: 'c1',
+          role: 'user',
+          content: 'hi',
+          createdAt: '2026-12-28T00:00:00.000Z',
+        },
+      ],
     })
   })
 
   it('deleteConversation 删除失败时抛 404', async () => {
     repositoryMock.deleteConversation.mockResolvedValue(false)
     await expect(createService().deleteConversation('u2', 'c1')).rejects.toMatchObject({
-      code: 'NOT_FOUND', messageKey: 'ai.error.conversation_not_found',
+      code: 'NOT_FOUND',
+      messageKey: 'ai.error.conversation_not_found',
     })
     repositoryMock.deleteConversation.mockResolvedValue(true)
     await expect(createService().deleteConversation('u1', 'c1')).resolves.toBeNull()
@@ -641,7 +733,9 @@ const user = { id: 'u1', email: 'u1@example.com', isAdmin: false }
 
 describe('AiController 会话接口', () => {
   it('将会话列表查询参数与当前用户传给服务', async () => {
-    const service = { listConversations: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }) }
+    const service = {
+      listConversations: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    }
     const controller = new AiController(service as unknown as AiService)
     await controller.listConversations(user, { page: 1, pageSize: 20 })
     expect(service.listConversations).toHaveBeenCalledWith('u1', { page: 1, pageSize: 20 })
@@ -714,9 +808,12 @@ git commit -m "feat(ai): 新增 AI 会话与消息管理接口"
 ```ts
 // apps/server/src/modules/ai/ai-stream.ts
 export function createRequestAbortController(response: NodeResponse): AbortController
-  // response 'close' 且 !response.writableEnded 时 abort()
-export async function pipeUiMessageStream(response: Response, nodeResponse: NodeResponse): Promise<void>
-  // 写出响应头并透传 Response.body 到 NodeResponse，结束后关闭响应；客户端断开导致的 abort 错误静默处理
+// response 'close' 且 !response.writableEnded 时 abort()
+export async function pipeUiMessageStream(
+  response: Response,
+  nodeResponse: NodeResponse,
+): Promise<void>
+// 写出响应头并透传 Response.body 到 NodeResponse，结束后关闭响应；客户端断开导致的 abort 错误静默处理
 ```
 
 - `AiService` 新增：
@@ -794,11 +891,18 @@ describe('AI 流式响应工具', () => {
       statusCode: 0,
       writableEnded: false,
       headers: {} as Record<string, string>,
-      setHeader: vi.fn(function (this: { headers: Record<string, string> }, key: string, value: string) {
+      setHeader: vi.fn(function (
+        this: { headers: Record<string, string> },
+        key: string,
+        value: string,
+      ) {
         this.headers[key.toLowerCase()] = value
       }),
       flushHeaders: vi.fn(),
-      write: vi.fn((chunk: Uint8Array) => { chunks.push(new TextDecoder().decode(chunk)); return true }),
+      write: vi.fn((chunk: Uint8Array) => {
+        chunks.push(new TextDecoder().decode(chunk))
+        return true
+      }),
       end: vi.fn(),
       once: vi.fn(),
       on: vi.fn(),
@@ -837,32 +941,61 @@ vi.mock('ai', () => ({
 // model mock 改为 { requireChatModel: vi.fn(() => chatModel) }
 
 function mockStream(onFinishText = '助手回答') {
-  streamTextMock.mockImplementation((options: {
-    onFinish?: (event: { text: string; usage: unknown }) => Promise<void> | void
-  }) => ({
-    toUIMessageStreamResponse: (init?: { headers?: Record<string, string> }) => {
-      void options.onFinish?.({ text: onFinishText, usage: { totalTokens: 10 } })
-      return new Response('data: done\n\n', { headers: init?.headers })
-    },
-  }))
+  streamTextMock.mockImplementation(
+    (options: {
+      onFinish?: (event: { text: string; usage: unknown }) => Promise<void> | void
+    }) => ({
+      toUIMessageStreamResponse: (init?: { headers?: Record<string, string> }) => {
+        void options.onFinish?.({ text: onFinishText, usage: { totalTokens: 10 } })
+        return new Response('data: done\n\n', { headers: init?.headers })
+      },
+    }),
+  )
 }
 
 it('startChat 新建会话、保存用户消息并调用 streamText 带只读工具', async () => {
-  repositoryMock.createConversation.mockResolvedValue({ id: 'c1', userId: 'u1', title: '本周到期任务', createdAt: new Date(), updatedAt: new Date() })
+  repositoryMock.createConversation.mockResolvedValue({
+    id: 'c1',
+    userId: 'u1',
+    title: '本周到期任务',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
   repositoryMock.createMessage.mockResolvedValue({ id: 'm1' })
   repositoryMock.listRecentMessages.mockResolvedValue([])
   mockStream()
   const service = createService()
-  const result = await service.startChat('u1', { message: '本周到期任务', timezone: 'Asia/Shanghai' })
-  expect(repositoryMock.createConversation).toHaveBeenCalledWith({ userId: 'u1', title: '本周到期任务' })
-  expect(repositoryMock.createMessage).toHaveBeenCalledWith({ conversationId: 'c1', role: 'user', content: '本周到期任务' })
+  const result = await service.startChat('u1', {
+    message: '本周到期任务',
+    timezone: 'Asia/Shanghai',
+  })
+  expect(repositoryMock.createConversation).toHaveBeenCalledWith({
+    userId: 'u1',
+    title: '本周到期任务',
+  })
+  expect(repositoryMock.createMessage).toHaveBeenCalledWith({
+    conversationId: 'c1',
+    role: 'user',
+    content: '本周到期任务',
+  })
   const options = streamTextMock.mock.calls[0]?.[0]
-  expect(Object.keys(options.tools).sort()).toEqual(['get_project', 'get_task', 'list_projects', 'list_tasks'])
+  expect(Object.keys(options.tools).sort()).toEqual([
+    'get_project',
+    'get_task',
+    'list_projects',
+    'list_tasks',
+  ])
   expect(options.stopWhen).toBe('steps:5')
   expect(options.system).toContain('Asia/Shanghai')
   expect(options.messages).toEqual([])
   expect(result.response.headers.get(AI_CONVERSATION_ID_HEADER)).toBe('c1')
-  await vi.waitFor(() => expect(repositoryMock.createMessage).toHaveBeenCalledWith({ conversationId: 'c1', role: 'assistant', content: '助手回答' }))
+  await vi.waitFor(() =>
+    expect(repositoryMock.createMessage).toHaveBeenCalledWith({
+      conversationId: 'c1',
+      role: 'assistant',
+      content: '助手回答',
+    }),
+  )
   expect(repositoryMock.touchConversation).toHaveBeenCalledWith('c1')
 })
 
@@ -898,7 +1031,9 @@ it('会话不存在或非本人时抛 404 且不保存消息', async () => {
 
 ```ts
 it('chat 将 AbortSignal 传入服务并透传流响应', async () => {
-  const streamResponse = new Response('data: x\n\n', { headers: { [AI_CONVERSATION_ID_HEADER]: 'c1' } })
+  const streamResponse = new Response('data: x\n\n', {
+    headers: { [AI_CONVERSATION_ID_HEADER]: 'c1' },
+  })
   const service = { startChat: vi.fn().mockResolvedValue({ response: streamResponse }) }
   const controller = new AiController(service as unknown as AiService)
   const response = {
@@ -916,19 +1051,34 @@ it('chat 将 AbortSignal 传入服务并透传流响应', async () => {
     statusCode: 0,
   } as unknown as NodeResponse
   await controller.chat(user, { message: 'hi' }, response)
-  expect(service.startChat).toHaveBeenCalledWith('u1', { message: 'hi' }, { signal: expect.any(AbortSignal) })
+  expect(service.startChat).toHaveBeenCalledWith(
+    'u1',
+    { message: 'hi' },
+    { signal: expect.any(AbortSignal) },
+  )
   expect(response.setHeader).toHaveBeenCalledWith('X-Conversation-Id', 'c1')
 })
 
 it('chat 在流开始前失败时向上抛出异常且不写出 SSE 响应头', async () => {
   const service = {
-    startChat: vi.fn().mockRejectedValue(new BusinessException(ErrorCode.AiUnavailable, MessageKey.AiUnavailable)),
+    startChat: vi
+      .fn()
+      .mockRejectedValue(new BusinessException(ErrorCode.AiUnavailable, MessageKey.AiUnavailable)),
   }
   const controller = new AiController(service as unknown as AiService)
   const response = {
-    writableEnded: false, on: vi.fn(), setHeader: vi.fn(), flushHeaders: vi.fn(),
-    write: vi.fn(), end: vi.fn(), once: vi.fn(), emit: vi.fn(), off: vi.fn(),
-    removeListener: vi.fn(), writable: true, statusCode: 0,
+    writableEnded: false,
+    on: vi.fn(),
+    setHeader: vi.fn(),
+    flushHeaders: vi.fn(),
+    write: vi.fn(),
+    end: vi.fn(),
+    once: vi.fn(),
+    emit: vi.fn(),
+    off: vi.fn(),
+    removeListener: vi.fn(),
+    writable: true,
+    statusCode: 0,
   } as unknown as NodeResponse
   await expect(controller.chat(user, { message: 'hi' }, response)).rejects.toMatchObject({
     code: 'AI_UNAVAILABLE',

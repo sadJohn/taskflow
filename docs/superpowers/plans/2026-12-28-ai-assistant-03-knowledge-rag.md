@@ -111,7 +111,10 @@ const { extractTextMock, extractRawTextMock } = vi.hoisted(() => ({
   extractRawTextMock: vi.fn(),
 }))
 vi.mock('unpdf', () => ({ extractText: extractTextMock }))
-vi.mock('mammoth', () => ({ default: { extractRawText: extractRawTextMock }, extractRawText: extractRawTextMock }))
+vi.mock('mammoth', () => ({
+  default: { extractRawText: extractRawTextMock },
+  extractRawText: extractRawTextMock,
+}))
 
 import {
   detectKnowledgeExtension,
@@ -194,7 +197,10 @@ describe('knowledge-file', () => {
           yield big.subarray(1024)
         })(),
       ),
-    ).rejects.toMatchObject({ code: 'AI_DOCUMENT_TOO_LARGE', messageKey: 'ai.error.document_too_large' })
+    ).rejects.toMatchObject({
+      code: 'AI_DOCUMENT_TOO_LARGE',
+      messageKey: 'ai.error.document_too_large',
+    })
   })
 
   it('流式读取合并多个字节块', async () => {
@@ -247,8 +253,21 @@ git commit -m "feat(ai): 支持知识文档格式识别与文本提取"
 // apps/server/src/modules/ai/knowledge/knowledge-chunker.ts
 export const KNOWLEDGE_CHUNK_SIZE = 800
 export const KNOWLEDGE_CHUNK_OVERLAP = 120
-export const KNOWLEDGE_TEXT_SEPARATORS = ['\n\n', '\n', '。', '！', '？', '；', '. ', ' ', ''] as const
-export interface KnowledgeChunk { index: number; content: string }
+export const KNOWLEDGE_TEXT_SEPARATORS = [
+  '\n\n',
+  '\n',
+  '。',
+  '！',
+  '？',
+  '；',
+  '. ',
+  ' ',
+  '',
+] as const
+export interface KnowledgeChunk {
+  index: number
+  content: string
+}
 export async function splitKnowledgeText(fileName: string, text: string): Promise<KnowledgeChunk[]>
 ```
 
@@ -360,33 +379,63 @@ git commit -m "feat(ai): 使用 LangChain 封装知识文档分片"
 export type AiKnowledgeDocumentRow = typeof schema.aiKnowledgeDocument.$inferSelect
 export type AiKnowledgeChunkRow = typeof schema.aiKnowledgeChunk.$inferSelect
 export interface CreateKnowledgeDocumentRecord {
-  title: string; fileName: string; mimeType: string; sizeBytes: number
-  sourceText: string; createdBy: string | null
+  title: string
+  fileName: string
+  mimeType: string
+  sizeBytes: number
+  sourceText: string
+  createdBy: string | null
 }
 export interface UpdateKnowledgeDocumentRecord {
-  status?: AiDocumentStatus; errorMessage?: string | null; chunkCount?: number
+  status?: AiDocumentStatus
+  errorMessage?: string | null
+  chunkCount?: number
 }
 export interface CreateKnowledgeChunkRecord {
-  documentId: string; chunkIndex: number; content: string; embedding: number[]
+  documentId: string
+  chunkIndex: number
+  content: string
+  embedding: number[]
 }
-export interface KnowledgeSearchHit { title: string; content: string; score: number }
+export interface KnowledgeSearchHit {
+  title: string
+  content: string
+  score: number
+}
 @Injectable()
 export class KnowledgeRepository {
   constructor(@Inject(DATABASE) db: Database)
-  createDocument(input: CreateKnowledgeDocumentRecord, executor?: DbExecutor): Promise<AiKnowledgeDocumentRow>
+  createDocument(
+    input: CreateKnowledgeDocumentRecord,
+    executor?: DbExecutor,
+  ): Promise<AiKnowledgeDocumentRow>
   findDocumentById(id: string, executor?: DbExecutor): Promise<AiKnowledgeDocumentRow | null>
-  listDocuments(query: PaginationQuery, executor?: DbExecutor): Promise<{ items: AiKnowledgeDocumentRow[]; total: number }>
-  updateDocument(id: string, patch: UpdateKnowledgeDocumentRecord, executor?: DbExecutor): Promise<AiKnowledgeDocumentRow | null>
+  listDocuments(
+    query: PaginationQuery,
+    executor?: DbExecutor,
+  ): Promise<{ items: AiKnowledgeDocumentRow[]; total: number }>
+  updateDocument(
+    id: string,
+    patch: UpdateKnowledgeDocumentRecord,
+    executor?: DbExecutor,
+  ): Promise<AiKnowledgeDocumentRow | null>
   deleteDocument(id: string): Promise<boolean>
   deleteChunks(documentId: string, executor?: DbExecutor): Promise<void>
   insertChunks(records: CreateKnowledgeChunkRecord[], executor?: DbExecutor): Promise<void>
-  searchReadyChunks(queryVector: number[], options: { limit: number; maxDistance: number }): Promise<KnowledgeSearchHit[]>
+  searchReadyChunks(
+    queryVector: number[],
+    options: { limit: number; maxDistance: number },
+  ): Promise<KnowledgeSearchHit[]>
 }
 
 // apps/server/src/modules/ai/knowledge/knowledge-ingestion.service.ts
 @Injectable()
 export class KnowledgeIngestionService {
-  constructor(repository: KnowledgeRepository, model: AiModelService, transactions: DatabaseTransactionService)
+  constructor(
+    repository: KnowledgeRepository,
+    model: AiModelService,
+    transactions: DatabaseTransactionService,
+  )
   indexDocument(documentId: string): Promise<void>
 }
 ```
@@ -428,9 +477,18 @@ function createService(): KnowledgeIngestionService {
 }
 
 const documentRow = {
-  id: 'd1', title: '手册', fileName: 'manual.md', mimeType: 'text/markdown', sizeBytes: 10,
-  sourceText: '内容一。内容二。', status: 'pending', errorMessage: null, chunkCount: 0,
-  createdBy: 'u1', createdAt: new Date(), updatedAt: new Date(),
+  id: 'd1',
+  title: '手册',
+  fileName: 'manual.md',
+  mimeType: 'text/markdown',
+  sizeBytes: 10,
+  sourceText: '内容一。内容二。',
+  status: 'pending',
+  errorMessage: null,
+  chunkCount: 0,
+  createdBy: 'u1',
+  createdAt: new Date(),
+  updatedAt: new Date(),
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -441,7 +499,10 @@ describe('KnowledgeIngestionService', () => {
     modelMock.embedDocuments.mockResolvedValue([vector])
     const service = createService()
     await service.indexDocument('d1')
-    expect(repositoryMock.updateDocument).toHaveBeenNthCalledWith(1, 'd1', { status: 'processing', errorMessage: null })
+    expect(repositoryMock.updateDocument).toHaveBeenNthCalledWith(1, 'd1', {
+      status: 'processing',
+      errorMessage: null,
+    })
     expect(modelMock.embedDocuments).toHaveBeenCalledWith(['内容一。内容二。'])
     expect(transactionsMock.run).toHaveBeenCalled()
     expect(repositoryMock.deleteChunks).toHaveBeenCalledWith('d1', { tx: true })
@@ -468,7 +529,9 @@ describe('KnowledgeIngestionService', () => {
     modelMock.embedDocuments.mockRejectedValue(new Error('gemini 500 stack trace'))
     await expect(createService().indexDocument('d1')).rejects.toThrow('gemini 500 stack trace')
     expect(repositoryMock.updateDocument).toHaveBeenLastCalledWith('d1', {
-      status: 'failed', errorMessage: '向量索引生成失败', chunkCount: 0,
+      status: 'failed',
+      errorMessage: '向量索引生成失败',
+      chunkCount: 0,
     })
     expect(repositoryMock.insertChunks).not.toHaveBeenCalled()
   })
@@ -547,13 +610,31 @@ export interface KnowledgeRetrievalResult {
 }
 @Injectable()
 export class KnowledgeService {
-  constructor(repository: KnowledgeRepository, model: AiModelService, rewriter: KnowledgeQueryRewriter)
+  constructor(
+    repository: KnowledgeRepository,
+    model: AiModelService,
+    rewriter: KnowledgeQueryRewriter,
+  )
   retrieveContext(input: KnowledgeRetrievalInput): Promise<KnowledgeRetrievalResult>
   // Task 6 将扩展构造函数并追加 uploadDocument / listDocuments / reindexDocument / deleteDocument
 }
 
 // apps/server/src/modules/ai/knowledge/knowledge.module.ts
-@Module({ imports: [DatabaseModule], providers: [KnowledgeRepository, KnowledgeIngestionService, KnowledgeQueryRewriter, KnowledgeService], exports: [KnowledgeRepository, KnowledgeIngestionService, KnowledgeQueryRewriter, KnowledgeService] })
+@Module({
+  imports: [DatabaseModule],
+  providers: [
+    KnowledgeRepository,
+    KnowledgeIngestionService,
+    KnowledgeQueryRewriter,
+    KnowledgeService,
+  ],
+  exports: [
+    KnowledgeRepository,
+    KnowledgeIngestionService,
+    KnowledgeQueryRewriter,
+    KnowledgeService,
+  ],
+})
 export class KnowledgeModule {}
 ```
 
@@ -590,7 +671,9 @@ const model = { requireChatModel: vi.fn(() => ({ modelId: 'chat' })) } as unknow
 describe('KnowledgeQueryRewriter', () => {
   it('无历史消息时不调用模型直接返回原提问', async () => {
     const rewriter = new KnowledgeQueryRewriter(model)
-    await expect(rewriter.rewrite({ message: '如何创建项目？', history: [] })).resolves.toBe('如何创建项目？')
+    await expect(rewriter.rewrite({ message: '如何创建项目？', history: [] })).resolves.toBe(
+      '如何创建项目？',
+    )
     expect(generateTextMock).not.toHaveBeenCalled()
   })
 
@@ -602,9 +685,9 @@ describe('KnowledgeQueryRewriter', () => {
       role: (index % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
       content: `${index}-` + 'x'.repeat(600),
     }))
-    await expect(
-      rewriter.rewrite({ message: '那怎么给它加成员呢？', history }),
-    ).resolves.toBe('如何给项目添加成员？')
+    await expect(rewriter.rewrite({ message: '那怎么给它加成员呢？', history })).resolves.toBe(
+      '如何给项目添加成员？',
+    )
     const options = generateTextMock.mock.calls[0]?.[0]
     expect(options.maxOutputTokens).toBe(80)
     expect(options.prompt).not.toContain('0-')
@@ -618,9 +701,13 @@ describe('KnowledgeQueryRewriter', () => {
     const rewriter = new KnowledgeQueryRewriter(model)
     const history = [{ role: 'user' as const, content: '怎么创建项目？' }]
     generateTextMock.mockRejectedValueOnce(new Error('timeout'))
-    await expect(rewriter.rewrite({ message: '那怎么加成员？', history })).resolves.toBe('那怎么加成员？')
+    await expect(rewriter.rewrite({ message: '那怎么加成员？', history })).resolves.toBe(
+      '那怎么加成员？',
+    )
     generateTextMock.mockResolvedValueOnce({ text: '   ' })
-    await expect(rewriter.rewrite({ message: '那怎么加成员？', history })).resolves.toBe('那怎么加成员？')
+    await expect(rewriter.rewrite({ message: '那怎么加成员？', history })).resolves.toBe(
+      '那怎么加成员？',
+    )
   })
 })
 ```
@@ -652,7 +739,8 @@ describe('KnowledgeService.retrieveContext', () => {
   it('未配置 Embedding 模型时跳过检索并返回 hasKnowledgeBase:false', async () => {
     modelMock.isEmbeddingAvailable.mockReturnValue(false)
     await expect(createService().retrieveContext({ message: 'hi', history: [] })).resolves.toEqual({
-      chunks: [], hasKnowledgeBase: false,
+      chunks: [],
+      hasKnowledgeBase: false,
     })
     expect(rewriterMock.rewrite).not.toHaveBeenCalled()
     expect(modelMock.embedQuery).not.toHaveBeenCalled()
@@ -673,10 +761,14 @@ describe('KnowledgeService.retrieveContext', () => {
       hasKnowledgeBase: true,
     })
     expect(rewriterMock.rewrite).toHaveBeenCalledWith({
-      message: '那怎么给它加成员呢？', history,
+      message: '那怎么给它加成员呢？',
+      history,
     })
     expect(modelMock.embedQuery).toHaveBeenCalledWith('如何给项目添加成员？')
-    expect(repositoryMock.searchReadyChunks).toHaveBeenCalledWith([0.1], { limit: 5, maxDistance: 0.75 })
+    expect(repositoryMock.searchReadyChunks).toHaveBeenCalledWith([0.1], {
+      limit: 5,
+      maxDistance: 0.75,
+    })
   })
 
   it('检索过程抛错时降级为空上下文且不抛出', async () => {
@@ -684,7 +776,8 @@ describe('KnowledgeService.retrieveContext', () => {
     rewriterMock.rewrite.mockResolvedValue('查询')
     modelMock.embedQuery.mockRejectedValue(new Error('embedding down'))
     await expect(createService().retrieveContext({ message: 'hi', history: [] })).resolves.toEqual({
-      chunks: [], hasKnowledgeBase: true,
+      chunks: [],
+      hasKnowledgeBase: true,
     })
   })
 })
@@ -711,10 +804,20 @@ function unitVector(index: number): number[] {
   return vector
 }
 
-async function insertDocument(db: Database, id: string, status: 'pending' | 'ready' | 'failed', title: string) {
+async function insertDocument(
+  db: Database,
+  id: string,
+  status: 'pending' | 'ready' | 'failed',
+  title: string,
+) {
   await db.insert(schema.aiKnowledgeDocument).values({
-    id, title, fileName: `${id}.md`, mimeType: 'text/markdown', sizeBytes: 10,
-    sourceText: '内容', status,
+    id,
+    title,
+    fileName: `${id}.md`,
+    mimeType: 'text/markdown',
+    sizeBytes: 10,
+    sourceText: '内容',
+    status,
   })
 }
 
@@ -865,9 +968,7 @@ export class KnowledgeQueueModule {
 import { describe, expect, it, vi } from 'vitest'
 import type { Queue } from 'bullmq'
 import { KnowledgeQueueService } from '../../../src/modules/ai/knowledge/knowledge-queue.service.js'
-import {
-  KNOWLEDGE_JOB_NAMES,
-} from '../../../src/modules/ai/knowledge/knowledge-queue.constants.js'
+import { KNOWLEDGE_JOB_NAMES } from '../../../src/modules/ai/knowledge/knowledge-queue.constants.js'
 
 describe('KnowledgeQueueService', () => {
   it('入队知识索引任务并返回 true', async () => {
@@ -913,7 +1014,10 @@ function createProcessor(): KnowledgeProcessor {
 describe('KnowledgeProcessor', () => {
   it('校验通过后调用索引服务', async () => {
     ingestion.indexDocument.mockResolvedValue(undefined)
-    const job = { name: KNOWLEDGE_JOB_NAMES.IndexDocument, data: { documentId: 'd1' } } as unknown as Job
+    const job = {
+      name: KNOWLEDGE_JOB_NAMES.IndexDocument,
+      data: { documentId: 'd1' },
+    } as unknown as Job
     await createProcessor().process(job)
     expect(ingestion.indexDocument).toHaveBeenCalledWith('d1')
   })
@@ -1022,19 +1126,34 @@ export class KnowledgeAdminController {
 
 ```ts
 const ingestionMock = { indexDocument: vi.fn() }
-const transactionsMock = { run: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb({ tx: true })) }
+const transactionsMock = {
+  run: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb({ tx: true })),
+}
 const enqueuerMock = { enqueueIndex: vi.fn() }
 const docRow = {
-  id: 'd1', title: '手册', fileName: 'manual.md', mimeType: 'text/markdown', sizeBytes: 12,
-  sourceText: '# 标题', status: 'pending' as const, errorMessage: null, chunkCount: 0,
-  createdBy: 'admin-1', createdAt: new Date('2026-12-28T00:00:00.000Z'), updatedAt: new Date('2026-12-28T00:00:00.000Z'),
+  id: 'd1',
+  title: '手册',
+  fileName: 'manual.md',
+  mimeType: 'text/markdown',
+  sizeBytes: 12,
+  sourceText: '# 标题',
+  status: 'pending' as const,
+  errorMessage: null,
+  chunkCount: 0,
+  createdBy: 'admin-1',
+  createdAt: new Date('2026-12-28T00:00:00.000Z'),
+  updatedAt: new Date('2026-12-28T00:00:00.000Z'),
 }
 
 it('未配置 Embedding 模型时上传抛出 AI_EMBEDDING_UNAVAILABLE 且不落库', async () => {
   modelMock.isEmbeddingAvailable.mockReturnValue(false)
   const service = createService()
   await expect(
-    service.uploadDocument({ createdBy: 'admin-1', fileName: 'a.md', bytes: new TextEncoder().encode('# hi') }),
+    service.uploadDocument({
+      createdBy: 'admin-1',
+      fileName: 'a.md',
+      bytes: new TextEncoder().encode('# hi'),
+    }),
   ).rejects.toMatchObject({ code: 'AI_EMBEDDING_UNAVAILABLE' })
   expect(repositoryMock.createDocument).not.toHaveBeenCalled()
 })
@@ -1046,11 +1165,18 @@ it('上传写 pending 文档并入队；入队成功不阻塞请求', async () =
   enqueuerMock.enqueueIndex.mockResolvedValue(true)
   const service = createService()
   const dto = await service.uploadDocument({
-    createdBy: 'admin-1', fileName: 'manual.md', title: '手册',
+    createdBy: 'admin-1',
+    fileName: 'manual.md',
+    title: '手册',
     bytes: new TextEncoder().encode('# 标题'),
   })
   expect(repositoryMock.createDocument).toHaveBeenCalledWith({
-    title: '手册', fileName: 'manual.md', mimeType: 'text/markdown', sizeBytes: 8, sourceText: '# 标题', createdBy: 'admin-1',
+    title: '手册',
+    fileName: 'manual.md',
+    mimeType: 'text/markdown',
+    sizeBytes: 8,
+    sourceText: '# 标题',
+    createdBy: 'admin-1',
   })
   expect(enqueuerMock.enqueueIndex).toHaveBeenCalledWith('d1')
   expect(ingestionMock.indexDocument).not.toHaveBeenCalled()
@@ -1065,7 +1191,9 @@ it('未配置 Redis（入队返回 false）时请求内同步索引并返回最�
   ingestionMock.indexDocument.mockResolvedValue(undefined)
   repositoryMock.findDocumentById.mockResolvedValue({ ...docRow, status: 'ready', chunkCount: 1 })
   const dto = await createService().uploadDocument({
-    createdBy: 'admin-1', fileName: 'manual.md', bytes: new TextEncoder().encode('# 标题'),
+    createdBy: 'admin-1',
+    fileName: 'manual.md',
+    bytes: new TextEncoder().encode('# 标题'),
   })
   expect(ingestionMock.indexDocument).toHaveBeenCalledWith('d1')
   expect(dto.status).toBe('ready')
@@ -1076,9 +1204,15 @@ it('同步索引失败不向上抛错，返回 failed 状态', async () => {
   repositoryMock.createDocument.mockResolvedValue(docRow)
   enqueuerMock.enqueueIndex.mockResolvedValue(false)
   ingestionMock.indexDocument.mockRejectedValue(new Error('Vector 生成失败'))
-  repositoryMock.findDocumentById.mockResolvedValue({ ...docRow, status: 'failed', errorMessage: '向量索引生成失败' })
+  repositoryMock.findDocumentById.mockResolvedValue({
+    ...docRow,
+    status: 'failed',
+    errorMessage: '向量索引生成失败',
+  })
   const dto = await createService().uploadDocument({
-    createdBy: 'admin-1', fileName: 'manual.md', bytes: new TextEncoder().encode('# 标题'),
+    createdBy: 'admin-1',
+    fileName: 'manual.md',
+    bytes: new TextEncoder().encode('# 标题'),
   })
   expect(dto.status).toBe('failed')
   expect(dto.errorMessage).toBe('向量索引生成失败')
@@ -1093,7 +1227,9 @@ it('重新索引清空旧分块、重置 pending 并重新入队', async () => {
   expect(transactionsMock.run).toHaveBeenCalled()
   expect(repositoryMock.deleteChunks).toHaveBeenCalledWith('d1', { tx: true })
   expect(repositoryMock.updateDocument).toHaveBeenCalledWith(
-    'd1', { status: 'pending', errorMessage: null, chunkCount: 0 }, { tx: true },
+    'd1',
+    { status: 'pending', errorMessage: null, chunkCount: 0 },
+    { tx: true },
   )
   expect(enqueuerMock.enqueueIndex).toHaveBeenCalledWith('d1')
 })
@@ -1101,7 +1237,8 @@ it('重新索引清空旧分块、重置 pending 并重新入队', async () => {
 it('删除不存在的文档返回 404', async () => {
   repositoryMock.deleteDocument.mockResolvedValue(false)
   await expect(createService().deleteDocument('missing')).rejects.toMatchObject({
-    code: 'NOT_FOUND', messageKey: 'ai.error.document_not_found',
+    code: 'NOT_FOUND',
+    messageKey: 'ai.error.document_not_found',
   })
 })
 ```
@@ -1127,8 +1264,14 @@ describe('KnowledgeAdminController', () => {
   })
 
   it('上传与重新索引用 RateLimitGuard 限流 10 次/分钟', () => {
-    const upload = Reflect.getMetadata(RATE_LIMIT_METADATA_KEY, KnowledgeAdminController.prototype.upload)
-    const reindex = Reflect.getMetadata(RATE_LIMIT_METADATA_KEY, KnowledgeAdminController.prototype.reindex)
+    const upload = Reflect.getMetadata(
+      RATE_LIMIT_METADATA_KEY,
+      KnowledgeAdminController.prototype.upload,
+    )
+    const reindex = Reflect.getMetadata(
+      RATE_LIMIT_METADATA_KEY,
+      KnowledgeAdminController.prototype.reindex,
+    )
     expect(upload).toEqual({ name: 'ai-knowledge-upload', limit: 10, windowMs: 60_000 })
     expect(reindex).toEqual({ name: 'ai-knowledge-reindex', limit: 10, windowMs: 60_000 })
     const guards = Reflect.getMetadata(GUARDS_METADATA, KnowledgeAdminController.prototype.upload)
@@ -1144,7 +1287,10 @@ describe('KnowledgeAdminController', () => {
     const request = stream as unknown as object
     await controller.upload(user, request as never, { fileName: 'a.md', title: '标题' })
     expect(service.uploadDocument).toHaveBeenCalledWith({
-      createdBy: 'admin-1', fileName: 'a.md', title: '标题', bytes: expect.any(Uint8Array),
+      createdBy: 'admin-1',
+      fileName: 'a.md',
+      title: '标题',
+      bytes: expect.any(Uint8Array),
     })
   })
 
