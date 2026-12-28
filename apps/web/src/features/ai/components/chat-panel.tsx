@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ChatInput } from './chat-input'
-import { ChatMessage } from './chat-message'
+import { ChatMessage, ChatThinkingBubble } from './chat-message'
 
 interface ChatPanelProps {
   title?: ReactNode
@@ -91,6 +91,9 @@ export function ChatPanel({
   const hasHeader = title != null || toolbar != null
   const showEmpty = messages.length === 0 && !isLoading && !loadError && !errorText
   const showMessages = !isLoading && !loadError && !showEmpty
+  // 提交后首个 chunk 返回前助手消息尚未创建，用等待气泡提供思考中的转圈反馈
+  const showPendingThinking =
+    isGenerating && (messages.length === 0 || messages[messages.length - 1]?.role === 'user')
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -133,6 +136,7 @@ export function ChatPanel({
                   }
                 />
               ))}
+              {showPendingThinking ? <ChatThinkingBubble /> : null}
               {errorText ? (
                 <div className="flex items-start gap-2">
                   <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
