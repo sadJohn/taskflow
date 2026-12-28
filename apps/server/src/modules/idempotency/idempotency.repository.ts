@@ -6,7 +6,6 @@ import { DATABASE } from '../database/database.constants.js'
 export type IdempotencyKeyRow = typeof schema.idempotencyKey.$inferSelect
 
 export interface CreateIdempotencyRecord {
-  id: string
   userId: string
   scope: string
   key: string
@@ -20,13 +19,13 @@ export class IdempotencyRepository {
   async insertIfAbsent(
     input: CreateIdempotencyRecord,
     executor: DbExecutor = this.db,
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     const rows = await executor
       .insert(schema.idempotencyKey)
       .values(input)
       .onConflictDoNothing()
       .returning({ id: schema.idempotencyKey.id })
-    return rows.length > 0
+    return rows[0]?.id ?? null
   }
 
   async findByKey(

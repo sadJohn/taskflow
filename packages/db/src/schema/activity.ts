@@ -1,4 +1,5 @@
 import { ACTIVITY_TYPES, type ActivityData } from '@repo/shared'
+import { sql } from 'drizzle-orm'
 import { index, jsonb, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { user } from './auth.js'
 import { project } from './project.js'
@@ -10,7 +11,7 @@ export const activityTypeEnum = pgEnum('activity_type', ACTIVITY_TYPES)
 export const activity = pgTable(
   'activity',
   {
-    id: text('id').primaryKey(),
+    id: text('id').primaryKey().default(sql`uuidv7()`),
     // 项目删除时级联清理项目活动记录
     projectId: text('project_id').references(() => project.id, { onDelete: 'cascade' }),
     // 任务删除后保留活动记录，仅置空关联，原任务信息保存在 data 中

@@ -13,7 +13,6 @@ export type ProjectRow = typeof schema.project.$inferSelect
 export type ProjectWithRoleRow = ProjectRow & { role: ProjectRole }
 
 export interface CreateProjectRecord {
-  id: string
   ownerId: string
   name: string
   description: string | null

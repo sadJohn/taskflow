@@ -15,7 +15,6 @@ import {
   paginate,
   type UpdateProjectInput,
 } from '@repo/shared'
-import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
@@ -86,7 +85,6 @@ export class ProjectService {
     const createInTx = async (tx: DbExecutor): Promise<ProjectDto> => {
       const row = await this.repository.createWithOwner(
         {
-          id: uuidv7(),
           ownerId: userId,
           name: input.name.trim(),
           description: input.description ?? null,

@@ -15,7 +15,6 @@ import {
   type TaskListQuery,
   type UpdateTaskInput,
 } from '@repo/shared'
-import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
@@ -143,7 +142,6 @@ export class TaskService {
       await this.assertValidAssignee(projectId, assigneeId, tx)
       const created = await this.repository.create(
         {
-          id: uuidv7(),
           userId,
           projectId,
           assigneeId,
@@ -157,7 +155,6 @@ export class TaskService {
       )
       await this.activityRepository.create(
         {
-          id: uuidv7(),
           projectId: created.projectId,
           taskId: created.id,
           actorId: userId,
@@ -273,7 +270,6 @@ export class TaskService {
       if (changes.length > 0) {
         await this.activityRepository.create(
           {
-            id: uuidv7(),
             projectId: row.projectId,
             taskId: row.id,
             actorId: userId,
@@ -307,7 +303,6 @@ export class TaskService {
       }
       await this.activityRepository.create(
         {
-          id: uuidv7(),
           projectId: current.projectId,
           taskId: null,
           actorId: userId,

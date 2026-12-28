@@ -11,7 +11,6 @@ import {
   toOffsetPagination,
   type UnreadCountDto,
 } from '@repo/shared'
-import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { NotificationRepository, type NotificationRow } from './notification.repository.js'
 
@@ -32,7 +31,6 @@ export class NotificationService {
 
   async create(payload: NotificationJobPayload): Promise<NotificationDto | null> {
     const row = await this.repository.createIfNew({
-      id: uuidv7(),
       userId: payload.recipientId,
       type: payload.type,
       taskId: payload.taskId,

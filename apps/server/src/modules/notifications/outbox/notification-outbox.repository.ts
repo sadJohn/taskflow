@@ -7,7 +7,6 @@ import { DATABASE } from '../../database/database.constants.js'
 export type NotificationOutboxRow = typeof schema.notificationOutbox.$inferSelect
 
 export interface CreateNotificationOutboxRecord {
-  id: string
   payload: NotificationJobPayload
 }
 

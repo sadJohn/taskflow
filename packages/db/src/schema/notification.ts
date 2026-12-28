@@ -1,4 +1,5 @@
 import { NOTIFICATION_TYPES, type NotificationData } from '@repo/shared'
+import { sql } from 'drizzle-orm'
 import { index, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { user } from './auth.js'
 import { task } from './task.js'
@@ -9,7 +10,7 @@ export const notificationTypeEnum = pgEnum('notification_type', NOTIFICATION_TYP
 export const notification = pgTable(
   'notification',
   {
-    id: text('id').primaryKey(),
+    id: text('id').primaryKey().default(sql`uuidv7()`),
     // 接收者用户删除时级联清理其通知
     userId: text('user_id')
       .notNull()

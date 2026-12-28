@@ -6,7 +6,6 @@ import {
   type Paginated,
   paginate,
 } from '@repo/shared'
-import { uuidv7 } from 'uuidv7'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service.js'
@@ -48,7 +47,6 @@ export class CommentService {
     const row = await this.transactions.run(async (tx) => {
       const created = await this.repository.create(
         {
-          id: uuidv7(),
           taskId: task.id,
           authorId: userId,
           content: input.content,
@@ -61,7 +59,6 @@ export class CommentService {
       }
       await this.activityRepository.create(
         {
-          id: uuidv7(),
           projectId: task.projectId,
           taskId: task.id,
           actorId: userId,

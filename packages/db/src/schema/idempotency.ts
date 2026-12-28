@@ -1,10 +1,11 @@
+import { sql } from 'drizzle-orm'
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { user } from './auth.js'
 
 export const idempotencyKey = pgTable(
   'idempotency_key',
   {
-    id: text('id').primaryKey(),
+    id: text('id').primaryKey().default(sql`uuidv7()`),
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),

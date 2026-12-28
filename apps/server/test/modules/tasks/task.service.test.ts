@@ -138,7 +138,7 @@ describe('TaskService.create', () => {
     activityCreateMock.mockReset()
   })
 
-  it('把认证用户、生成的 id 与转换后的字段传给仓储，并返回 ISO 字符串 DTO', async () => {
+  it('把认证用户与转换后的字段传给仓储，并返回 ISO 字符串 DTO', async () => {
     createMock.mockImplementation(async (record: CreateTaskRecord) => ({
       ...baseRow,
       ...record,
@@ -166,10 +166,9 @@ describe('TaskService.create', () => {
       }),
       tx,
     )
-    const record = createMock.mock.calls[0]?.[0] as CreateTaskRecord
-    expect(record.id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(createMock.mock.calls[0]?.[0]).not.toHaveProperty('id')
     expect(dto).toMatchObject({
-      id: record.id,
+      id: 't1',
       projectId: null,
       assigneeId: null,
       dueAt: '2026-12-19T12:00:00.000Z',
@@ -180,15 +179,14 @@ describe('TaskService.create', () => {
     expect(activityCreateMock).toHaveBeenCalledWith(
       expect.objectContaining({
         projectId: null,
-        taskId: record.id,
+        taskId: 't1',
         actorId: 'u1',
         type: 'task_created',
-        data: { taskId: record.id, title: '写计划' },
+        data: { taskId: 't1', title: '写计划' },
       }),
       tx,
     )
-    const activityRecord = activityCreateMock.mock.calls[0]?.[0] as { id: string }
-    expect(activityRecord.id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(activityCreateMock.mock.calls[0]?.[0]).not.toHaveProperty('id')
   })
 
   it('省略可空字段时传 null，DTO 可空字段返回 null', async () => {

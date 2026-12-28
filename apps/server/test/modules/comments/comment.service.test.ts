@@ -115,7 +115,7 @@ describe('CommentService.create', () => {
   it('校验任务可达后写入评论并记录 comment_created 活动', async () => {
     getTaskMock.mockResolvedValue(task)
     createCommentMock.mockImplementation(
-      async (record: { id: string; taskId: string; authorId: string; content: string }) => ({
+      async (record: { taskId: string; authorId: string; content: string }) => ({
         ...commentRow,
         ...record,
       }),
@@ -130,18 +130,16 @@ describe('CommentService.create', () => {
     expect(getTaskMock).toHaveBeenCalledWith('u1', 't1')
     expect(createCommentMock).toHaveBeenCalledWith(
       {
-        id: expect.any(String),
         taskId: 't1',
         authorId: 'u1',
         content: '你好',
       },
       tx,
     )
-    const record = createCommentMock.mock.calls[0]?.[0] as { id: string }
-    expect(record.id).toMatch(/^[0-9a-f-]{36}$/)
-    expect(findWithAuthorByIdMock).toHaveBeenCalledWith(record.id, tx)
+    expect(createCommentMock.mock.calls[0]?.[0]).not.toHaveProperty('id')
+    expect(findWithAuthorByIdMock).toHaveBeenCalledWith('c1', tx)
     expect(dto).toEqual({
-      id: record.id,
+      id: 'c1',
       taskId: 't1',
       authorId: 'u1',
       authorName: 'User 1',
@@ -156,18 +154,17 @@ describe('CommentService.create', () => {
         taskId: 't1',
         actorId: 'u1',
         type: 'comment_created',
-        data: { taskId: 't1', title: '任务', commentId: record.id },
+        data: { taskId: 't1', title: '任务', commentId: 'c1' },
       }),
       tx,
     )
-    const activityRecord = activityCreateMock.mock.calls[0]?.[0] as { id: string }
-    expect(activityRecord.id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(activityCreateMock.mock.calls[0]?.[0]).not.toHaveProperty('id')
   })
 
   it('活动写入失败时评论事务回滚且不暂存、发布通知', async () => {
     getTaskMock.mockResolvedValue(task)
     createCommentMock.mockImplementation(
-      async (record: { id: string; taskId: string; authorId: string; content: string }) => ({
+      async (record: { taskId: string; authorId: string; content: string }) => ({
         ...commentRow,
         ...record,
       }),
@@ -193,7 +190,7 @@ describe('CommentService.create', () => {
     })
     getTaskMock.mockResolvedValue({ ...task, userId: 'u1', assigneeId: 'u2' })
     createCommentMock.mockImplementation(
-      async (record: { id: string; taskId: string; authorId: string; content: string }) => ({
+      async (record: { taskId: string; authorId: string; content: string }) => ({
         ...commentRow,
         ...record,
       }),
@@ -242,7 +239,7 @@ describe('CommentService 通知触发', () => {
     findWithAuthorByIdMock.mockReset()
     activityCreateMock.mockReset()
     createCommentMock.mockImplementation(
-      async (record: { id: string; taskId: string; authorId: string; content: string }) => ({
+      async (record: { taskId: string; authorId: string; content: string }) => ({
         ...commentRow,
         ...record,
       }),
@@ -259,8 +256,7 @@ describe('CommentService 通知触发', () => {
 
     await service.create('u3', 't1', { content: '进展如何' })
 
-    const commentRecord = createCommentMock.mock.calls[0]?.[0] as { id: string } | undefined
-    const commentId = commentRecord?.id ?? ''
+    const commentId = commentRow.id
     expect(stageMock).toHaveBeenCalledTimes(2)
     expect(stageMock).toHaveBeenCalledWith(tx, {
       recipientId: 'u1',

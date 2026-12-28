@@ -13,7 +13,6 @@ export type ActivityRow = typeof schema.activity.$inferSelect
 export type ActivityWithActorRow = ActivityRow & { actorName: string }
 
 export interface CreateActivityRecord {
-  id: string
   projectId: string | null
   taskId: string | null
   actorId: string

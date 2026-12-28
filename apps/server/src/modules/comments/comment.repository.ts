@@ -11,7 +11,6 @@ export type CommentWithAuthorRow = CommentRow & {
 }
 
 export interface CreateCommentRecord {
-  id: string
   taskId: string
   authorId: string
   content: string

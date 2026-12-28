@@ -40,6 +40,7 @@ describe('getMigrationStatus', () => {
       '20261220062414_tense_blink',
       '20261220085717_overjoyed_risque',
       '20261220130722_fresh_gressill',
+      '20261228025034_fancy_vance_astro',
     ]
     expect(status.local.map((item) => item.name)).toEqual(migrationNames)
     expect(status.applied.map((item) => item.name)).toEqual(migrationNames)

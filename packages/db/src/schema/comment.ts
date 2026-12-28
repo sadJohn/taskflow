@@ -6,7 +6,7 @@ import { task } from './task.js'
 export const comment = pgTable(
   'comment',
   {
-    id: text('id').primaryKey(),
+    id: text('id').primaryKey().default(sql`uuidv7()`),
     // 任务删除时级联清理其评论
     taskId: text('task_id')
       .notNull()

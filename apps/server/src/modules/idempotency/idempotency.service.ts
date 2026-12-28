@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import type { DbExecutor } from '@repo/db'
 import { ErrorCode } from '@repo/shared'
-import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IdempotencyRepository } from './idempotency.repository.js'
@@ -37,10 +36,8 @@ export class IdempotencyService {
   async execute<T>(params: IdempotencyExecuteParams<T>): Promise<IdempotencyResult<T>> {
     const requestHash = hashIdempotencyRequest(params.request)
     return this.transactions.run(async (tx) => {
-      const id = uuidv7()
-      const inserted = await this.repository.insertIfAbsent(
+      const id = await this.repository.insertIfAbsent(
         {
-          id,
           userId: params.userId,
           scope: params.scope,
           key: params.key,
@@ -48,7 +45,7 @@ export class IdempotencyService {
         },
         tx,
       )
-      if (!inserted) {
+      if (id === null) {
         // 并发同键的 INSERT 会被唯一索引阻塞到首事务提交；此时读取到的是已提交结果
         const existing = await this.repository.findByKey(
           params.userId,

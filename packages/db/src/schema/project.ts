@@ -10,7 +10,7 @@ export const projectRoleEnum = pgEnum('project_role', PROJECT_ROLES)
 export const project = pgTable(
   'project',
   {
-    id: text('id').primaryKey(),
+    id: text('id').primaryKey().default(sql`uuidv7()`),
     // 用户删除时级联清理其创建的项目
     ownerId: text('owner_id')
       .notNull()

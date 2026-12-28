@@ -13,7 +13,6 @@ import { DATABASE } from '../database/database.constants.js'
 export type TaskRow = typeof schema.task.$inferSelect
 
 export interface CreateTaskRecord {
-  id: string
   userId: string
   projectId: string | null
   assigneeId: string | null

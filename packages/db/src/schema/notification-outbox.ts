@@ -1,10 +1,11 @@
 import type { NotificationJobPayload } from '@repo/shared'
+import { sql } from 'drizzle-orm'
 import { index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 export const notificationOutbox = pgTable(
   'notification_outbox',
   {
-    id: text('id').primaryKey(),
+    id: text('id').primaryKey().default(sql`uuidv7()`),
     payload: jsonb('payload').$type<NotificationJobPayload>().notNull(),
     attempts: integer('attempts').default(0).notNull(),
     lastError: text('last_error'),

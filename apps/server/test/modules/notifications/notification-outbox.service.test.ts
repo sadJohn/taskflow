@@ -64,21 +64,22 @@ beforeEach(() => {
 })
 
 describe('NotificationOutboxService.stage', () => {
-  it('生成 uuidv7 id 并在传入的执行器上创建 Outbox 记录', async () => {
-    createMock.mockImplementation(async (record: { id: string }) => record.id)
+  it('在传入的执行器上创建 Outbox 记录并返回数据库生成的 id', async () => {
+    createMock.mockResolvedValue('o-new')
 
     const id = await service.stage(tx, payload)
 
-    expect(id).toMatch(/^[0-9a-f-]{36}$/)
-    expect(createMock).toHaveBeenCalledWith({ id, payload }, tx)
+    expect(id).toBe('o-new')
+    expect(createMock).toHaveBeenCalledWith({ payload }, tx)
   })
 
   it('在请求上下文中暂存时把 requestId 一并写入负载', async () => {
-    createMock.mockImplementation(async (record: { id: string }) => record.id)
+    createMock.mockResolvedValue('o-new')
 
     const id = await runWithRequestId('req-1', () => service.stage(tx, payload))
 
-    expect(createMock).toHaveBeenCalledWith({ id, payload: { ...payload, requestId: 'req-1' } }, tx)
+    expect(id).toBe('o-new')
+    expect(createMock).toHaveBeenCalledWith({ payload: { ...payload, requestId: 'req-1' } }, tx)
   })
 })
 

@@ -146,10 +146,9 @@ describe('ProjectService.create', () => {
       }),
       tx,
     )
-    const record = createWithOwnerMock.mock.calls[0]?.[0] as CreateProjectRecord
-    expect(record.id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(createWithOwnerMock.mock.calls[0]?.[0]).not.toHaveProperty('id')
     expect(dto).toEqual({
-      id: record.id,
+      id: 'p1',
       ownerId: 'u1',
       name: '项目',
       description: null,

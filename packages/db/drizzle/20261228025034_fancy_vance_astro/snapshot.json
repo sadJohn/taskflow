@@ -1,0 +1,188 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "076f1b82-7e8e-44e1-84ed-73496bc7dd06",
+  "prevIds": [
+    "d9b7a93d-4a4e-4622-ab0b-d03c65197509"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "task",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.task.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.task",
+        "n|sch|public",
+        "n|col|public.task.id"
+      ],
+      "sqlHash": "a08b8cd847647366"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "project",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.project.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.project",
+        "n|sch|public",
+        "n|col|public.project.id"
+      ],
+      "sqlHash": "6557175d4c1e2868"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activity",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.activity.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.activity",
+        "n|sch|public",
+        "n|col|public.activity.id"
+      ],
+      "sqlHash": "40358df2b5a4b1d2"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "comment",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.comment.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.comment",
+        "n|sch|public",
+        "n|col|public.comment.id"
+      ],
+      "sqlHash": "79e046b25d71a232"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notification",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.notification.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.notification",
+        "n|sch|public",
+        "n|col|public.notification.id"
+      ],
+      "sqlHash": "5e6ba514b0dfabdd"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "idempotency_key",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.idempotency_key.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.idempotency_key",
+        "n|sch|public",
+        "n|col|public.idempotency_key.id"
+      ],
+      "sqlHash": "c933792fea7bbc13"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notification_outbox",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.notification_outbox.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.notification_outbox",
+        "n|sch|public",
+        "n|col|public.notification_outbox.id"
+      ],
+      "sqlHash": "c8444b913c252fbc"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"task\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"project\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"activity\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"comment\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"notification\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"idempotency_key\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"notification_outbox\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    }
+  ]
+}

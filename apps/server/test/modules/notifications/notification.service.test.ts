@@ -11,7 +11,7 @@ const payload = {
 }
 
 describe('NotificationService', () => {
-  it('create 生成 uuidv7 并返回首次写入的通知 DTO', async () => {
+  it('create 返回首次写入的通知 DTO', async () => {
     const createIfNew = vi.fn().mockResolvedValue({
       id: 'n1',
       userId: 'u2',
@@ -35,8 +35,8 @@ describe('NotificationService', () => {
       readAt: null,
       createdAt: '2026-12-20T10:00:00.000Z',
     })
-    const record = createIfNew.mock.calls[0]?.[0] as { id: string; userId: string }
-    expect(record.id).toMatch(/^[0-9a-f-]{36}$/)
+    const record = createIfNew.mock.calls[0]?.[0] as { userId: string }
+    expect(record).not.toHaveProperty('id')
     expect(record).toMatchObject({
       userId: 'u2',
       type: 'task_assigned',

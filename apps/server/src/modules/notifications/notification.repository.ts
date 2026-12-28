@@ -7,7 +7,6 @@ import { DATABASE } from '../database/database.constants.js'
 export type NotificationRow = typeof schema.notification.$inferSelect
 
 export interface CreateNotificationRecord {
-  id: string
   userId: string
   type: NotificationType
   taskId: string | null

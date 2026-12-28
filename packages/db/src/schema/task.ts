@@ -11,7 +11,7 @@ export const taskPriorityEnum = pgEnum('task_priority', TASK_PRIORITIES)
 export const task = pgTable(
   'task',
   {
-    id: text('id').primaryKey(),
+    id: text('id').primaryKey().default(sql`uuidv7()`),
     // 用户删除时级联清理其任务，避免残留无归属数据
     userId: text('user_id')
       .notNull()
