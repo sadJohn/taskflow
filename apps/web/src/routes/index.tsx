@@ -40,6 +40,9 @@ function WelcomePage() {
               <Link to="/login" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
                 {t('welcome.cta.login')}
               </Link>
+              <Link to="/support" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+                {t('welcome.cta.support')}
+              </Link>
             </>
           )}
         </div>

@@ -31,7 +31,11 @@ export function AppHeader() {
                 {t('nav.ai')}
               </Link>
             </>
-          ) : null}
+          ) : session.isPending ? null : (
+            <Link to="/support" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {t('nav.support')}
+            </Link>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {session.data ? <NotificationBell /> : null}
