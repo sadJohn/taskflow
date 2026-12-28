@@ -31,6 +31,8 @@ export function taskListCacheKey(userId: string, version: number, query: TaskLis
     query.priority ?? null,
     query.projectId ?? null,
     query.q ?? null,
+    query.dueFrom ?? null,
+    query.dueTo ?? null,
     query.page,
     query.pageSize,
     query.sortBy,

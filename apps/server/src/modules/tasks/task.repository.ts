@@ -7,7 +7,7 @@ import {
   type TaskStatus,
   toOffsetPagination,
 } from '@repo/shared'
-import { and, asc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export type TaskRow = typeof schema.task.$inferSelect
@@ -78,6 +78,12 @@ export class TaskRepository {
     }
     if (query.projectId) {
       conditions.push(eq(schema.task.projectId, query.projectId))
+    }
+    if (query.dueFrom) {
+      conditions.push(gte(schema.task.dueAt, new Date(query.dueFrom)))
+    }
+    if (query.dueTo) {
+      conditions.push(lte(schema.task.dueAt, new Date(query.dueTo)))
     }
     if (query.q) {
       const pattern = `%${escapeLikePattern(query.q)}%`

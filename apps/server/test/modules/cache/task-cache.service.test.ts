@@ -34,6 +34,8 @@ describe('任务缓存 key 与 TTL 抖动', () => {
       { ...baseQuery, priority: 'high' as const },
       { ...baseQuery, projectId: 'p1' },
       { ...baseQuery, q: '计划' },
+      { ...baseQuery, dueFrom: '2026-12-28T00:00:00.000Z' },
+      { ...baseQuery, dueTo: '2027-01-04T00:00:00.000Z' },
       { ...baseQuery, page: 2 },
       { ...baseQuery, pageSize: 10 },
       { ...baseQuery, sortBy: 'dueAt' as const },

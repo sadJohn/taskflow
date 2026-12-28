@@ -1378,3 +1378,40 @@ describe('TaskService 创建幂等集成', () => {
     expect(await db.select().from(schema.task)).toHaveLength(1)
   })
 })
+
+it('按 dueFrom / dueTo 闭区间过滤任务并排除无截止时间任务', async () => {
+  await db.insert(schema.task).values([
+    {
+      userId: 'u1',
+      title: '范围内',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: new Date('2026-12-30T10:00:00.000Z'),
+    },
+    {
+      userId: 'u1',
+      title: '边界',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: new Date('2027-01-04T00:00:00.000Z'),
+    },
+    {
+      userId: 'u1',
+      title: '范围外',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: new Date('2027-01-05T00:00:00.000Z'),
+    },
+    { userId: 'u1', title: '无截止', status: 'todo', priority: 'medium', dueAt: null },
+  ])
+  const result = await service.list('u1', {
+    page: 1,
+    pageSize: 20,
+    sortBy: 'dueAt',
+    sortOrder: 'asc',
+    dueFrom: '2026-12-28T00:00:00.000Z',
+    dueTo: '2027-01-04T00:00:00.000Z',
+  })
+  expect(result.total).toBe(2)
+  expect(result.items.map((item) => item.title)).toEqual(['范围内', '边界'])
+})

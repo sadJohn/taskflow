@@ -52,6 +52,8 @@ export const taskListQuerySchema = paginationQuerySchema.extend({
   priority: taskPrioritySchema.optional(),
   q: z.string().trim().max(100).optional(),
   projectId: z.string().optional(),
+  dueFrom: z.iso.datetime({ offset: true }).optional(),
+  dueTo: z.iso.datetime({ offset: true }).optional(),
   sortBy: z.enum(['createdAt', 'updatedAt', 'dueAt']).default('createdAt'),
   sortOrder: sortOrderSchema.default('desc'),
 })
