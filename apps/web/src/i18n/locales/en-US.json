@@ -83,7 +83,8 @@
     "signOutSuccess": "Signed out"
   },
   "userMenu": {
-    "settings": "Settings"
+    "settings": "Settings",
+    "knowledge": "Knowledge base"
   },
   "theme": {
     "light": "Light",
@@ -509,6 +510,62 @@
     "footer": "Answers are generated from the site knowledge base for reference only; sign in to use the AI Assistant to query your personal tasks",
     "goToAssistant": "Go to AI Assistant",
     "error": "Support couldn't answer right now. Please try again later."
+  },
+  "admin": {
+    "knowledge": {
+      "title": "Knowledge base",
+      "description": "Upload site documentation; the AI Assistant and Support will answer user questions based on this content",
+      "upload": {
+        "title": "Upload document",
+        "titleLabel": "Title (optional)",
+        "titlePlaceholder": "Leave empty to use the file name",
+        "dropTitle": "Drag a file here, or click to select",
+        "dropHint": "Supports .md / .txt / .pdf / .docx, up to 5MB per file",
+        "selectedFile": "Selected: {{name}} ({{size}})",
+        "submit": "Upload and index",
+        "hint": "Uploaded files are automatically chunked and embedded; they become searchable once the status is \"Ready\"",
+        "success": "Document uploaded and indexing started"
+      },
+      "list": {
+        "title": "Documents",
+        "columns": {
+          "title": "Title",
+          "fileName": "File name",
+          "size": "Size",
+          "chunks": "Chunks",
+          "status": "Status",
+          "updatedAt": "Updated",
+          "actions": "Actions"
+        },
+        "empty": "No documents yet. Upload a site guide to start building the knowledge base.",
+        "loadError": "Failed to load documents",
+        "failureReason": "Reason: {{reason}}"
+      },
+      "status": {
+        "pending": "Pending",
+        "processing": "Processing",
+        "ready": "Ready",
+        "failed": "Failed"
+      },
+      "actions": {
+        "reindex": "Reindex",
+        "retry": "Retry",
+        "delete": "Delete"
+      },
+      "delete": {
+        "title": "Delete document",
+        "description": "Deleting this document and its chunks cannot be undone. Continue?",
+        "confirm": "Delete",
+        "success": "Document deleted"
+      },
+      "reindex": {
+        "success": "Reindexing started"
+      },
+      "validation": {
+        "type": "Only .md / .txt / .pdf / .docx files are supported",
+        "size": "File must be 5MB or smaller"
+      }
+    }
   },
   "common": {
     "ok": "Operation succeeded",

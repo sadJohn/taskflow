@@ -83,7 +83,8 @@
     "signOutSuccess": "已退出登录"
   },
   "userMenu": {
-    "settings": "用户设置"
+    "settings": "用户设置",
+    "knowledge": "知识库管理"
   },
   "theme": {
     "light": "浅色",
@@ -509,6 +510,62 @@
     "footer": "回答基于站点知识库生成，仅供参考；登录后可使用 AI 助手查询个人任务",
     "goToAssistant": "前往 AI 助手",
     "error": "智能客服暂时无法回答，请稍后重试。"
+  },
+  "admin": {
+    "knowledge": {
+      "title": "知识库管理",
+      "description": "上传站点说明文档，AI 助手与智能客服将基于这些内容回答用户问题",
+      "upload": {
+        "title": "上传文档",
+        "titleLabel": "标题（可选）",
+        "titlePlaceholder": "留空则使用文件名",
+        "dropTitle": "拖拽文件到此处，或点击选择文件",
+        "dropHint": "支持 .md / .txt / .pdf / .docx，单个文件不超过 5MB",
+        "selectedFile": "已选文件：{{name}}（{{size}}）",
+        "submit": "上传并索引",
+        "hint": "上传后会自动分片并生成向量，状态变为「就绪」后即可被检索",
+        "success": "文档已上传，正在建立索引"
+      },
+      "list": {
+        "title": "文档列表",
+        "columns": {
+          "title": "标题",
+          "fileName": "文件名",
+          "size": "大小",
+          "chunks": "分块",
+          "status": "状态",
+          "updatedAt": "更新时间",
+          "actions": "操作"
+        },
+        "empty": "还没有知识文档，上传一份站点说明开始构建知识库",
+        "loadError": "加载文档列表失败",
+        "failureReason": "失败原因：{{reason}}"
+      },
+      "status": {
+        "pending": "待处理",
+        "processing": "处理中",
+        "ready": "就绪",
+        "failed": "失败"
+      },
+      "actions": {
+        "reindex": "重新索引",
+        "retry": "重试",
+        "delete": "删除"
+      },
+      "delete": {
+        "title": "删除文档",
+        "description": "删除后该文档及其分块将无法恢复，确认删除吗？",
+        "confirm": "确认删除",
+        "success": "文档已删除"
+      },
+      "reindex": {
+        "success": "已重新开始索引"
+      },
+      "validation": {
+        "type": "仅支持 .md / .txt / .pdf / .docx 文件",
+        "size": "文件大小不能超过 5MB"
+      }
+    }
   },
   "common": {
     "ok": "操作成功",
