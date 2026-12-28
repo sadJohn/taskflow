@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { AI_EMBEDDING_DIMENSIONS, ErrorCode, MessageKey } from '@repo/shared'
 import { type EmbeddingModel, embedMany, type LanguageModel } from 'ai'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
-import type { ConfigService } from '../../config/config.service.js'
+import { ConfigService } from '../../config/config.service.js'
 
 type GoogleProvider = ReturnType<typeof createGoogleGenerativeAI>
 

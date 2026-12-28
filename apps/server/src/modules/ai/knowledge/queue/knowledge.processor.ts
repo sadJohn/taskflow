@@ -1,13 +1,13 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq'
 import { Logger } from '@nestjs/common'
 import { type Job, UnrecoverableError } from 'bullmq'
-import type { PinoLogger } from 'nestjs-pino'
+import { PinoLogger } from 'nestjs-pino'
 import {
   resolveJobRequestId,
   runWithLogContext,
 } from '../../../../common/logging/request-context.js'
 import { withJobTimeout } from '../../../jobs/job-timeout.js'
-import type { KnowledgeIngestionService } from '../knowledge-ingestion.service.js'
+import { KnowledgeIngestionService } from '../knowledge-ingestion.service.js'
 import {
   KNOWLEDGE_INDEX_JOB_TIMEOUT_MS,
   KNOWLEDGE_JOB_NAMES,

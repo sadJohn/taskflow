@@ -15,7 +15,7 @@ import { AdminGuard } from '../../../common/guards/admin.guard.js'
 import { AuthGuard } from '../../../common/guards/auth.guard.js'
 import { RateLimitGuard } from '../../../common/guards/rate-limit.guard.js'
 import type { SessionUser } from '../../auth/auth.service.js'
-import type { KnowledgeService } from './knowledge.service.js'
+import { KnowledgeService } from './knowledge.service.js'
 import { readKnowledgeUploadBody } from './knowledge-file.js'
 
 @Controller('ai/admin/documents')

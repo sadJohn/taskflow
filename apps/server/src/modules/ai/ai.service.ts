@@ -17,17 +17,18 @@ import {
 } from '@repo/shared'
 import { createUIMessageStreamResponse, stepCountIs, streamText, toUIMessageStream } from 'ai'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
-import type { ProjectService } from '../projects/project.service.js'
-import type { TaskService } from '../tasks/task.service.js'
-import type { AiConversationRow, AiMessageRow, AiRepository } from './ai.repository.js'
-import type { AiModelService } from './ai-model.service.js'
+import { ProjectService } from '../projects/project.service.js'
+import { TaskService } from '../tasks/task.service.js'
+import type { AiConversationRow, AiMessageRow } from './ai.repository.js'
+import { AiRepository } from './ai.repository.js'
+import { AiModelService } from './ai-model.service.js'
 import {
   buildAssistantSystemPrompt,
   buildConversationTitle,
   buildSupportSystemPrompt,
 } from './ai-prompt.js'
 import { createAssistantTools } from './ai-tools.js'
-import type { KnowledgeService } from './knowledge/knowledge.service.js'
+import { KnowledgeService } from './knowledge/knowledge.service.js'
 
 export interface StartChatOptions {
   signal?: AbortSignal

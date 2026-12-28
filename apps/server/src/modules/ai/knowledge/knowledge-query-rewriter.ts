@@ -6,7 +6,7 @@ import {
   AI_REWRITE_TIMEOUT_MS,
 } from '@repo/shared'
 import { generateText } from 'ai'
-import type { AiModelService } from '../ai-model.service.js'
+import { AiModelService } from '../ai-model.service.js'
 import {
   buildQueryRewritePrompt,
   buildQueryRewriteSystemPrompt,
