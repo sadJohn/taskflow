@@ -9,6 +9,7 @@ import { ShutdownService } from './common/lifecycle/shutdown.service.js'
 import { resolvePinoHttpOptions } from './common/logging/pino.config.js'
 import { ConfigModule } from './config/config.module.js'
 import { env } from './config/env.js'
+import { AiModule } from './modules/ai/ai.module.js'
 import { AiModelModule } from './modules/ai/ai-model.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { CommentModule } from './modules/comments/comment.module.js'
@@ -34,6 +35,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
     NotificationQueueModule.register(),
     ScheduleQueueModule.register(),
     AiModelModule,
+    AiModule,
     AuthModule,
     TaskModule,
     ProjectModule,
