@@ -11,7 +11,8 @@
   "nav": {
     "tasks": "Tasks",
     "projects": "Projects",
-    "ai": "AI Assistant"
+    "ai": "AI Assistant",
+    "support": "Support"
   },
   "welcome": {
     "title": "Welcome to TaskFlow",
@@ -19,7 +20,8 @@
     "cta": {
       "login": "Sign in",
       "register": "Sign up",
-      "tasks": "Go to tasks"
+      "tasks": "Go to tasks",
+      "support": "Support"
     },
     "features": {
       "plan": {
@@ -489,6 +491,24 @@
       "retry": "Retry"
     },
     "scrollToBottom": "Scroll to bottom"
+  },
+  "support": {
+    "title": "Support",
+    "description": "Ask me anything about TaskFlow features and usage",
+    "welcome": "Hi! I'm TaskFlow Support. How can I help you?",
+    "examples": {
+      "whatCanDo": "What can TaskFlow do?",
+      "howToCreateProject": "How do I create a project?",
+      "howToAssignTask": "How do I assign a task?",
+      "loginMethods": "What sign-in methods are supported?"
+    },
+    "input": {
+      "placeholder": "Type your question…",
+      "hint": "Enter to send, Shift + Enter for new line · AI can make mistakes, please verify important information"
+    },
+    "footer": "Answers are generated from the site knowledge base for reference only; sign in to use the AI Assistant to query your personal tasks",
+    "goToAssistant": "Go to AI Assistant",
+    "error": "Support couldn't answer right now. Please try again later."
   },
   "common": {
     "ok": "Operation succeeded",

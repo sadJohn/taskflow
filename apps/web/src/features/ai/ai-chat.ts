@@ -1,5 +1,11 @@
 import { useChat } from '@ai-sdk/react'
-import { AI_CONVERSATION_ID_HEADER, type AiMessageDto, ErrorCode } from '@repo/shared'
+import {
+  AI_CONVERSATION_ID_HEADER,
+  AI_SUPPORT_HISTORY_MAX_ITEMS,
+  type AiMessageDto,
+  type AiSupportChatRequest,
+  ErrorCode,
+} from '@repo/shared'
 import { type ChatStatus, DefaultChatTransport, type UIMessage } from 'ai'
 import { useRef } from 'react'
 import { getCurrentLanguage } from '@/i18n'
@@ -36,6 +42,38 @@ export function buildChatRequestPayload(input: {
   if (conversationId) payload.conversationId = conversationId
   const timezone = input.timezone?.trim()
   if (timezone) payload.timezone = timezone
+  return payload
+}
+
+export function buildSupportChatRequestPayload(
+  messages: UIMessage[],
+  timezone?: string,
+): AiSupportChatRequest {
+  // 游客对话无服务端持久化，需携带最近若干轮历史供模型理解上下文
+  let lastUserIndex = -1
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role === 'user') {
+      lastUserIndex = index
+      break
+    }
+  }
+  const lastUserMessage = lastUserIndex >= 0 ? messages[lastUserIndex] : undefined
+  const payload: AiSupportChatRequest = {
+    message: lastUserMessage ? getUIMessageText(lastUserMessage).trim() : '',
+    history:
+      lastUserIndex > 0
+        ? messages
+            .slice(0, lastUserIndex)
+            .flatMap((message) => {
+              if (message.role !== 'user' && message.role !== 'assistant') return []
+              const content = getUIMessageText(message).trim()
+              return content ? [{ role: message.role, content }] : []
+            })
+            .slice(-AI_SUPPORT_HISTORY_MAX_ITEMS)
+        : [],
+  }
+  const trimmedTimezone = timezone?.trim()
+  if (trimmedTimezone) payload.timezone = trimmedTimezone
   return payload
 }
 
@@ -173,6 +211,71 @@ export function createAssistantTransport(
       }),
     }),
   })
+}
+
+export function createSupportTransport(): DefaultChatTransport<UIMessage> {
+  return new DefaultChatTransport<UIMessage>({
+    api: `${env.apiBaseUrl}/api/ai/support/chat`,
+    credentials: 'include',
+    headers: () => ({ 'Accept-Language': getCurrentLanguage() }),
+    fetch: async (input, init) => {
+      const response = await fetch(input, init)
+      if (!response.ok) {
+        const body = await readErrorBody(response)
+        throw createApiErrorFromResponse(
+          response.status,
+          body,
+          response.headers.get('x-request-id') ?? undefined,
+        )
+      }
+      return response
+    },
+    prepareSendMessagesRequest: ({ messages }) => ({
+      body: buildSupportChatRequestPayload(messages, resolveBrowserTimezone()),
+    }),
+  })
+}
+
+export interface UseSupportChatOptions {
+  onError?: (error: unknown) => void
+}
+
+export interface UseSupportChatResult {
+  messages: UIMessage[]
+  status: ChatStatus
+  error: unknown
+  sendMessage: (text: string) => void
+  stop: () => void
+}
+
+export function useSupportChat(options?: UseSupportChatOptions): UseSupportChatResult {
+  const optionsRef = useRef({ onError: options?.onError })
+  optionsRef.current = { onError: options?.onError }
+
+  // transport 只创建一次，避免重新渲染中断当前流
+  const transportRef = useRef<DefaultChatTransport<UIMessage> | null>(null)
+  if (transportRef.current === null) {
+    transportRef.current = createSupportTransport()
+  }
+
+  const chat = useChat({
+    transport: transportRef.current,
+    onError: (error) => {
+      optionsRef.current.onError?.(error)
+    },
+  })
+
+  return {
+    messages: chat.messages,
+    status: chat.status,
+    error: chat.error,
+    sendMessage: (text: string) => {
+      void chat.sendMessage({ text })
+    },
+    stop: () => {
+      void chat.stop()
+    },
+  }
 }
 
 export interface UseAssistantChatOptions {

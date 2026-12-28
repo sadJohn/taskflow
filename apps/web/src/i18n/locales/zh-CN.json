@@ -11,7 +11,8 @@
   "nav": {
     "tasks": "任务",
     "projects": "项目",
-    "ai": "AI 助手"
+    "ai": "AI 助手",
+    "support": "智能客服"
   },
   "welcome": {
     "title": "欢迎使用 TaskFlow",
@@ -19,7 +20,8 @@
     "cta": {
       "login": "登录",
       "register": "注册",
-      "tasks": "进入任务"
+      "tasks": "进入任务",
+      "support": "智能客服"
     },
     "features": {
       "plan": {
@@ -489,6 +491,24 @@
       "retry": "重试"
     },
     "scrollToBottom": "回到底部"
+  },
+  "support": {
+    "title": "智能客服",
+    "description": "关于 TaskFlow 的功能与使用问题，都可以问我",
+    "welcome": "你好！我是 TaskFlow 智能客服，请问有什么可以帮你？",
+    "examples": {
+      "whatCanDo": "TaskFlow 能做什么？",
+      "howToCreateProject": "如何创建项目？",
+      "howToAssignTask": "如何给任务设置负责人？",
+      "loginMethods": "支持哪些登录方式？"
+    },
+    "input": {
+      "placeholder": "输入你的问题…",
+      "hint": "Enter 发送，Shift + Enter 换行 · 回答由 AI 生成，请核对重要信息"
+    },
+    "footer": "回答基于站点知识库生成，仅供参考；登录后可使用 AI 助手查询个人任务",
+    "goToAssistant": "前往 AI 助手",
+    "error": "智能客服暂时无法回答，请稍后重试。"
   },
   "common": {
     "ok": "操作成功",
