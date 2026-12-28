@@ -1,4 +1,9 @@
-import { AI_CONVERSATION_ID_HEADER, ErrorCode, MessageKey } from '@repo/shared'
+import {
+  AI_CONVERSATION_ID_HEADER,
+  AI_SUPPORT_HISTORY_MAX_ITEMS,
+  ErrorCode,
+  MessageKey,
+} from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BusinessException } from '../../../src/common/exceptions/business.exception.js'
 import type { AiRepository } from '../../../src/modules/ai/ai.repository.js'
@@ -319,5 +324,82 @@ describe('AiService 流式对话', () => {
 
     await capturedOptions.onFinish?.({ text: '部分回答', usage: { totalTokens: 10 } })
     expect(repositoryMock.createMessage).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('AiService 游客客服', () => {
+  it('startSupportChat 只注入知识库上下文与最近历史，不注册工具也不写库', async () => {
+    knowledgeMock.retrieveContext.mockResolvedValue({
+      chunks: [{ title: '产品手册', content: '如何创建项目', score: 0.9 }],
+      hasKnowledgeBase: true,
+    })
+    mockStream('客服回答')
+    const history = [
+      { role: 'user' as const, content: 'TaskFlow 能做什么？' },
+      { role: 'assistant' as const, content: '它是一款任务管理工具。' },
+    ]
+    const service = createService()
+    const result = await service.startSupportChat({
+      message: '如何创建项目？',
+      history,
+      timezone: 'Asia/Shanghai',
+    })
+
+    expect(knowledgeMock.retrieveContext).toHaveBeenCalledWith({
+      message: '如何创建项目？',
+      history,
+    })
+    const options = streamTextMock.mock.calls[0]?.[0]
+    expect(options.tools).toBeUndefined()
+    expect(options.system).toContain('仅依据站点知识库回答')
+    expect(options.system).toContain('产品手册')
+    expect(options.messages).toEqual([
+      { role: 'user', content: 'TaskFlow 能做什么？' },
+      { role: 'assistant', content: '它是一款任务管理工具。' },
+      { role: 'user', content: '如何创建项目？' },
+    ])
+    expect(repositoryMock.createConversation).not.toHaveBeenCalled()
+    expect(repositoryMock.createMessage).not.toHaveBeenCalled()
+    expect(result.response.headers.get('X-Conversation-Id')).toBeNull()
+  })
+
+  it('startSupportChat 在 AI 未配置时抛 503 且不检索知识库', async () => {
+    modelMock.requireChatModel.mockImplementationOnce(() => {
+      throw new BusinessException(ErrorCode.AiUnavailable, MessageKey.AiUnavailable)
+    })
+    await expect(
+      createService().startSupportChat({ message: '你好', history: [] }),
+    ).rejects.toMatchObject({ code: 'AI_UNAVAILABLE' })
+    expect(knowledgeMock.retrieveContext).not.toHaveBeenCalled()
+    expect(streamTextMock).not.toHaveBeenCalled()
+  })
+
+  it('startSupportChat 将 AbortSignal 传给 streamText', async () => {
+    knowledgeMock.retrieveContext.mockResolvedValue({ chunks: [], hasKnowledgeBase: false })
+    mockStream('ok')
+    const controller = new AbortController()
+    await createService().startSupportChat(
+      { message: 'hi', history: [] },
+      { signal: controller.signal },
+    )
+    expect(streamTextMock.mock.calls[0]?.[0].abortSignal).toBe(controller.signal)
+  })
+
+  it('startSupportChat 历史超过上限时仅保留最近 10 条', async () => {
+    knowledgeMock.retrieveContext.mockResolvedValue({ chunks: [], hasKnowledgeBase: false })
+    mockStream('ok')
+    const history = Array.from({ length: AI_SUPPORT_HISTORY_MAX_ITEMS + 2 }, (_, index) => ({
+      role: (index % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
+      content: `历史 ${index + 1}`,
+    }))
+    await createService().startSupportChat({ message: '最新问题', history })
+
+    const kept = history.slice(-AI_SUPPORT_HISTORY_MAX_ITEMS)
+    expect(knowledgeMock.retrieveContext).toHaveBeenCalledWith({
+      message: '最新问题',
+      history: kept,
+    })
+    const options = streamTextMock.mock.calls[0]?.[0]
+    expect(options.messages).toEqual([...kept, { role: 'user', content: '最新问题' }])
   })
 })

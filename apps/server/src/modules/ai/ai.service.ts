@@ -3,10 +3,12 @@ import {
   AI_CONVERSATION_HISTORY_LIMIT,
   AI_CONVERSATION_ID_HEADER,
   AI_MAX_TOOL_STEPS,
+  AI_SUPPORT_HISTORY_MAX_ITEMS,
   type AiChatRequest,
   type AiConversationDto,
   type AiMessageDto,
   type AiMessageListDto,
+  type AiSupportChatRequest,
   ErrorCode,
   MessageKey,
   type Paginated,
@@ -19,7 +21,11 @@ import type { ProjectService } from '../projects/project.service.js'
 import type { TaskService } from '../tasks/task.service.js'
 import type { AiConversationRow, AiMessageRow, AiRepository } from './ai.repository.js'
 import type { AiModelService } from './ai-model.service.js'
-import { buildAssistantSystemPrompt, buildConversationTitle } from './ai-prompt.js'
+import {
+  buildAssistantSystemPrompt,
+  buildConversationTitle,
+  buildSupportSystemPrompt,
+} from './ai-prompt.js'
 import { createAssistantTools } from './ai-tools.js'
 import type { KnowledgeService } from './knowledge/knowledge.service.js'
 
@@ -193,6 +199,48 @@ export class AiService {
       response: createUIMessageStreamResponse({
         stream: toUIMessageStream({ stream: result.stream }),
         headers: { [AI_CONVERSATION_ID_HEADER]: conversationId },
+      }),
+    }
+  }
+
+  async startSupportChat(
+    input: AiSupportChatRequest,
+    options?: StartChatOptions,
+  ): Promise<StartChatResult> {
+    // AI 未配置等可失败点全部在写出任何响应头之前完成
+    const model = this.model.requireChatModel()
+    const history = input.history.slice(-AI_SUPPORT_HISTORY_MAX_ITEMS)
+    const retrieval = await this.knowledge.retrieveContext({
+      message: input.message,
+      history,
+    })
+    const system = buildSupportSystemPrompt({
+      timezone: input.timezone,
+      knowledge: retrieval.chunks,
+      hasKnowledgeBase: retrieval.hasKnowledgeBase,
+    })
+    const messages = [
+      ...history.map(({ role, content }) => ({ role, content })),
+      { role: 'user' as const, content: input.message },
+    ]
+
+    // 游客客服不落库、不注册任何工具，仅基于请求携带的历史与知识库上下文回答
+    const result = streamText({
+      model,
+      system,
+      messages,
+      abortSignal: options?.signal,
+      onFinish: ({ usage }) => {
+        this.logger.log({ usage }, '游客客服对话完成')
+      },
+      onError: ({ error }) => {
+        this.logger.error({ err: error }, '游客客服对话生成失败')
+      },
+    })
+
+    return {
+      response: createUIMessageStreamResponse({
+        stream: toUIMessageStream({ stream: result.stream }),
       }),
     }
   }
