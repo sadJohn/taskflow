@@ -17,6 +17,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as AuthAiRouteImport } from './routes/_auth/ai'
 import { Route as AuthNotificationsRouteImport } from './routes/_auth/notifications'
 import { Route as AuthSettingsRouteImport } from './routes/_auth/settings'
+import { Route as AuthAdminKnowledgeRouteImport } from './routes/_auth/admin/knowledge'
 import { Route as AuthProjectsIndexRouteImport } from './routes/_auth/projects/index'
 import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
 import { Route as AuthTasksIndexRouteImport } from './routes/_auth/tasks/index'
@@ -61,6 +62,11 @@ const AuthSettingsRoute = AuthSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthAdminKnowledgeRoute = AuthAdminKnowledgeRouteImport.update({
+  id: '/admin/knowledge',
+  path: '/admin/knowledge',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthProjectsIndexRoute = AuthProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/ai': typeof AuthAiRoute
   '/notifications': typeof AuthNotificationsRoute
   '/settings': typeof AuthSettingsRoute
+  '/admin/knowledge': typeof AuthAdminKnowledgeRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/tasks/$taskId': typeof AuthTasksTaskIdRoute
   '/projects/': typeof AuthProjectsIndexRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/ai': typeof AuthAiRoute
   '/notifications': typeof AuthNotificationsRoute
   '/settings': typeof AuthSettingsRoute
+  '/admin/knowledge': typeof AuthAdminKnowledgeRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/tasks/$taskId': typeof AuthTasksTaskIdRoute
   '/projects': typeof AuthProjectsIndexRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/_auth/ai': typeof AuthAiRoute
   '/_auth/notifications': typeof AuthNotificationsRoute
   '/_auth/settings': typeof AuthSettingsRoute
+  '/_auth/admin/knowledge': typeof AuthAdminKnowledgeRoute
   '/_auth/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/_auth/tasks/$taskId': typeof AuthTasksTaskIdRoute
   '/_auth/projects/': typeof AuthProjectsIndexRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | '/ai'
     | '/notifications'
     | '/settings'
+    | '/admin/knowledge'
     | '/projects/$projectId'
     | '/tasks/$taskId'
     | '/projects/'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/ai'
     | '/notifications'
     | '/settings'
+    | '/admin/knowledge'
     | '/projects/$projectId'
     | '/tasks/$taskId'
     | '/projects'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/_auth/ai'
     | '/_auth/notifications'
     | '/_auth/settings'
+    | '/_auth/admin/knowledge'
     | '/_auth/projects/$projectId'
     | '/_auth/tasks/$taskId'
     | '/_auth/projects/'
@@ -232,6 +244,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSettingsRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/admin/knowledge': {
+      id: '/_auth/admin/knowledge'
+      path: '/admin/knowledge'
+      fullPath: '/admin/knowledge'
+      preLoaderRoute: typeof AuthAdminKnowledgeRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/projects/': {
       id: '/_auth/projects/'
       path: '/projects'
@@ -267,6 +286,7 @@ interface AuthRouteRouteChildren {
   AuthAiRoute: typeof AuthAiRoute
   AuthNotificationsRoute: typeof AuthNotificationsRoute
   AuthSettingsRoute: typeof AuthSettingsRoute
+  AuthAdminKnowledgeRoute: typeof AuthAdminKnowledgeRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
   AuthTasksTaskIdRoute: typeof AuthTasksTaskIdRoute
   AuthProjectsIndexRoute: typeof AuthProjectsIndexRoute
@@ -277,6 +297,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthAiRoute: AuthAiRoute,
   AuthNotificationsRoute: AuthNotificationsRoute,
   AuthSettingsRoute: AuthSettingsRoute,
+  AuthAdminKnowledgeRoute: AuthAdminKnowledgeRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
   AuthTasksTaskIdRoute: AuthTasksTaskIdRoute,
   AuthProjectsIndexRoute: AuthProjectsIndexRoute,

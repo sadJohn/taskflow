@@ -1,6 +1,6 @@
 import type { AiDocumentStatus, AiKnowledgeDocumentDto } from '@repo/shared'
 import { AlertCircle, CheckCircle2, Clock, Loader2, RefreshCw, Trash2 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { Fragment, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Pagination } from '@/components/pagination'
@@ -47,7 +47,9 @@ function KnowledgeStatusBadge({ status }: { status: AiDocumentStatus }): ReactNo
     )
 
   return (
-    <Badge className={cn('inline-flex items-center gap-1', STATUS_STYLES[status])}>
+    <Badge
+      className={cn('inline-flex items-center gap-1 whitespace-nowrap', STATUS_STYLES[status])}
+    >
       {icon}
       {t(`admin.knowledge.status.${status}`)}
     </Badge>
@@ -159,58 +161,75 @@ export function KnowledgeDocumentList({
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full text-sm">
+                <table className="w-full min-w-220 table-fixed text-sm">
                   <thead>
-                    <tr className="border-b text-left text-xs text-muted-foreground">
-                      <th className="px-4 py-2 font-medium">
+                    <tr className="h-10 border-b text-left text-xs text-muted-foreground">
+                      <th className="px-4 py-0 font-medium">
                         {t('admin.knowledge.list.columns.title')}
                       </th>
-                      <th className="px-4 py-2 font-medium">
+                      <th className="w-36 px-4 py-0 font-medium">
                         {t('admin.knowledge.list.columns.fileName')}
                       </th>
-                      <th className="px-4 py-2 font-medium">
+                      <th className="w-20 px-4 py-0 font-medium">
                         {t('admin.knowledge.list.columns.size')}
                       </th>
-                      <th className="px-4 py-2 font-medium">
+                      <th className="w-16 px-4 py-0 font-medium">
                         {t('admin.knowledge.list.columns.chunks')}
                       </th>
-                      <th className="px-4 py-2 font-medium">
+                      <th className="w-28 px-4 py-0 font-medium">
                         {t('admin.knowledge.list.columns.status')}
                       </th>
-                      <th className="px-4 py-2 font-medium">
+                      <th className="w-32 px-4 py-0 font-medium">
                         {t('admin.knowledge.list.columns.updatedAt')}
                       </th>
-                      <th className="px-4 py-2 text-right font-medium">
+                      <th className="w-40 px-4 py-0 text-right font-medium">
                         {t('admin.knowledge.list.columns.actions')}
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     {items.map((document) => (
-                      <tr key={document.id} className="border-b last:border-b-0">
-                        <td className="px-4 py-3 align-top">
-                          <p className="font-medium">{document.title}</p>
-                          {document.status === 'failed' ? (
-                            <p className="mt-1 text-xs text-destructive">{failureText(document)}</p>
-                          ) : null}
-                        </td>
-                        <td className="px-4 py-3 align-top text-muted-foreground">
-                          {document.fileName}
-                        </td>
-                        <td className="px-4 py-3 align-top text-muted-foreground">
-                          {formatFileSize(document.sizeBytes)}
-                        </td>
-                        <td className="px-4 py-3 align-top text-muted-foreground">
-                          {document.chunkCount}
-                        </td>
-                        <td className="px-4 py-3 align-top">
-                          <KnowledgeStatusBadge status={document.status} />
-                        </td>
-                        <td className="px-4 py-3 align-top text-muted-foreground">
-                          {formatConversationTime(document.updatedAt, undefined, language)}
-                        </td>
-                        <td className="px-4 py-3 align-top">{renderActions(document)}</td>
-                      </tr>
+                      <Fragment key={document.id}>
+                        <tr className="h-14 border-b last:border-b-0">
+                          <td className="h-14 px-4 py-0 align-middle">
+                            <p className="truncate font-medium" title={document.title}>
+                              {document.title}
+                            </p>
+                          </td>
+                          <td className="h-14 px-4 py-0 align-middle text-muted-foreground">
+                            <p className="truncate" title={document.fileName}>
+                              {document.fileName}
+                            </p>
+                          </td>
+                          <td className="h-14 px-4 py-0 align-middle text-muted-foreground">
+                            <p className="truncate">{formatFileSize(document.sizeBytes)}</p>
+                          </td>
+                          <td className="h-14 px-4 py-0 align-middle text-muted-foreground">
+                            <p className="truncate">{document.chunkCount}</p>
+                          </td>
+                          <td className="h-14 px-4 py-0 align-middle">
+                            <KnowledgeStatusBadge status={document.status} />
+                          </td>
+                          <td className="h-14 px-4 py-0 align-middle text-muted-foreground">
+                            <p className="truncate">
+                              {formatConversationTime(document.updatedAt, undefined, language)}
+                            </p>
+                          </td>
+                          <td className="h-14 px-4 py-0 align-middle">{renderActions(document)}</td>
+                        </tr>
+                        {document.status === 'failed' ? (
+                          <tr className="h-8 border-b last:border-b-0">
+                            <td colSpan={7} className="h-8 px-4 py-0 align-middle">
+                              <p
+                                className="truncate text-xs text-destructive"
+                                title={failureText(document)}
+                              >
+                                {failureText(document)}
+                              </p>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -220,25 +239,37 @@ export function KnowledgeDocumentList({
                   <Card key={document.id} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">{document.title}</p>
-                        <p className="truncate text-xs text-muted-foreground">
+                        <p className="truncate font-medium" title={document.title}>
+                          {document.title}
+                        </p>
+                        <p
+                          className="truncate text-xs text-muted-foreground"
+                          title={document.fileName}
+                        >
                           {document.fileName}
                         </p>
                       </div>
                       <KnowledgeStatusBadge status={document.status} />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span>
+                      <span className="whitespace-nowrap">
                         {t('admin.knowledge.list.columns.size')}:{' '}
                         {formatFileSize(document.sizeBytes)}
                       </span>
-                      <span>
+                      <span className="whitespace-nowrap">
                         {t('admin.knowledge.list.columns.chunks')}: {document.chunkCount}
                       </span>
-                      <span>{formatConversationTime(document.updatedAt, undefined, language)}</span>
+                      <span className="whitespace-nowrap">
+                        {formatConversationTime(document.updatedAt, undefined, language)}
+                      </span>
                     </div>
                     {document.status === 'failed' ? (
-                      <p className="text-xs text-destructive">{failureText(document)}</p>
+                      <p
+                        className="truncate text-xs text-destructive"
+                        title={failureText(document)}
+                      >
+                        {failureText(document)}
+                      </p>
                     ) : null}
                     {renderActions(document)}
                   </Card>

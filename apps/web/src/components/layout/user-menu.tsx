@@ -1,6 +1,6 @@
 import type { UserProfileDto } from '@repo/shared'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ChevronDown, Loader2, LogOut, Settings } from 'lucide-react'
+import { BookOpen, ChevronDown, Loader2, LogOut, Settings } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -17,7 +17,7 @@ import { useSignOut } from '@/features/auth/auth-hooks'
 import { toastError, toastSuccess } from '@/lib/utils'
 
 interface UserMenuProps {
-  user: Pick<UserProfileDto, 'name' | 'email' | 'imageUrl'>
+  user: Pick<UserProfileDto, 'name' | 'email' | 'imageUrl' | 'isAdmin'>
 }
 
 const CLOSE_DELAY_MS = 120
@@ -89,6 +89,14 @@ export function UserMenu({ user }: UserMenuProps) {
           <span className="truncate text-xs text-muted-foreground">{user.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {user.isAdmin ? (
+          <DropdownMenuItem asChild>
+            <Link to="/admin/knowledge">
+              <BookOpen className="size-4" />
+              {t('userMenu.knowledge')}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem asChild>
           <Link to="/settings">
             <Settings className="size-4" />
