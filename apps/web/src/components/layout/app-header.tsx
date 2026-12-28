@@ -27,6 +27,9 @@ export function AppHeader() {
               <Link to="/projects" className="text-sm text-muted-foreground hover:text-foreground">
                 {t('nav.projects')}
               </Link>
+              <Link to="/ai" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                {t('nav.ai')}
+              </Link>
             </>
           ) : null}
         </div>

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as AuthAiRouteImport } from './routes/_auth/ai'
 import { Route as AuthNotificationsRouteImport } from './routes/_auth/notifications'
 import { Route as AuthSettingsRouteImport } from './routes/_auth/settings'
 import { Route as AuthProjectsIndexRouteImport } from './routes/_auth/projects/index'
@@ -38,6 +39,11 @@ const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthAiRoute = AuthAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
 const AuthNotificationsRoute = AuthNotificationsRouteImport.update({
   id: '/notifications',
@@ -74,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/ai': typeof AuthAiRoute
   '/notifications': typeof AuthNotificationsRoute
   '/settings': typeof AuthSettingsRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/ai': typeof AuthAiRoute
   '/notifications': typeof AuthNotificationsRoute
   '/settings': typeof AuthSettingsRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/_auth/ai': typeof AuthAiRoute
   '/_auth/notifications': typeof AuthNotificationsRoute
   '/_auth/settings': typeof AuthSettingsRoute
   '/_auth/projects/$projectId': typeof AuthProjectsProjectIdRoute
@@ -111,6 +120,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/register'
+    | '/ai'
     | '/notifications'
     | '/settings'
     | '/projects/$projectId'
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/register'
+    | '/ai'
     | '/notifications'
     | '/settings'
     | '/projects/$projectId'
@@ -134,6 +145,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/login'
     | '/register'
+    | '/_auth/ai'
     | '/_auth/notifications'
     | '/_auth/settings'
     | '/_auth/projects/$projectId'
@@ -178,6 +190,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/register'
       preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_auth/ai': {
+      id: '/_auth/ai'
+      path: '/ai'
+      fullPath: '/ai'
+      preLoaderRoute: typeof AuthAiRouteImport
+      parentRoute: typeof AuthRouteRoute
     }
     '/_auth/notifications': {
       id: '/_auth/notifications'
@@ -225,6 +244,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthRouteRouteChildren {
+  AuthAiRoute: typeof AuthAiRoute
   AuthNotificationsRoute: typeof AuthNotificationsRoute
   AuthSettingsRoute: typeof AuthSettingsRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
@@ -234,6 +254,7 @@ interface AuthRouteRouteChildren {
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
+  AuthAiRoute: AuthAiRoute,
   AuthNotificationsRoute: AuthNotificationsRoute,
   AuthSettingsRoute: AuthSettingsRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
