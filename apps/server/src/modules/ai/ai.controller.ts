@@ -1,16 +1,20 @@
-import { Controller, Delete, Get, Param, UseGuards } from '@nestjs/common'
+import { Controller, Delete, Get, Param, Post, Res, UseGuards } from '@nestjs/common'
+import type { NodeResponse } from '@nestjs/platform-node'
 import {
+  type AiChatRequest,
   type AiConversationDto,
   type AiMessageListDto,
+  aiChatRequestSchema,
   type Paginated,
   type PaginationQuery,
   paginationQuerySchema,
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
-import { ZodQuery } from '../../common/decorators/zod-param.decorator.js'
+import { ZodBody, ZodQuery } from '../../common/decorators/zod-param.decorator.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
 import type { SessionUser } from '../auth/auth.service.js'
 import { AiService } from './ai.service.js'
+import { createRequestAbortController, pipeUiMessageStream } from './ai-stream.js'
 
 @Controller('ai')
 @UseGuards(AuthGuard)
@@ -39,5 +43,18 @@ export class AiController {
     @Param('id') id: string,
   ): Promise<null> {
     return this.ai.deleteConversation(user.id, id)
+  }
+
+  @Post('chat')
+  async chat(
+    @CurrentUser() user: SessionUser,
+    @ZodBody(aiChatRequestSchema) body: AiChatRequest,
+    @Res() response: NodeResponse,
+  ): Promise<void> {
+    const abort = createRequestAbortController(response)
+    const { response: streamResponse } = await this.ai.startChat(user.id, body, {
+      signal: abort.signal,
+    })
+    await pipeUiMessageStream(streamResponse, response)
   }
 }

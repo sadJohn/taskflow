@@ -1,4 +1,7 @@
+import type { NodeResponse } from '@nestjs/platform-node'
+import { AI_CONVERSATION_ID_HEADER, ErrorCode, MessageKey } from '@repo/shared'
 import { describe, expect, it, vi } from 'vitest'
+import { BusinessException } from '../../../src/common/exceptions/business.exception.js'
 import { AiController } from '../../../src/modules/ai/ai.controller.js'
 import type { AiService } from '../../../src/modules/ai/ai.service.js'
 
@@ -24,5 +27,64 @@ describe('AiController 会话接口', () => {
     expect(service.listMessages).toHaveBeenCalledWith('u1', 'c1')
     await controller.deleteConversation(user, 'c1')
     expect(service.deleteConversation).toHaveBeenCalledWith('u1', 'c1')
+  })
+
+  it('chat 将 AbortSignal 传入服务并透传流响应', async () => {
+    const streamResponse = new Response('data: x\n\n', {
+      headers: { [AI_CONVERSATION_ID_HEADER]: 'c1' },
+    })
+    const service = { startChat: vi.fn().mockResolvedValue({ response: streamResponse }) }
+    const controller = new AiController(service as unknown as AiService)
+    const response = {
+      writableEnded: false,
+      on: vi.fn(),
+      setHeader: vi.fn(),
+      flushHeaders: vi.fn(),
+      write: vi.fn(),
+      end: vi.fn(),
+      once: vi.fn(),
+      emit: vi.fn(),
+      off: vi.fn(),
+      removeListener: vi.fn(),
+      writable: true,
+      statusCode: 0,
+    } as unknown as NodeResponse
+    await controller.chat(user, { message: 'hi' }, response)
+    expect(service.startChat).toHaveBeenCalledWith(
+      'u1',
+      { message: 'hi' },
+      { signal: expect.any(AbortSignal) },
+    )
+    expect(response.setHeader).toHaveBeenCalledWith('X-Conversation-Id', 'c1')
+  })
+
+  it('chat 在流开始前失败时向上抛出异常且不写出 SSE 响应头', async () => {
+    const service = {
+      startChat: vi
+        .fn()
+        .mockRejectedValue(
+          new BusinessException(ErrorCode.AiUnavailable, MessageKey.AiUnavailable),
+        ),
+    }
+    const controller = new AiController(service as unknown as AiService)
+    const response = {
+      writableEnded: false,
+      on: vi.fn(),
+      setHeader: vi.fn(),
+      flushHeaders: vi.fn(),
+      write: vi.fn(),
+      end: vi.fn(),
+      once: vi.fn(),
+      emit: vi.fn(),
+      off: vi.fn(),
+      removeListener: vi.fn(),
+      writable: true,
+      statusCode: 0,
+    } as unknown as NodeResponse
+    await expect(controller.chat(user, { message: 'hi' }, response)).rejects.toMatchObject({
+      code: 'AI_UNAVAILABLE',
+    })
+    expect(response.setHeader).not.toHaveBeenCalled()
+    expect(response.flushHeaders).not.toHaveBeenCalled()
   })
 })

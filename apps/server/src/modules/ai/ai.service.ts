@@ -1,5 +1,9 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import {
+  AI_CONVERSATION_HISTORY_LIMIT,
+  AI_CONVERSATION_ID_HEADER,
+  AI_MAX_TOOL_STEPS,
+  type AiChatRequest,
   type AiConversationDto,
   type AiMessageDto,
   type AiMessageListDto,
@@ -9,11 +13,22 @@ import {
   type PaginationQuery,
   paginate,
 } from '@repo/shared'
+import { createUIMessageStreamResponse, stepCountIs, streamText, toUIMessageStream } from 'ai'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import type { ProjectService } from '../projects/project.service.js'
 import type { TaskService } from '../tasks/task.service.js'
 import type { AiConversationRow, AiMessageRow, AiRepository } from './ai.repository.js'
 import type { AiModelService } from './ai-model.service.js'
+import { buildAssistantSystemPrompt, buildConversationTitle } from './ai-prompt.js'
+import { createAssistantTools } from './ai-tools.js'
+
+export interface StartChatOptions {
+  signal?: AbortSignal
+}
+
+export interface StartChatResult {
+  response: Response
+}
 
 function toConversationDto(row: AiConversationRow): AiConversationDto {
   return {
@@ -40,6 +55,8 @@ function conversationNotFound(): BusinessException {
 
 @Injectable()
 export class AiService {
+  private readonly logger = new Logger(AiService.name)
+
   constructor(
     private readonly repository: AiRepository,
     private readonly model: AiModelService,
@@ -70,5 +87,107 @@ export class AiService {
       throw conversationNotFound()
     }
     return null
+  }
+
+  async startChat(
+    userId: string,
+    input: AiChatRequest,
+    options?: StartChatOptions,
+  ): Promise<StartChatResult> {
+    // AI 未配置等可失败点全部在写出任何响应头、保存任何数据之前完成
+    const model = this.model.requireChatModel()
+
+    let conversationId: string
+    if (input.conversationId) {
+      const conversation = await this.repository.findConversationById(input.conversationId, userId)
+      if (!conversation) {
+        throw conversationNotFound()
+      }
+      conversationId = conversation.id
+    } else {
+      const created = await this.repository.createConversation({
+        userId,
+        title: buildConversationTitle(input.message),
+      })
+      conversationId = created.id
+    }
+
+    await this.repository.createMessage({
+      conversationId,
+      role: 'user',
+      content: input.message,
+    })
+
+    const recent = await this.repository.listRecentMessages(
+      conversationId,
+      AI_CONVERSATION_HISTORY_LIMIT,
+    )
+    const messages = recent.map((message) => ({ role: message.role, content: message.content }))
+    const system = buildAssistantSystemPrompt({
+      timezone: input.timezone,
+      knowledge: [],
+      hasKnowledgeBase: false,
+    })
+
+    // onFinish 与 onAbort 竞争写回，靠 saved 保证助手消息只落库一次
+    let saved = false
+    let streamedText = ''
+    const persistFinalText = async (text: string): Promise<void> => {
+      if (saved) return
+      saved = true
+      const trimmed = text.trim()
+      try {
+        if (trimmed.length > 0) {
+          await this.repository.createMessage({
+            conversationId,
+            role: 'assistant',
+            content: trimmed,
+          })
+        }
+        await this.repository.touchConversation(conversationId)
+      } catch (error) {
+        this.logger.error(
+          {
+            conversationId,
+            userId,
+            err: error instanceof Error ? error : new Error(String(error)),
+          },
+          'AI 助手消息保存失败',
+        )
+      }
+    }
+
+    const result = streamText({
+      model,
+      system,
+      messages,
+      tools: createAssistantTools(userId, { projects: this.projects, tasks: this.tasks }),
+      stopWhen: stepCountIs(AI_MAX_TOOL_STEPS),
+      abortSignal: options?.signal,
+      // 当前 SDK 的 onAbort 事件不携带本轮部分文本，通过 text-delta 分片自行累计
+      onChunk: ({ chunk }) => {
+        if (chunk.type === 'text-delta') {
+          streamedText += chunk.text
+        }
+      },
+      onFinish: async (event) => {
+        await persistFinalText(event.text)
+        this.logger.log({ conversationId, userId, usage: event.usage }, 'AI 对话完成')
+      },
+      onAbort: async () => {
+        await persistFinalText(streamedText)
+        this.logger.log({ conversationId, userId }, 'AI 对话被客户端中止')
+      },
+      onError: ({ error }) => {
+        this.logger.error({ conversationId, userId, err: error }, 'AI 对话生成失败')
+      },
+    })
+
+    return {
+      response: createUIMessageStreamResponse({
+        stream: toUIMessageStream({ stream: result.stream }),
+        headers: { [AI_CONVERSATION_ID_HEADER]: conversationId },
+      }),
+    }
   }
 }
