@@ -21,6 +21,9 @@ export const ERROR_CODE_HTTP_STATUS: Partial<Record<ErrorCode, HttpStatus>> = {
   [ErrorCode.IdempotencyKeyConflict]: HttpStatus.CONFLICT,
   [ErrorCode.AvatarNotFound]: HttpStatus.NOT_FOUND,
   [ErrorCode.StorageUnavailable]: HttpStatus.SERVICE_UNAVAILABLE,
+  [ErrorCode.AiUnavailable]: HttpStatus.SERVICE_UNAVAILABLE,
+  [ErrorCode.AiEmbeddingUnavailable]: HttpStatus.SERVICE_UNAVAILABLE,
+  [ErrorCode.AiDocumentTooLarge]: HttpStatus.PAYLOAD_TOO_LARGE,
 }
 
 /**
@@ -45,4 +48,10 @@ export const ERROR_CODE_MESSAGE_KEY: Partial<Record<ErrorCode, MessageKey>> = {
   [ErrorCode.InvalidAvatarKey]: MessageKey.InvalidAvatarKey,
   [ErrorCode.StorageUnavailable]: MessageKey.StorageUnavailable,
   [ErrorCode.ConfirmationMismatch]: MessageKey.ConfirmationMismatch,
+  [ErrorCode.AiUnavailable]: MessageKey.AiUnavailable,
+  [ErrorCode.AiEmbeddingUnavailable]: MessageKey.AiEmbeddingUnavailable,
+  [ErrorCode.AiUnsupportedFileType]: MessageKey.AiUnsupportedFileType,
+  [ErrorCode.AiDocumentTooLarge]: MessageKey.AiDocumentTooLarge,
+  [ErrorCode.AiDocumentEmptyText]: MessageKey.AiDocumentEmptyText,
+  [ErrorCode.AiDocumentTextTooLong]: MessageKey.AiDocumentTextTooLong,
 }

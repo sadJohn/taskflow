@@ -42,6 +42,14 @@ export const messages: Record<Language, Record<string, string>> = {
     'storage.error.invalid_avatar_key': '头像对象 key 无效',
     'storage.error.unavailable': '对象存储服务不可用，请稍后重试',
     'me.error.confirmation_mismatch': '确认邮箱不匹配，无法注销账号',
+    'ai.error.conversation_not_found': '会话不存在',
+    'ai.error.document_not_found': '知识文档不存在',
+    'ai.error.unavailable': 'AI 服务未配置或暂不可用',
+    'ai.error.embedding_unavailable': '向量嵌入模型未配置，无法处理知识文档',
+    'ai.error.unsupported_file_type': '不支持的文件格式，仅支持 .md、.markdown、.txt、.pdf、.docx',
+    'ai.error.document_too_large': '文件大小超过 {maxMb}MB 限制',
+    'ai.error.empty_text': '文档中未提取到文本内容',
+    'ai.error.text_too_long': '文档文本超过 {maxChars} 字符上限',
   },
   'en-US': {
     'common.ok': 'Operation succeeded',
@@ -81,5 +89,15 @@ export const messages: Record<Language, Record<string, string>> = {
     'storage.error.invalid_avatar_key': 'Invalid avatar object key',
     'storage.error.unavailable': 'Object storage service is unavailable, please try again later',
     'me.error.confirmation_mismatch': 'Confirmation email does not match',
+    'ai.error.conversation_not_found': 'Conversation not found',
+    'ai.error.document_not_found': 'Knowledge document not found',
+    'ai.error.unavailable': 'AI service is not configured or unavailable',
+    'ai.error.embedding_unavailable':
+      'Embedding model is not configured; knowledge documents cannot be processed',
+    'ai.error.unsupported_file_type':
+      'Unsupported file type. Only .md, .markdown, .txt, .pdf, and .docx are allowed',
+    'ai.error.document_too_large': 'File size exceeds the {maxMb}MB limit',
+    'ai.error.empty_text': 'No text content could be extracted from the document',
+    'ai.error.text_too_long': 'Document text exceeds the {maxChars} character limit',
   },
 }

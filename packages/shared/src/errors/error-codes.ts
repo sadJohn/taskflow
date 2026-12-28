@@ -21,6 +21,12 @@ export const ErrorCode = {
   InvalidAvatarKey: 'INVALID_AVATAR_KEY',
   StorageUnavailable: 'STORAGE_UNAVAILABLE',
   ConfirmationMismatch: 'CONFIRMATION_MISMATCH',
+  AiUnavailable: 'AI_UNAVAILABLE',
+  AiEmbeddingUnavailable: 'AI_EMBEDDING_UNAVAILABLE',
+  AiUnsupportedFileType: 'AI_UNSUPPORTED_FILE_TYPE',
+  AiDocumentTooLarge: 'AI_DOCUMENT_TOO_LARGE',
+  AiDocumentEmptyText: 'AI_DOCUMENT_EMPTY_TEXT',
+  AiDocumentTextTooLong: 'AI_DOCUMENT_TEXT_TOO_LONG',
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]

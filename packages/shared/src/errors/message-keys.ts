@@ -27,6 +27,14 @@ export const MessageKey = {
   InvalidAvatarKey: 'storage.error.invalid_avatar_key',
   StorageUnavailable: 'storage.error.unavailable',
   ConfirmationMismatch: 'me.error.confirmation_mismatch',
+  AiConversationNotFound: 'ai.error.conversation_not_found',
+  AiDocumentNotFound: 'ai.error.document_not_found',
+  AiUnavailable: 'ai.error.unavailable',
+  AiEmbeddingUnavailable: 'ai.error.embedding_unavailable',
+  AiUnsupportedFileType: 'ai.error.unsupported_file_type',
+  AiDocumentTooLarge: 'ai.error.document_too_large',
+  AiDocumentEmptyText: 'ai.error.empty_text',
+  AiDocumentTextTooLong: 'ai.error.text_too_long',
 } as const
 
 export type MessageKey = (typeof MessageKey)[keyof typeof MessageKey]

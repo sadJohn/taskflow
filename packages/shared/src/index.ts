@@ -1,6 +1,7 @@
 export * from './errors/error-codes.js'
 export * from './errors/message-keys.js'
 export * from './schemas/activity.js'
+export * from './schemas/ai.js'
 export * from './schemas/comment.js'
 export * from './schemas/idempotency.js'
 export * from './schemas/notification.js'
