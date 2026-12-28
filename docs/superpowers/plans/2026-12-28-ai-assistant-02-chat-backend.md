@@ -406,19 +406,17 @@ function createDeps() {
   const projects = {
     list: vi.fn().mockResolvedValue({ items: [projectDto], total: 1, page: 1, pageSize: 20 }),
     get: vi.fn().mockResolvedValue(projectDto),
-    listMembers: vi
-      .fn()
-      .mockResolvedValue([
-        {
-          projectId: 'p1',
-          userId: 'u1',
-          email: 'u1@example.com',
-          name: '用户一',
-          imageUrl: null,
-          role: 'owner',
-          joinedAt: '2026-12-01T00:00:00.000Z',
-        },
-      ]),
+    listMembers: vi.fn().mockResolvedValue([
+      {
+        projectId: 'p1',
+        userId: 'u1',
+        email: 'u1@example.com',
+        name: '用户一',
+        imageUrl: null,
+        role: 'owner',
+        joinedAt: '2026-12-01T00:00:00.000Z',
+      },
+    ]),
   }
   const tasks = {
     list: vi.fn().mockResolvedValue({ items: [taskDto], total: 1, page: 1, pageSize: 20 }),
