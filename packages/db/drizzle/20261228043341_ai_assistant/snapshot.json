@@ -1,0 +1,1208 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8b6ea745-21b1-4957-a926-10720990f499",
+  "prevIds": [
+    "076f1b82-7e8e-44e1-84ed-73496bc7dd06"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "ai_document_status"
+      ],
+      "writes": [
+        "s|enum|public.ai_document_status",
+        "n|enum|public.ai_document_status",
+        "e|enum|public.ai_document_status",
+        "n|type|public.ai_document_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "ai_message_role"
+      ],
+      "writes": [
+        "s|enum|public.ai_message_role",
+        "n|enum|public.ai_message_role",
+        "e|enum|public.ai_message_role",
+        "n|type|public.ai_message_role"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_conversation"
+      ],
+      "writes": [
+        "s|tbl|public.ai_conversation",
+        "n|tbl|public.ai_conversation",
+        "e|tbl|public.ai_conversation",
+        "n|rel|public.ai_conversation",
+        "n|type|public.ai_conversation",
+        "n|rel|public.ai_conversation_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_knowledge_chunk"
+      ],
+      "writes": [
+        "s|tbl|public.ai_knowledge_chunk",
+        "n|tbl|public.ai_knowledge_chunk",
+        "e|tbl|public.ai_knowledge_chunk",
+        "n|rel|public.ai_knowledge_chunk",
+        "n|type|public.ai_knowledge_chunk",
+        "n|rel|public.ai_knowledge_chunk_pkey",
+        "n|rel|public.ai_knowledge_chunk_document_id_chunk_index_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_knowledge_document"
+      ],
+      "writes": [
+        "s|tbl|public.ai_knowledge_document",
+        "n|tbl|public.ai_knowledge_document",
+        "e|tbl|public.ai_knowledge_document",
+        "n|rel|public.ai_knowledge_document",
+        "n|type|public.ai_knowledge_document",
+        "n|rel|public.ai_knowledge_document_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.ai_document_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_message"
+      ],
+      "writes": [
+        "s|tbl|public.ai_message",
+        "n|tbl|public.ai_message",
+        "e|tbl|public.ai_message",
+        "n|rel|public.ai_message",
+        "n|type|public.ai_message",
+        "n|rel|public.ai_message_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.ai_message_role"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ai_conversation",
+        "ai_conversation_user_id_updated_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.ai_conversation_user_id_updated_at_idx",
+        "n|idx|public.ai_conversation_user_id_updated_at_idx",
+        "e|idx|public.ai_conversation_user_id_updated_at_idx",
+        "n|rel|public.ai_conversation_user_id_updated_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ai_conversation",
+        "n|sch|public",
+        "n|col|public.ai_conversation.user_id",
+        "n|col|public.ai_conversation.updated_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ai_conversation",
+        "ai_conversation_user_id_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.ai_conversation_user_id_id_idx",
+        "n|idx|public.ai_conversation_user_id_id_idx",
+        "e|idx|public.ai_conversation_user_id_id_idx",
+        "n|rel|public.ai_conversation_user_id_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ai_conversation",
+        "n|sch|public",
+        "n|col|public.ai_conversation.user_id",
+        "n|col|public.ai_conversation.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ai_knowledge_chunk",
+        "ai_knowledge_chunk_embedding_hnsw_idx"
+      ],
+      "writes": [
+        "s|idx|public.ai_knowledge_chunk_embedding_hnsw_idx",
+        "n|idx|public.ai_knowledge_chunk_embedding_hnsw_idx",
+        "e|idx|public.ai_knowledge_chunk_embedding_hnsw_idx",
+        "n|rel|public.ai_knowledge_chunk_embedding_hnsw_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ai_knowledge_chunk",
+        "n|sch|public",
+        "n|col|public.ai_knowledge_chunk.embedding"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ai_knowledge_document",
+        "ai_knowledge_document_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.ai_knowledge_document_status_idx",
+        "n|idx|public.ai_knowledge_document_status_idx",
+        "e|idx|public.ai_knowledge_document_status_idx",
+        "n|rel|public.ai_knowledge_document_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ai_knowledge_document",
+        "n|sch|public",
+        "n|col|public.ai_knowledge_document.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ai_knowledge_document",
+        "ai_knowledge_document_updated_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.ai_knowledge_document_updated_at_idx",
+        "n|idx|public.ai_knowledge_document_updated_at_idx",
+        "e|idx|public.ai_knowledge_document_updated_at_idx",
+        "n|rel|public.ai_knowledge_document_updated_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ai_knowledge_document",
+        "n|sch|public",
+        "n|col|public.ai_knowledge_document.updated_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ai_message",
+        "ai_message_conversation_id_created_at_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.ai_message_conversation_id_created_at_id_idx",
+        "n|idx|public.ai_message_conversation_id_created_at_id_idx",
+        "e|idx|public.ai_message_conversation_id_created_at_id_idx",
+        "n|rel|public.ai_message_conversation_id_created_at_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ai_message",
+        "n|sch|public",
+        "n|col|public.ai_message.conversation_id",
+        "n|col|public.ai_message.created_at",
+        "n|col|public.ai_message.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_conversation"
+      ],
+      "writes": [
+        "s|fk|public.ai_conversation.ai_conversation_user_id_user_id_fkey",
+        "n|fk|public.ai_conversation.ai_conversation_user_id_user_id_fkey",
+        "e|fk|public.ai_conversation.ai_conversation_user_id_user_id_fkey",
+        "n|con|public.ai_conversation.ai_conversation_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ai_conversation",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.ai_conversation.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_knowledge_chunk"
+      ],
+      "writes": [
+        "s|fk|public.ai_knowledge_chunk.ai_knowledge_chunk_document_id_ai_knowledge_document_id_fkey",
+        "n|fk|public.ai_knowledge_chunk.ai_knowledge_chunk_document_id_ai_knowledge_document_id_fkey",
+        "e|fk|public.ai_knowledge_chunk.ai_knowledge_chunk_document_id_ai_knowledge_document_id_fkey",
+        "n|con|public.ai_knowledge_chunk.ai_knowledge_chunk_document_id_ai_knowledge_document_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ai_knowledge_chunk",
+        "n|sch|public",
+        "n|tbl|public.ai_knowledge_document",
+        "n|sch|public",
+        "n|col|public.ai_knowledge_chunk.document_id",
+        "n|col|public.ai_knowledge_document.id",
+        "e|uniqueness|public.ai_knowledge_document.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_knowledge_document"
+      ],
+      "writes": [
+        "s|fk|public.ai_knowledge_document.ai_knowledge_document_created_by_user_id_fkey",
+        "n|fk|public.ai_knowledge_document.ai_knowledge_document_created_by_user_id_fkey",
+        "e|fk|public.ai_knowledge_document.ai_knowledge_document_created_by_user_id_fkey",
+        "n|con|public.ai_knowledge_document.ai_knowledge_document_created_by_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ai_knowledge_document",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.ai_knowledge_document.created_by",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_message"
+      ],
+      "writes": [
+        "s|fk|public.ai_message.ai_message_conversation_id_ai_conversation_id_fkey",
+        "n|fk|public.ai_message.ai_message_conversation_id_ai_conversation_id_fkey",
+        "e|fk|public.ai_message.ai_message_conversation_id_ai_conversation_id_fkey",
+        "n|con|public.ai_message.ai_message_conversation_id_ai_conversation_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ai_message",
+        "n|sch|public",
+        "n|tbl|public.ai_conversation",
+        "n|sch|public",
+        "n|col|public.ai_message.conversation_id",
+        "n|col|public.ai_conversation.id",
+        "e|uniqueness|public.ai_conversation.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ai_conversation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ai_knowledge_chunk",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ai_knowledge_document",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ai_message",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ai_document_status",
+        "values": [
+          "pending",
+          "processing",
+          "ready",
+          "failed"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ai_message_role",
+        "values": [
+          "user",
+          "assistant"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "document_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "chunk_index",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "content",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "embedding",
+        "type": "vector(1536)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "file_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "mime_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "size_bytes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "source_text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "status",
+        "type": "ai_document_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "error_message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "chunk_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "created_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_message",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_message",
+        "name": "conversation_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_message",
+        "name": "role",
+        "type": "ai_message_role",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_message",
+        "name": "content",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_message",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "ai_conversation_user_id_updated_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "updated_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "ai_conversation_user_id_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "ai_knowledge_chunk_embedding_hnsw_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "embedding",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "vector_cosine_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "hnsw",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "ai_knowledge_document_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "ai_knowledge_document_updated_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "updated_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_message",
+        "name": "ai_message_conversation_id_created_at_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "conversation_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "ai_conversation_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "ai_knowledge_chunk_document_id_ai_knowledge_document_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "document_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ai_knowledge_document",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "ai_knowledge_document_created_by_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_message",
+        "name": "ai_message_conversation_id_ai_conversation_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "conversation_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ai_conversation",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "ai_conversation_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "ai_knowledge_chunk_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "ai_knowledge_document_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_message",
+        "name": "ai_message_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_chunk",
+        "name": "ai_knowledge_chunk_document_id_chunk_index_unique",
+        "nameExplicit": true,
+        "columns": [
+          "document_id",
+          "chunk_index"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_conversation",
+        "name": "ai_conversation_title_non_empty",
+        "value": "char_length(btrim(\"title\")) > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "ai_knowledge_document_title_non_empty",
+        "value": "char_length(btrim(\"title\")) > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "ai_knowledge_document_file_name_non_empty",
+        "value": "char_length(btrim(\"file_name\")) > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_knowledge_document",
+        "name": "ai_knowledge_document_size_bytes_positive",
+        "value": "\"size_bytes\" > 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

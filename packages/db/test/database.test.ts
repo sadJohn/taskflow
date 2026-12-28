@@ -81,6 +81,10 @@ describe('PostgreSQL 基础能力', () => {
     ).toEqual([
       'account',
       'activity',
+      'ai_conversation',
+      'ai_knowledge_chunk',
+      'ai_knowledge_document',
+      'ai_message',
       'comment',
       'idempotency_key',
       'notification',
@@ -105,7 +109,8 @@ describe('PostgreSQL 基础能力', () => {
     expect(migrationNames).toContain('20261220085717_overjoyed_risque')
     expect(migrationNames).toContain('20261220130722_fresh_gressill')
     expect(migrationNames).toContain('20261228025034_fancy_vance_astro')
-    expect(migrationNames).toHaveLength(11)
+    expect(migrationNames).toContain('20261228043341_ai_assistant')
+    expect(migrationNames).toHaveLength(12)
   })
 
   it('重复执行迁移幂等且保留已有数据', async () => {

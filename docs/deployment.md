@@ -35,6 +35,10 @@ cp .env.production.example .env.production
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`                                                                                       | 否   | GitHub OAuth，可选                                                           |
 | `VITE_GITHUB_AUTH_ENABLED`                                                                                                        | 否   | 前端是否展示 GitHub 登录入口，默认 `false`                                   |
 | `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_FORCE_PATH_STYLE` / `S3_PUBLIC_URL` | 否   | 对象存储（头像上传等）；未配置完整时存储能力降级但应用可正常启动             |
+| `GOOGLE_GENERATIVE_AI_API_KEY`                                                                                                    | 否   | Google AI Studio API Key；留空时 AI 功能不可用但应用可正常启动               |
+| `AI_MODEL`                                                                                                                        | 否   | 对话模型，默认 `gemini-3.6-flash`                                            |
+| `AI_EMBEDDING_MODEL`                                                                                                              | 否   | 知识库向量模型，默认 `gemini-embedding-2`                                    |
+| `ADMIN_EMAILS`                                                                                                                    | 否   | 管理员邮箱白名单，逗号分隔；为空时无管理员                                   |
 
 `DATABASE_URL` 与 `REDIS_URL` 由 `docker-compose.prod.yml` 在 Compose 内部拼接，无需写入 `.env.production`。
 
@@ -281,7 +285,21 @@ $COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc
 curl -fsS http://localhost:8080/api/health/ready
 ```
 
-### 6.2 回滚
+### 6.2 升级到 pgvector 镜像
+
+AI 知识库使用 PostgreSQL `vector` 扩展，数据库镜像已从 `postgres:19-alpine` 切换为 `pgvector/pgvector:pg19`（PostgreSQL 19 主版本一致）：
+
+1. 升级前先备份：`BACKUP_DIR=/var/backups/taskflow ./scripts/backup-db.sh`。
+2. 更新代码中的 `docker-compose.prod.yml` 后重新创建数据库容器：`$COMPOSE up -d --force-recreate postgres`（或直接执行完整升级流程 `$COMPOSE up -d --build --wait`）。
+3. 现有 `postgres-data` 数据卷可直接沿用，**无需删除数据卷**；启动时 `migrate` 服务会自动执行迁移中的 `CREATE EXTENSION IF NOT EXISTS vector;` 并创建向量列与 HNSW 索引。
+4. 验证扩展已启用：
+
+```bash
+$COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT extname FROM pg_extension WHERE extname = '\''vector'\''"'
+# 预期输出 vector
+```
+
+### 6.3 回滚
 
 - **仅代码回退、迁移向后兼容**：回退到上一版本代码后执行 `$COMPOSE up -d --build --wait`，复用现有数据卷即可。
 - **新版本迁移不兼容或数据异常**：回退代码后重建镜像，并用升级前备份恢复（恢复脚本会停止 `web`/`server`、重建数据库、按当前代码执行迁移并重新拉起）：
@@ -341,7 +359,7 @@ CI 配置位于 `.github/workflows/ci.yml`，触发条件：`pull_request`、`pu
 
 | Job       | 职责                                                                                                                                                                                                                                           |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `quality` | 启动 `postgres:19-alpine` 与 `redis:8-alpine` 服务容器，依次执行 `pnpm install --frozen-lockfile`、`pnpm lint`（Biome 检查含格式）、`pnpm typecheck`、`pnpm test`（注入 `TEST_DATABASE_URL`、`REDIS_URL`）、`pnpm build`                       |
+| `quality` | 启动 `pgvector/pgvector:pg19` 与 `redis:8-alpine` 服务容器，依次执行 `pnpm install --frozen-lockfile`、`pnpm lint`（Biome 检查含格式）、`pnpm typecheck`、`pnpm test`（注入 `TEST_DATABASE_URL`、`REDIS_URL`）、`pnpm build`                   |
 | `docker`  | 用 `.env.production.example` 生成 `.env.production`，校验脚本语法与 Compose 配置，构建镜像并 `up -d --wait --wait-timeout 120`，探测 `/api/health/live`、`/api/health/ready` 与首页 `<div id="root">`，最后 `if: always()` 执行 `down -v` 清理 |
 
 CI 只做质量验证，不会部署到服务器。本地等价命令：

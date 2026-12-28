@@ -272,6 +272,14 @@ S3_ACCESS_KEY_ID=<R2 Access Key ID>
 S3_SECRET_ACCESS_KEY=<R2 Secret Access Key>
 S3_FORCE_PATH_STYLE=true
 S3_PUBLIC_URL=https://pub-xxxxxxxxxxxx.r2.dev
+
+# AI 助手与知识库（Key 留空时 AI 功能不可用但应用可启动）
+GOOGLE_GENERATIVE_AI_API_KEY=
+AI_MODEL=gemini-3.6-flash
+AI_EMBEDDING_MODEL=gemini-embedding-2
+
+# 管理员邮箱白名单，逗号分隔；留空时无管理员
+ADMIN_EMAILS=
 ```
 
 说明：
@@ -280,6 +288,7 @@ S3_PUBLIC_URL=https://pub-xxxxxxxxxxxx.r2.dev
 - R2 的 `S3_ENDPOINT` 中的 `<ACCOUNT_ID>` 是账号 ID，不是桶名。
 - `S3_PUBLIC_URL` 不带末尾斜杠（代码里已做容错，但建议规范填写）。
 - 六项 S3 变量（endpoint / bucket / access key / secret / public url）缺一不可，否则头像上传能力降级为不可用。
+- `GOOGLE_GENERATIVE_AI_API_KEY` 留空时 AI 功能不可用但应用正常启动；`ADMIN_EMAILS` 为空时无管理员。数据库镜像为 `pgvector/pgvector:pg19`，首次启动 `migrate` 会自动启用 `vector` 扩展，无需手工操作。
 
 ---
 

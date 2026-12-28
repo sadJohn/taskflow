@@ -2,7 +2,7 @@ name: taskflow-prod
 
 services:
   postgres:
-    image: postgres:19-alpine
+    image: pgvector/pgvector:pg19
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}

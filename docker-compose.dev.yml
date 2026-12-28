@@ -2,7 +2,7 @@ name: taskflow
 
 services:
   postgres:
-    image: postgres:19-alpine
+    image: pgvector/pgvector:pg19
     container_name: taskflow-postgres
     restart: unless-stopped
     environment:
