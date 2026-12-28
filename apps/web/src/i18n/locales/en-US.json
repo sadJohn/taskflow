@@ -10,7 +10,8 @@
   },
   "nav": {
     "tasks": "Tasks",
-    "projects": "Projects"
+    "projects": "Projects",
+    "ai": "AI Assistant"
   },
   "welcome": {
     "title": "Welcome to TaskFlow",
@@ -432,6 +433,62 @@
       "projectId": "Project",
       "assigneeId": "Assignee"
     }
+  },
+  "ai": {
+    "title": "AI Assistant",
+    "description": "Ask about your projects and tasks, or how to use TaskFlow",
+    "newConversation": "New conversation",
+    "conversations": "Conversations",
+    "conversationTitle": "AI Assistant · {{title}}",
+    "emptyConversations": "No conversations yet",
+    "deleteTitle": "Delete conversation",
+    "deleteDescription": "All messages in this conversation will be permanently deleted. Continue?",
+    "deleteConfirm": "Delete",
+    "deleteSuccess": "Conversation deleted",
+    "mobileSelectPlaceholder": "Select a conversation",
+    "empty": {
+      "title": "How can I help?",
+      "description": "I can look up your projects and tasks and answer questions about TaskFlow.",
+      "examples": {
+        "dueThisWeek": "Tasks due this week",
+        "activeProjects": "Active projects",
+        "taskOverview": "My task overview",
+        "howToUse": "How to use TaskFlow"
+      }
+    },
+    "input": {
+      "placeholder": "Ask about your projects or tasks…",
+      "hint": "Enter to send, Shift + Enter for new line · AI can make mistakes, please verify important information",
+      "send": "Send",
+      "stop": "Stop generating"
+    },
+    "message": {
+      "assistant": "AI Assistant",
+      "thinking": "Thinking…",
+      "tool": {
+        "list_projects": "List projects",
+        "get_project": "Get project details",
+        "list_tasks": "List tasks",
+        "get_task": "Get task details",
+        "unknown": "Use tool",
+        "loading": "Querying…",
+        "done": "Done",
+        "error": "Query failed"
+      },
+      "error": "AI couldn't answer right now. Please try again later."
+    },
+    "error": {
+      "unavailable": "AI service unavailable",
+      "unavailableHint": "AI model service is not configured. You can still view past conversations and try again later.",
+      "conversationNotFound": "Conversation not found or has been deleted",
+      "requestFailed": "Request failed, please try again later"
+    },
+    "messages": {
+      "loading": "Loading messages…",
+      "loadError": "Failed to load messages",
+      "retry": "Retry"
+    },
+    "scrollToBottom": "Scroll to bottom"
   },
   "common": {
     "ok": "Operation succeeded",

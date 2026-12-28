@@ -33,29 +33,39 @@ export const api = ky.create({
   },
 })
 
+/** 按后端统一响应结构构造 ApiError，供 ky 错误钩子与流式请求 transport 共用。 */
+export function createApiErrorFromResponse(
+  status: number,
+  body: unknown,
+  requestId?: string,
+): ApiError {
+  const envelope =
+    typeof body === 'object' && body !== null ? (body as Partial<ApiEnvelope<unknown>>) : undefined
+
+  const messageKey = envelope?.messageKey
+  // 后端已按 Accept-Language 翻译好 message，缺失时才用本地语言包兜底
+  const message =
+    envelope?.message || (messageKey ? translateKey(messageKey) : '') || fallbackMessage(status)
+
+  return new ApiError({
+    code: envelope?.code ?? `HTTP_${status}`,
+    messageKey,
+    message,
+    status,
+    data: envelope?.data,
+    requestId,
+  })
+}
+
 /** 把 ky 的 HTTPError 转换为带业务码的 ApiError，网络/超时错误原样抛出。 */
 function toApiError(error: Error): Error {
   if (!isHTTPError(error)) return error
 
-  const status = error.response.status
-  const body =
-    typeof error.data === 'object' && error.data !== null
-      ? (error.data as Partial<ApiEnvelope<unknown>>)
-      : undefined
-
-  const messageKey = body?.messageKey
-  // 后端已按 Accept-Language 翻译好 message，缺失时才用本地语言包兜底
-  const message =
-    body?.message || (messageKey ? translateKey(messageKey) : '') || fallbackMessage(status)
-
-  return new ApiError({
-    code: body?.code ?? `HTTP_${status}`,
-    messageKey,
-    message,
-    status,
-    data: body?.data,
-    requestId: error.response.headers.get(REQUEST_ID_HEADER) ?? undefined,
-  })
+  return createApiErrorFromResponse(
+    error.response.status,
+    error.data,
+    error.response.headers.get(REQUEST_ID_HEADER) ?? undefined,
+  )
 }
 
 function fallbackMessage(status: number): string {
