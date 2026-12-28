@@ -21,6 +21,7 @@ import type { AiConversationRow, AiMessageRow, AiRepository } from './ai.reposit
 import type { AiModelService } from './ai-model.service.js'
 import { buildAssistantSystemPrompt, buildConversationTitle } from './ai-prompt.js'
 import { createAssistantTools } from './ai-tools.js'
+import type { KnowledgeService } from './knowledge/knowledge.service.js'
 
 export interface StartChatOptions {
   signal?: AbortSignal
@@ -62,6 +63,7 @@ export class AiService {
     private readonly model: AiModelService,
     private readonly projects: ProjectService,
     private readonly tasks: TaskService,
+    private readonly knowledge: KnowledgeService,
   ) {}
 
   async listConversations(
@@ -123,10 +125,14 @@ export class AiService {
       AI_CONVERSATION_HISTORY_LIMIT,
     )
     const messages = recent.map((message) => ({ role: message.role, content: message.content }))
+    const retrieval = await this.knowledge.retrieveContext({
+      message: input.message,
+      history: messages.slice(0, -1),
+    })
     const system = buildAssistantSystemPrompt({
       timezone: input.timezone,
-      knowledge: [],
-      hasKnowledgeBase: false,
+      knowledge: retrieval.chunks,
+      hasKnowledgeBase: retrieval.hasKnowledgeBase,
     })
 
     // onFinish 与 onAbort 竞争写回，靠 saved 保证助手消息只落库一次

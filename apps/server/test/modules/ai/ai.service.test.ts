@@ -4,6 +4,7 @@ import { BusinessException } from '../../../src/common/exceptions/business.excep
 import type { AiRepository } from '../../../src/modules/ai/ai.repository.js'
 import { AiService } from '../../../src/modules/ai/ai.service.js'
 import type { AiModelService } from '../../../src/modules/ai/ai-model.service.js'
+import type { KnowledgeService } from '../../../src/modules/ai/knowledge/knowledge.service.js'
 import type { ProjectService } from '../../../src/modules/projects/project.service.js'
 import type { TaskService } from '../../../src/modules/tasks/task.service.js'
 
@@ -46,12 +47,16 @@ const repositoryMock = {
 const modelMock = {
   requireChatModel: vi.fn(() => chatModel),
 }
+const knowledgeMock = {
+  retrieveContext: vi.fn(),
+}
 function createService(): AiService {
   return new AiService(
     repositoryMock as unknown as AiRepository,
     modelMock as unknown as AiModelService,
     {} as unknown as ProjectService,
     {} as unknown as TaskService,
+    knowledgeMock as unknown as KnowledgeService,
   )
 }
 
@@ -81,6 +86,7 @@ beforeEach(() => {
       new Response('data: done\n\n', { headers }),
   )
   modelMock.requireChatModel.mockImplementation(() => chatModel)
+  knowledgeMock.retrieveContext.mockResolvedValue({ chunks: [], hasKnowledgeBase: true })
 })
 
 describe('AiService 会话 CRUD', () => {
@@ -200,6 +206,58 @@ describe('AiService 流式对话', () => {
       }),
     )
     expect(repositoryMock.touchConversation).toHaveBeenCalledWith('c1')
+  })
+
+  it('startChat 注入知识库检索上下文且改写入参历史不含当前消息', async () => {
+    repositoryMock.findConversationById.mockResolvedValue({
+      id: 'c1',
+      userId: 'u1',
+      title: '旧会话',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    repositoryMock.createMessage.mockResolvedValue({ id: 'm3' })
+    repositoryMock.listRecentMessages.mockResolvedValue([
+      {
+        id: 'm1',
+        conversationId: 'c1',
+        role: 'user',
+        content: '怎么创建项目？',
+        createdAt: new Date(),
+      },
+      {
+        id: 'm2',
+        conversationId: 'c1',
+        role: 'assistant',
+        content: '在项目页点击新建。',
+        createdAt: new Date(),
+      },
+      {
+        id: 'm3',
+        conversationId: 'c1',
+        role: 'user',
+        content: '那怎么给它加成员？',
+        createdAt: new Date(),
+      },
+    ])
+    knowledgeMock.retrieveContext.mockResolvedValue({
+      chunks: [{ title: '成员管理指南', content: '在项目设置中添加成员', score: 0.9 }],
+      hasKnowledgeBase: true,
+    })
+    mockStream()
+
+    await createService().startChat('u1', { message: '那怎么给它加成员？', conversationId: 'c1' })
+
+    expect(knowledgeMock.retrieveContext).toHaveBeenCalledWith({
+      message: '那怎么给它加成员？',
+      history: [
+        { role: 'user', content: '怎么创建项目？' },
+        { role: 'assistant', content: '在项目页点击新建。' },
+      ],
+    })
+    const options = streamTextMock.mock.calls[0]?.[0]
+    expect(options.system).toContain('成员管理指南')
+    expect(options.system).toContain('在项目设置中添加成员')
   })
 
   it('AI 未配置时抛 503 且不创建会话或保存消息', async () => {

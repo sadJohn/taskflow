@@ -5,9 +5,10 @@ import { TaskModule } from '../tasks/task.module.js'
 import { AiController } from './ai.controller.js'
 import { AiRepository } from './ai.repository.js'
 import { AiService } from './ai.service.js'
+import { KnowledgeModule } from './knowledge/knowledge.module.js'
 
 @Module({
-  imports: [DatabaseModule, ProjectModule, TaskModule],
+  imports: [DatabaseModule, ProjectModule, TaskModule, KnowledgeModule],
   controllers: [AiController],
   providers: [AiRepository, AiService],
 })
