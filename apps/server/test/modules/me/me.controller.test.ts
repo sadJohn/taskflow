@@ -9,7 +9,7 @@ import { buildExpiredSessionCookie } from '../../../src/modules/auth/auth-config
 import { MeController } from '../../../src/modules/me/me.controller.js'
 import type { MeService } from '../../../src/modules/me/me.service.js'
 
-const user = { id: 'u1', email: 'u1@example.com' }
+const user = { id: 'u1', email: 'u1@example.com', isAdmin: false }
 const config = { get: () => 'http://localhost:3000' } as unknown as ConfigService
 
 function createController(service: Record<string, unknown>): MeController {

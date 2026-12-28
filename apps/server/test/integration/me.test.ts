@@ -3,6 +3,7 @@ import { createDatabase, schema } from '@repo/db'
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { ConfigService } from '../../src/config/config.service.js'
 import type { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { MeRepository } from '../../src/modules/me/me.repository.js'
 import { MeService } from '../../src/modules/me/me.service.js'
@@ -29,7 +30,9 @@ const storageFake = {
 const taskCacheFake = {
   invalidateUsers: async () => undefined,
 } as unknown as TaskCacheService
-const service = new MeService(repository, storageFake, taskCacheFake)
+const service = new MeService(repository, storageFake, taskCacheFake, {
+  get: () => [],
+} as unknown as ConfigService)
 
 beforeAll(async () => {
   await recreateScopedTestDatabase(databaseUrl)

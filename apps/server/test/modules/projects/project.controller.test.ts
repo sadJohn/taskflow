@@ -7,7 +7,7 @@ import type { SessionUser } from '../../../src/modules/auth/auth.service.js'
 import { ProjectController } from '../../../src/modules/projects/project.controller.js'
 import type { ProjectService } from '../../../src/modules/projects/project.service.js'
 
-const user: SessionUser = { id: 'u1', email: 'u1@example.com' }
+const user: SessionUser = { id: 'u1', email: 'u1@example.com', isAdmin: false }
 
 function setup() {
   const service = { create: vi.fn() }

@@ -1,5 +1,7 @@
 import './load-env.js'
+import { AI_DEFAULT_CHAT_MODEL, AI_DEFAULT_EMBEDDING_MODEL } from '@repo/shared'
 import { z } from 'zod'
+import { adminEmailsSchema } from './admin-emails.js'
 import { corsOriginsSchema } from './cors-origins.js'
 
 const emptyToUndefined = (value: unknown) =>
@@ -40,6 +42,15 @@ export const envSchema = z
     S3_SECRET_ACCESS_KEY: optionalString(),
     S3_FORCE_PATH_STYLE: forcePathStyleSchema,
     S3_PUBLIC_URL: optionalUrl(),
+    // AI 与知识库：Google AI Key 留空时 AI 功能不可用，但不阻断应用启动
+    GOOGLE_GENERATIVE_AI_API_KEY: optionalString(),
+    AI_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default(AI_DEFAULT_CHAT_MODEL)),
+    AI_EMBEDDING_MODEL: z.preprocess(
+      emptyToUndefined,
+      z.string().min(1).default(AI_DEFAULT_EMBEDDING_MODEL),
+    ),
+    // 管理员邮箱白名单，逗号分隔；留空时无管理员
+    ADMIN_EMAILS: adminEmailsSchema,
   })
   .refine((env) => env.DB_POOL_MAX >= env.DB_POOL_MIN, {
     message: 'DB_POOL_MAX 不能小于 DB_POOL_MIN',

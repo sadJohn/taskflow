@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ConfigService } from '../../../src/config/config.service.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { MeRepository } from '../../../src/modules/me/me.repository.js'
 import { MeService } from '../../../src/modules/me/me.service.js'
@@ -33,6 +34,7 @@ function createService(): MeService {
       tryDeleteObject: tryDeleteObjectMock,
     } as unknown as StorageService,
     { invalidateUsers: invalidateUsersMock } as unknown as TaskCacheService,
+    { get: () => ['admin@example.com'] } as unknown as ConfigService,
   )
 }
 
@@ -67,8 +69,22 @@ describe('MeService', () => {
       name: 'Alice',
       imageUrl: 'http://media.test/avatars/u1/a.webp',
       hasPassword: true,
+      isAdmin: false,
     })
     expect(toPublicUrlMock).toHaveBeenCalledWith('avatars/u1/a.webp')
+  })
+
+  it('getProfile 对白名单邮箱返回 isAdmin: true', async () => {
+    const service = createService()
+    findProfileByIdMock.mockResolvedValue({
+      id: 'admin-1',
+      email: 'Admin@Example.com',
+      name: 'Admin',
+      image: null,
+      hasPassword: true,
+    })
+    toPublicUrlMock.mockReturnValue(null)
+    await expect(service.getProfile('admin-1')).resolves.toMatchObject({ isAdmin: true })
   })
 
   it('用户不存在时抛出 Unauthorized', async () => {

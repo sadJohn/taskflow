@@ -6,7 +6,7 @@ import type { SessionUser } from '../../../src/modules/auth/auth.service.js'
 import { NotificationRealtimeController } from '../../../src/modules/realtime/notification-realtime.controller.js'
 import type { NotificationRealtimeService } from '../../../src/modules/realtime/notification-realtime.service.js'
 
-const user: SessionUser = { id: 'u1', email: 'u1@example.com' }
+const user: SessionUser = { id: 'u1', email: 'u1@example.com', isAdmin: false }
 
 function createResponse() {
   const closeListeners = new Set<() => void>()

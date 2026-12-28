@@ -31,6 +31,7 @@ const profile: UserProfileDto = {
   name: '张三',
   imageUrl: null,
   hasPassword: true,
+  isAdmin: false,
 }
 
 describe('settings-api', () => {

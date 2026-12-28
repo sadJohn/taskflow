@@ -3,7 +3,7 @@ import type { SessionUser } from '../../../src/modules/auth/auth.service.js'
 import { TaskController } from '../../../src/modules/tasks/task.controller.js'
 import type { TaskService } from '../../../src/modules/tasks/task.service.js'
 
-const user: SessionUser = { id: 'u1', email: 'u1@example.com' }
+const user: SessionUser = { id: 'u1', email: 'u1@example.com', isAdmin: false }
 
 function setup() {
   const service = { create: vi.fn() }

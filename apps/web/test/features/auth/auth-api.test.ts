@@ -33,7 +33,14 @@ describe('auth-api', () => {
         messageKey: 'common.ok',
         message: 'ok',
         timestamp: 1,
-        data: { id: 'u1', email: 'a@b.com', name: 'Alice', imageUrl: null, hasPassword: true },
+        data: {
+          id: 'u1',
+          email: 'a@b.com',
+          name: 'Alice',
+          imageUrl: null,
+          hasPassword: true,
+          isAdmin: false,
+        },
       }),
     )
     vi.stubGlobal('fetch', fetchMock)
@@ -43,6 +50,7 @@ describe('auth-api', () => {
       name: 'Alice',
       imageUrl: null,
       hasPassword: true,
+      isAdmin: false,
     })
     expect(readRequest(fetchMock.mock.calls[0]).url).toBe('http://localhost:3000/api/me')
 

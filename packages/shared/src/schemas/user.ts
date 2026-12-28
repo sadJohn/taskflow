@@ -15,6 +15,7 @@ export const userProfileSchema = z.object({
   name: z.string(),
   imageUrl: z.string().nullable(),
   hasPassword: z.boolean(),
+  isAdmin: z.boolean(),
 })
 
 export const updateProfileSchema = z.object({

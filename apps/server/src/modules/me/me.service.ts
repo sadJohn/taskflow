@@ -9,6 +9,8 @@ import {
   type UserProfileDto,
 } from '@repo/shared'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
+import { isAdminEmail } from '../../config/admin-emails.js'
+import { ConfigService } from '../../config/config.service.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { StorageService } from '../storage/storage.service.js'
 import type { MeProfileRow } from './me.repository.js'
@@ -22,6 +24,7 @@ export class MeService {
     private readonly repository: MeRepository,
     private readonly storage: StorageService,
     private readonly taskCache: TaskCacheService,
+    private readonly config: ConfigService,
   ) {}
 
   async getProfile(userId: string): Promise<UserProfileDto> {
@@ -105,6 +108,7 @@ export class MeService {
       name: row.name,
       imageUrl: this.storage.toPublicUrl(row.image),
       hasPassword: row.hasPassword,
+      isAdmin: isAdminEmail(row.email, this.config.get('ADMIN_EMAILS')),
     }
   }
 }
