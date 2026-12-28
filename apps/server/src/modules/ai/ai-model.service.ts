@@ -2,6 +2,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { Injectable } from '@nestjs/common'
 import { AI_EMBEDDING_DIMENSIONS, ErrorCode, MessageKey } from '@repo/shared'
 import { type EmbeddingModel, embedMany, type LanguageModel } from 'ai'
+import { ProxyAgent } from 'undici'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { ConfigService } from '../../config/config.service.js'
 
@@ -84,7 +85,17 @@ export class AiModelService {
   private getProvider(): GoogleProvider | null {
     const apiKey = this.getApiKey()
     if (!apiKey) return null
-    this.provider ??= createGoogleGenerativeAI({ apiKey })
+    const fetch = this.createProxyFetch()
+    this.provider ??= createGoogleGenerativeAI(fetch ? { apiKey, fetch } : { apiKey })
     return this.provider
+  }
+
+  private createProxyFetch(): typeof fetch | undefined {
+    const proxyUrl = this.config.get('HTTPS_PROXY')
+    if (!proxyUrl) return undefined
+    const dispatcher = new ProxyAgent(proxyUrl)
+    // Node 内置 fetch 支持 undici 的 dispatcher 扩展项，让模型请求经指定代理转发
+    return (input, init) =>
+      fetch(input, { ...init, dispatcher } as RequestInit & { dispatcher: ProxyAgent })
   }
 }

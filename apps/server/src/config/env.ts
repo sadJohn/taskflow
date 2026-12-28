@@ -44,6 +44,8 @@ export const envSchema = z
     S3_PUBLIC_URL: optionalUrl(),
     // AI 与知识库：Google AI Key 留空时 AI 功能不可用，但不阻断应用启动
     GOOGLE_GENERATIVE_AI_API_KEY: optionalString(),
+    // Google AI 出站代理：配置后模型请求经该 HTTP(S) 代理转发，留空时直连
+    HTTPS_PROXY: optionalUrl(),
     AI_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default(AI_DEFAULT_CHAT_MODEL)),
     AI_EMBEDDING_MODEL: z.preprocess(
       emptyToUndefined,

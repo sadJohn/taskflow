@@ -19,10 +19,11 @@ vi.mock('ai', () => ({ embedMany: embedManyMock }))
 
 import { AiModelService } from '../../../src/modules/ai/ai-model.service.js'
 
-function createService(key: string | undefined): AiModelService {
+function createService(key: string | undefined, httpsProxy?: string): AiModelService {
   const config = {
     get: (name: string) => {
       if (name === 'GOOGLE_GENERATIVE_AI_API_KEY') return key
+      if (name === 'HTTPS_PROXY') return httpsProxy
       if (name === 'AI_MODEL') return 'gemini-3.6-flash'
       if (name === 'AI_EMBEDDING_MODEL') return 'gemini-embedding-2'
       return undefined
@@ -60,6 +61,15 @@ describe('AiModelService', () => {
     expect(service.requireChatModel()).toBe(chatModelMock)
     expect(service.requireEmbeddingModel()).toBe(embeddingModelMock)
     expect(createGoogleMock).toHaveBeenCalledWith({ apiKey: 'test-key' })
+  })
+
+  it('配置 HTTPS_PROXY 时为 Google 模型注入代理 fetch', () => {
+    const service = createService('test-key', 'http://127.0.0.1:7890')
+    expect(service.isChatAvailable()).toBe(true)
+    service.requireChatModel()
+    expect(createGoogleMock).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: 'test-key', fetch: expect.any(Function) }),
+    )
   })
 
   it('embedDocuments 携带文档任务类型与 1536 维输出选项', async () => {
