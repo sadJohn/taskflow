@@ -9,12 +9,16 @@ import { DailySummaryService } from './daily-summary.service.js'
 import { DueTaskScanService } from './due-task-scan.service.js'
 import { IdempotencyCleanupService } from './idempotency-cleanup.service.js'
 import {
+  DAILY_SUMMARY_TIMEOUT_MS,
+  DUE_TASK_SCAN_TIMEOUT_MS,
+  IDEMPOTENCY_CLEANUP_TIMEOUT_MS,
+  OUTBOX_RELAY_TIMEOUT_MS,
   SCHEDULE_JOB_NAMES,
   SCHEDULE_QUEUE,
-  SCHEDULED_JOB_TIMEOUT_MS,
+  SCHEDULE_WORKER_OPTIONS,
 } from './schedule.constants.js'
 
-@Processor(SCHEDULE_QUEUE, { concurrency: 1 })
+@Processor(SCHEDULE_QUEUE, SCHEDULE_WORKER_OPTIONS)
 export class ScheduleProcessor extends WorkerHost {
   private readonly logger = new Logger(ScheduleProcessor.name)
 
@@ -36,23 +40,23 @@ export class ScheduleProcessor extends WorkerHost {
     const label = `schedule job ${job.id ?? 'unknown'} (${job.name})`
     switch (job.name) {
       case SCHEDULE_JOB_NAMES.DueTaskScan:
-        await withJobTimeout(this.dueTaskScan.run(new Date()), SCHEDULED_JOB_TIMEOUT_MS, label)
+        await withJobTimeout(this.dueTaskScan.run(new Date()), DUE_TASK_SCAN_TIMEOUT_MS, label)
         return
       case SCHEDULE_JOB_NAMES.DailySummary: {
         const jobTime = new Date(job.timestamp)
         const date = jobTime.toISOString().slice(0, 10)
-        await withJobTimeout(this.dailySummary.run(jobTime, date), SCHEDULED_JOB_TIMEOUT_MS, label)
+        await withJobTimeout(this.dailySummary.run(jobTime, date), DAILY_SUMMARY_TIMEOUT_MS, label)
         return
       }
       case SCHEDULE_JOB_NAMES.IdempotencyCleanup:
         await withJobTimeout(
           this.idempotencyCleanup.run(new Date()),
-          SCHEDULED_JOB_TIMEOUT_MS,
+          IDEMPOTENCY_CLEANUP_TIMEOUT_MS,
           label,
         )
         return
       case SCHEDULE_JOB_NAMES.OutboxRelay:
-        await withJobTimeout(this.outbox.flushPending(), SCHEDULED_JOB_TIMEOUT_MS, label)
+        await withJobTimeout(this.outbox.flushPending(), OUTBOX_RELAY_TIMEOUT_MS, label)
         return
       default:
         throw new UnrecoverableError(`未知定时作业名称: ${job.name}`)
