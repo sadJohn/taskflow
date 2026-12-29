@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { paginationQuerySchema } from './pagination.js'
+import { decodeCursor } from '../utils/pagination.js'
+import { cursorPaginationQuerySchema } from './pagination.js'
 
 // 服务端推送 → 前端订阅的通知事件契约，前后端必须保持一致
 export const NOTIFICATION_REALTIME_EVENT = 'notification:new'
@@ -49,12 +50,18 @@ export const notificationJobPayloadSchema = z.object({
   requestId: z.string().min(1).optional(),
 })
 
-export const notificationListQuerySchema = paginationQuerySchema.extend({
+export const notificationListQuerySchema = cursorPaginationQuerySchema.extend({
   // query string 只接受 "true" / "false"；用 z.coerce.boolean 会把 "false" 误判为 true
   unreadOnly: z
     .enum(['true', 'false'])
     .optional()
     .transform((value) => value === 'true'),
+  // 游标必须可解码为合法的 (createdAt, id)，非法游标按校验失败返回 400
+  cursor: z
+    .string()
+    .min(1)
+    .refine((value) => decodeCursor(value) !== null)
+    .optional(),
 })
 
 export const unreadCountSchema = z.object({

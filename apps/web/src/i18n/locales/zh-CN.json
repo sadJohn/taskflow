@@ -386,6 +386,7 @@
     "loadError": "加载通知失败",
     "markAllRead": "全部标为已读",
     "markRead": "标为已读",
+    "loadMore": "加载更多",
     "unreadOnly": "仅看未读",
     "all": "全部",
     "empty": {

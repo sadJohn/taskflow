@@ -1,24 +1,24 @@
 import type {
+  CursorPaginated,
   MarkAllReadResultDto,
   NotificationDto,
   NotificationListQuery,
-  Paginated,
   UnreadCountDto,
 } from '@repo/shared'
 import { request } from '@/lib/api-client'
 
 export function toNotificationListSearchParams(query: NotificationListQuery): URLSearchParams {
   const params = new URLSearchParams()
-  params.set('page', String(query.page))
   params.set('pageSize', String(query.pageSize))
+  if (query.cursor) params.set('cursor', query.cursor)
   if (query.unreadOnly) params.set('unreadOnly', 'true')
   return params
 }
 
 export function listNotifications(
   query: NotificationListQuery,
-): Promise<Paginated<NotificationDto>> {
-  return request<Paginated<NotificationDto>>('notifications', {
+): Promise<CursorPaginated<NotificationDto>> {
+  return request<CursorPaginated<NotificationDto>>('notifications', {
     searchParams: toNotificationListSearchParams(query),
   })
 }

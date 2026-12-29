@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
 import { env } from '@/lib/env'
-import { invalidateNotificationQueries, NOTIFICATION_POLL_INTERVAL_MS } from './notification-query'
+import { NOTIFICATION_POLL_INTERVAL_MS, resetNotificationListQueries } from './notification-query'
 
 export type NotificationRealtimeSource = Pick<
   EventSource,
@@ -21,8 +21,8 @@ export function attachNotificationRealtimeHandlers(
 ): () => void {
   const handleOpen = () => {
     onConnectedChange(true)
-    // 断线期间可能漏掉事件，重连成功后重新拉取一次对齐
-    void invalidateNotificationQueries(queryClient)
+    // 断线期间可能漏掉事件，重连成功后重置到第一页对齐
+    void resetNotificationListQueries(queryClient)
   }
   const handleError = () => onConnectedChange(false)
   const handleNotification = (event: Event) => {
@@ -34,8 +34,8 @@ export function attachNotificationRealtimeHandlers(
     }
     if (!notificationDtoSchema.safeParse(payload).success) return
     publishNotificationArrival()
-    // 复用现有 REST 查询与 TanStack Query 缓存，由服务端数据作为权威来源
-    void invalidateNotificationQueries(queryClient)
+    // 新通知插入头部会让已加载的游标页边界失效，重置回第一页并刷新未读数
+    void resetNotificationListQueries(queryClient)
   }
   source.addEventListener('open', handleOpen)
   source.addEventListener('error', handleError)

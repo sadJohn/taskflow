@@ -19,8 +19,8 @@ function setup() {
 describe('NotificationController', () => {
   it('list 把当前用户与查询参数传给服务并返回结果', async () => {
     const { controller, service } = setup()
-    const query = { page: 1, pageSize: 20, unreadOnly: false }
-    const result = { items: [], total: 0, page: 1, pageSize: 20 }
+    const query = { pageSize: 20, unreadOnly: false }
+    const result = { items: [], nextCursor: null }
     service.list.mockResolvedValue(result)
 
     await expect(controller.list(user, query)).resolves.toBe(result)

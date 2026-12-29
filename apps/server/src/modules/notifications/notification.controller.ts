@@ -1,10 +1,10 @@
 import { Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common'
 import {
+  type CursorPaginated,
   type MarkAllReadResultDto,
   type NotificationDto,
   type NotificationListQuery,
   notificationListQuerySchema,
-  type Paginated,
   type UnreadCountDto,
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
@@ -22,7 +22,7 @@ export class NotificationController {
   async list(
     @CurrentUser() user: SessionUser,
     @ZodQuery(notificationListQuerySchema) query: NotificationListQuery,
-  ): Promise<Paginated<NotificationDto>> {
+  ): Promise<CursorPaginated<NotificationDto>> {
     return this.notificationService.list(user.id, query)
   }
 

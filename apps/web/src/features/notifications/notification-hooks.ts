@@ -1,22 +1,33 @@
-import type { NotificationListQuery } from '@repo/shared'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   getUnreadCount,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from './notification-api'
-import { invalidateNotificationQueries, notificationKeys } from './notification-query'
+import {
+  invalidateNotificationQueries,
+  type NotificationListFilter,
+  notificationKeys,
+} from './notification-query'
 import {
   resolveNotificationRefetchInterval,
   useNotificationRealtimeConnected,
 } from './notification-realtime'
 
-export function useNotificationList(query: NotificationListQuery) {
+export function useNotificationList(filter: NotificationListFilter) {
   const connected = useNotificationRealtimeConnected()
-  return useQuery({
-    queryKey: notificationKeys.list(query),
-    queryFn: () => listNotifications(query),
+  return useInfiniteQuery({
+    queryKey: notificationKeys.list(filter),
+    queryFn: ({ pageParam }) => listNotifications({ ...filter, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
     refetchInterval: resolveNotificationRefetchInterval(connected),
     refetchOnWindowFocus: true,

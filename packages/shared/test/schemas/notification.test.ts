@@ -7,22 +7,28 @@ import {
   notificationListQuerySchema,
   unreadCountSchema,
 } from '../../src/schemas/notification.js'
+import { encodeCursor } from '../../src/utils/pagination.js'
 
 describe('notificationListQuerySchema', () => {
   it('缺省分页与 unreadOnly=false', () => {
     expect(notificationListQuerySchema.parse({})).toEqual({
-      page: 1,
       pageSize: 20,
       unreadOnly: false,
     })
   })
 
-  it('解析 unreadOnly 的 true / false 字符串', () => {
-    expect(notificationListQuerySchema.parse({ unreadOnly: 'true' }).unreadOnly).toBe(true)
+  it('解析合法游标与 unreadOnly 的 true / false 字符串', () => {
+    const cursor = encodeCursor({ createdAt: '2026-12-20T10:00:00.000Z', id: 'n1' })
+    expect(notificationListQuerySchema.parse({ cursor, unreadOnly: 'true' })).toEqual({
+      cursor,
+      pageSize: 20,
+      unreadOnly: true,
+    })
     expect(notificationListQuerySchema.parse({ unreadOnly: 'false' }).unreadOnly).toBe(false)
   })
 
-  it('拒绝非法 unreadOnly', () => {
+  it('拒绝非法游标与 unreadOnly', () => {
+    expect(notificationListQuerySchema.safeParse({ cursor: 'invalid-cursor' }).success).toBe(false)
     expect(notificationListQuerySchema.safeParse({ unreadOnly: '1' }).success).toBe(false)
   })
 })

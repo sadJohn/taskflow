@@ -81,26 +81,78 @@ afterAll(async () => {
 })
 
 describe('NotificationService 查询与已读', () => {
-  it('按当前用户分页返回通知并按创建时间倒序；不返回他人通知', async () => {
-    const result = await service.list('u1', {
-      page: 1,
+  it('按当前用户游标分页返回通知并按创建时间倒序；不返回他人通知', async () => {
+    const first = await service.list('u1', {
       pageSize: 2,
       unreadOnly: false,
     })
-    expect(result.total).toBe(3)
-    expect(result.items).toHaveLength(2)
-    expect(result.items.map((item) => item.id)).toEqual(['n3', 'n2'])
-    expect(result.items[0]?.readAt).toBeNull()
+    expect(first.items).toHaveLength(2)
+    expect(first.items.map((item) => item.id)).toEqual(['n3', 'n2'])
+    expect(first.items[0]?.readAt).toBeNull()
+    expect(first.nextCursor).not.toBeNull()
+
+    const second = await service.list('u1', {
+      cursor: first.nextCursor ?? undefined,
+      pageSize: 2,
+      unreadOnly: false,
+    })
+    expect(second.items.map((item) => item.id)).toEqual(['n1'])
+    expect(second.nextCursor).toBeNull()
+  })
+
+  it('同一 createdAt 的通知按 id 倒序并用游标稳定续页', async () => {
+    const sameCreatedAt = new Date('2026-12-20T14:00:00.000Z')
+    await db.insert(schema.notification).values([
+      {
+        id: 'n6',
+        userId: 'u2',
+        type: 'task_assigned',
+        taskId: null,
+        data: { title: '任务' },
+        dedupeKey: 'k6',
+        createdAt: sameCreatedAt,
+        readAt: null,
+      },
+      {
+        id: 'n5',
+        userId: 'u2',
+        type: 'task_assigned',
+        taskId: null,
+        data: { title: '任务' },
+        dedupeKey: 'k5',
+        createdAt: sameCreatedAt,
+        readAt: null,
+      },
+    ])
+
+    const first = await service.list('u2', { pageSize: 1, unreadOnly: false })
+    expect(first.items.map((item) => item.id)).toEqual(['n6'])
+    const second = await service.list('u2', {
+      cursor: first.nextCursor ?? undefined,
+      pageSize: 1,
+      unreadOnly: false,
+    })
+    expect(second.items.map((item) => item.id)).toEqual(['n5'])
   })
 
   it('unreadOnly=true 仅返回当前用户未读通知', async () => {
     const result = await service.list('u1', {
-      page: 1,
       pageSize: 20,
       unreadOnly: true,
     })
-    expect(result.total).toBe(2)
+    expect(result.items.map((item) => item.id)).toEqual(['n3', 'n1'])
     expect(result.items.every((item) => item.readAt === null)).toBe(true)
+    expect(result.nextCursor).toBeNull()
+  })
+
+  it('非法游标按校验异常拒绝', async () => {
+    await expect(
+      service.list('u1', { cursor: 'bad*cursor', pageSize: 20, unreadOnly: false }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.ValidationError,
+      messageKey: MessageKey.ValidationError,
+      status: HttpStatus.BAD_REQUEST,
+    })
   })
 
   it('unreadCount 只统计当前用户未读数', async () => {

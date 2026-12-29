@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cursorPaginationQuerySchema,
   DEFAULT_PAGE,
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
@@ -32,6 +33,26 @@ describe('paginationQuerySchema', () => {
 
   it('允许 pageSize 等于上限', () => {
     expect(paginationQuerySchema.parse({ pageSize: MAX_PAGE_SIZE }).pageSize).toBe(MAX_PAGE_SIZE)
+  })
+})
+
+describe('cursorPaginationQuerySchema', () => {
+  it('缺省时不带游标并使用默认 pageSize', () => {
+    expect(cursorPaginationQuerySchema.parse({})).toEqual({
+      pageSize: DEFAULT_PAGE_SIZE,
+    })
+  })
+
+  it('解析游标与 pageSize 并拒绝越界值', () => {
+    expect(cursorPaginationQuerySchema.parse({ cursor: 'abc', pageSize: '10' })).toEqual({
+      cursor: 'abc',
+      pageSize: 10,
+    })
+    expect(cursorPaginationQuerySchema.safeParse({ cursor: '' }).success).toBe(false)
+    expect(cursorPaginationQuerySchema.safeParse({ pageSize: 0 }).success).toBe(false)
+    expect(cursorPaginationQuerySchema.safeParse({ pageSize: MAX_PAGE_SIZE + 1 }).success).toBe(
+      false,
+    )
   })
 })
 

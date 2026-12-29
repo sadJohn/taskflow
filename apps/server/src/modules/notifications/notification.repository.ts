@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { type Database, schema } from '@repo/db'
 import type { NotificationData, NotificationType } from '@repo/shared'
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export type NotificationRow = typeof schema.notification.$inferSelect
@@ -14,10 +14,15 @@ export interface CreateNotificationRecord {
   dedupeKey: string
 }
 
+export interface NotificationCursor {
+  createdAt: Date
+  id: string
+}
+
 export interface ListNotificationsOptions {
   unreadOnly: boolean
   limit: number
-  offset: number
+  cursor: NotificationCursor | null
 }
 
 @Injectable()
@@ -47,21 +52,32 @@ export class NotificationRepository {
   async listByUser(
     userId: string,
     options: ListNotificationsOptions,
-  ): Promise<{ items: NotificationRow[]; total: number }> {
-    const where = options.unreadOnly
-      ? and(eq(schema.notification.userId, userId), isNull(schema.notification.readAt))
-      : eq(schema.notification.userId, userId)
-    const [items, countRows] = await Promise.all([
-      this.db
-        .select()
-        .from(schema.notification)
-        .where(where)
-        .orderBy(desc(schema.notification.createdAt), desc(schema.notification.id))
-        .limit(options.limit)
-        .offset(options.offset),
-      this.db.select({ count: sql<number>`count(*)::int` }).from(schema.notification).where(where),
-    ])
-    return { items, total: countRows[0]?.count ?? 0 }
+  ): Promise<{ items: NotificationRow[]; hasMore: boolean }> {
+    // keyset 分页：严格小于游标 (created_at, id)，避免新通知插入头部导致已加载页错位
+    const cursorCondition = options.cursor
+      ? or(
+          lt(schema.notification.createdAt, options.cursor.createdAt),
+          and(
+            eq(schema.notification.createdAt, options.cursor.createdAt),
+            lt(schema.notification.id, options.cursor.id),
+          ),
+        )
+      : undefined
+    const rows = await this.db
+      .select()
+      .from(schema.notification)
+      .where(
+        and(
+          eq(schema.notification.userId, userId),
+          options.unreadOnly ? isNull(schema.notification.readAt) : undefined,
+          cursorCondition,
+        ),
+      )
+      .orderBy(desc(schema.notification.createdAt), desc(schema.notification.id))
+      // 多取一条用于判断是否还有下一页，避免额外的 count 查询
+      .limit(options.limit + 1)
+    const hasMore = rows.length > options.limit
+    return { items: hasMore ? rows.slice(0, options.limit) : rows, hasMore }
   }
 
   async countUnread(userId: string): Promise<number> {

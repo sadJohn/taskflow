@@ -18,6 +18,12 @@ export interface Paginated<T> {
   pageSize: number
 }
 
+/** 游标分页数据体，位于 ApiResponse.data 内；nextCursor 为 null 表示没有更多数据。 */
+export interface CursorPaginated<T> {
+  items: T[]
+  nextCursor: string | null
+}
+
 /** 字段级校验错误，随 400 响应放在 ApiResponse.data 中。 */
 export interface ValidationIssue {
   /** 字段路径，如 ['items', '0', 'quantity'] */

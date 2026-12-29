@@ -27,6 +27,11 @@ export const notification = pgTable(
   },
   (table) => [
     uniqueIndex('notification_user_id_dedupe_key_uidx').on(table.userId, table.dedupeKey),
-    index('notification_user_id_created_at_idx').on(table.userId, table.createdAt),
+    // 游标分页按 (created_at, id) 倒序 keyset 扫描，索引列顺序与排序方向保持一致
+    index('notification_user_id_created_at_id_idx').on(
+      table.userId,
+      table.createdAt.desc(),
+      table.id.desc(),
+    ),
   ],
 )

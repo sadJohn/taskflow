@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common'
 import {
+  type CursorPaginated,
+  type CursorPayload,
+  decodeCursor,
   ErrorCode,
+  encodeCursor,
   type MarkAllReadResultDto,
   MessageKey,
   type NotificationDto,
   type NotificationJobPayload,
   type NotificationListQuery,
-  type Paginated,
-  paginate,
-  toOffsetPagination,
   type UnreadCountDto,
 } from '@repo/shared'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
@@ -44,14 +45,28 @@ export class NotificationService {
     return this.repository.exists(userId, dedupeKey)
   }
 
-  async list(userId: string, query: NotificationListQuery): Promise<Paginated<NotificationDto>> {
-    const { limit, offset } = toOffsetPagination(query)
-    const { items, total } = await this.repository.listByUser(userId, {
+  async list(
+    userId: string,
+    query: NotificationListQuery,
+  ): Promise<CursorPaginated<NotificationDto>> {
+    let cursor: CursorPayload | null = null
+    if (query.cursor) {
+      cursor = decodeCursor(query.cursor)
+      if (!cursor) {
+        throw new BusinessException(ErrorCode.ValidationError, MessageKey.ValidationError)
+      }
+    }
+    const { items, hasMore } = await this.repository.listByUser(userId, {
       unreadOnly: query.unreadOnly,
-      limit,
-      offset,
+      limit: query.pageSize,
+      cursor: cursor ? { createdAt: new Date(cursor.createdAt), id: cursor.id } : null,
     })
-    return paginate(items.map(toNotificationDto), total, query)
+    const last = items.at(-1)
+    const nextCursor =
+      hasMore && last
+        ? encodeCursor({ createdAt: last.createdAt.toISOString(), id: last.id })
+        : null
+    return { items: items.map(toNotificationDto), nextCursor }
   }
 
   async unreadCount(userId: string): Promise<UnreadCountDto> {

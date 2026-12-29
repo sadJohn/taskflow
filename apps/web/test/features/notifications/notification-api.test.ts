@@ -25,29 +25,31 @@ afterEach(() => {
 
 describe('toNotificationListSearchParams', () => {
   it('unreadOnly=false 时只输出分页参数', () => {
-    const params = toNotificationListSearchParams({ page: 2, pageSize: 10, unreadOnly: false })
-    expect(params.toString()).toBe('page=2&pageSize=10')
+    const params = toNotificationListSearchParams({ pageSize: 10, unreadOnly: false })
+    expect(params.toString()).toBe('pageSize=10')
   })
 
-  it('unreadOnly=true 时输出 unreadOnly=true', () => {
-    const params = toNotificationListSearchParams({ page: 1, pageSize: 20, unreadOnly: true })
-    expect(params.toString()).toBe('page=1&pageSize=20&unreadOnly=true')
+  it('带游标与 unreadOnly=true 时输出 cursor 与 unreadOnly', () => {
+    const params = toNotificationListSearchParams({
+      cursor: 'abc',
+      pageSize: 20,
+      unreadOnly: true,
+    })
+    expect(params.toString()).toBe('pageSize=20&cursor=abc&unreadOnly=true')
   })
 })
 
 describe('通知 API 请求', () => {
-  it('listNotifications 发起 GET /api/notifications 并返回分页数据', async () => {
-    const data = { items: [], total: 0, page: 1, pageSize: 20 }
+  it('listNotifications 发起 GET /api/notifications 并返回游标分页数据', async () => {
+    const data = { items: [], nextCursor: null }
     const fetchMock = vi.fn().mockResolvedValueOnce(envelope(data))
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(listNotifications({ page: 1, pageSize: 20, unreadOnly: false })).resolves.toEqual(
-      data,
-    )
+    await expect(listNotifications({ pageSize: 20, unreadOnly: false })).resolves.toEqual(data)
 
     const request = readRequest(fetchMock.mock.calls[0])
     expect(request.method).toBe('GET')
-    expect(request.url).toContain('http://localhost:3000/api/notifications?page=1&pageSize=20')
+    expect(request.url).toContain('http://localhost:3000/api/notifications?pageSize=20')
   })
 
   it('getUnreadCount 发起 GET /api/notifications/unread-count', async () => {

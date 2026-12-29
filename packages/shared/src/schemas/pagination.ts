@@ -17,3 +17,14 @@ export const paginationQuerySchema = z.object({
 })
 
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>
+
+/**
+ * 游标分页 query 契约。cursor 为不透明字符串，缺省表示取第一页；
+ * pageSize 设上限，避免一次拉取过多数据。
+ */
+export const cursorPaginationQuerySchema = z.object({
+  cursor: z.string().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
+})
+
+export type CursorPaginationQuery = z.infer<typeof cursorPaginationQuerySchema>

@@ -56,8 +56,12 @@ const validPayload = {
 
 const createQueryClient = () =>
   ({
+    resetQueries: vi.fn().mockResolvedValue(undefined),
     invalidateQueries: vi.fn().mockResolvedValue(undefined),
-  }) as unknown as QueryClient & { invalidateQueries: ReturnType<typeof vi.fn> }
+  }) as unknown as QueryClient & {
+    resetQueries: ReturnType<typeof vi.fn>
+    invalidateQueries: ReturnType<typeof vi.fn>
+  }
 
 const attach = (source: FakeEventSource, queryClient: QueryClient, onConnectedChange = vi.fn()) =>
   attachNotificationRealtimeHandlers(
@@ -83,7 +87,7 @@ describe('resolveNotificationRefetchInterval', () => {
 })
 
 describe('attachNotificationRealtimeHandlers', () => {
-  it('合法通知事件触发列表与未读数查询失效', async () => {
+  it('合法通知事件重置列表到第一页并刷新未读数', async () => {
     const source = new FakeEventSource('http://localhost/stream')
     const queryClient = createQueryClient()
     attach(source, queryClient)
@@ -91,14 +95,15 @@ describe('attachNotificationRealtimeHandlers', () => {
     source.emitNotification(validPayload)
 
     await vi.waitFor(() => {
-      expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(2)
+      expect(queryClient.resetQueries).toHaveBeenCalledTimes(1)
     })
-    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+    expect(queryClient.resetQueries).toHaveBeenCalledWith({
       queryKey: ['notifications', 'list'],
     })
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
       queryKey: ['notifications', 'unreadCount'],
     })
+    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1)
   })
 
   it('非法 JSON 或非法负载的通知事件被忽略', async () => {
@@ -110,10 +115,11 @@ describe('attachNotificationRealtimeHandlers', () => {
     source.emitNotification({ id: 1 })
     await Promise.resolve()
 
+    expect(queryClient.resetQueries).not.toHaveBeenCalled()
     expect(queryClient.invalidateQueries).not.toHaveBeenCalled()
   })
 
-  it('open 上报已连接并补齐查询，error 上报未连接', async () => {
+  it('open 上报已连接并重置列表补齐查询，error 上报未连接', async () => {
     const source = new FakeEventSource('http://localhost/stream')
     const queryClient = createQueryClient()
     const onConnectedChange = vi.fn()
@@ -122,7 +128,10 @@ describe('attachNotificationRealtimeHandlers', () => {
     source.emit('open')
     expect(onConnectedChange).toHaveBeenCalledWith(true)
     await vi.waitFor(() => {
-      expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(2)
+      expect(queryClient.resetQueries).toHaveBeenCalledTimes(1)
+    })
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['notifications', 'unreadCount'],
     })
 
     source.emit('error')
@@ -163,6 +172,7 @@ describe('attachNotificationRealtimeHandlers', () => {
     source.emit('open')
     await Promise.resolve()
 
+    expect(queryClient.resetQueries).not.toHaveBeenCalled()
     expect(queryClient.invalidateQueries).not.toHaveBeenCalled()
     expect(onConnectedChange).not.toHaveBeenCalled()
   })

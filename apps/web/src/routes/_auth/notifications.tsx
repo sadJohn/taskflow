@@ -1,9 +1,9 @@
-import type { NotificationDto, NotificationListQuery } from '@repo/shared'
+import type { NotificationDto } from '@repo/shared'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Loader2 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Pagination } from '@/components/pagination'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,7 +14,11 @@ import {
   useNotificationList,
   useUnreadNotificationCount,
 } from '@/features/notifications/notification-hooks'
-import { DEFAULT_NOTIFICATION_LIST_QUERY } from '@/features/notifications/notification-query'
+import {
+  collectNotificationPages,
+  DEFAULT_NOTIFICATION_LIST_QUERY,
+  type NotificationListFilter,
+} from '@/features/notifications/notification-query'
 import { ApiError } from '@/lib/api-error'
 import { cn, toastError, toastSuccess } from '@/lib/utils'
 
@@ -25,25 +29,28 @@ export const Route = createFileRoute('/_auth/notifications')({
 function NotificationsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [page, setPage] = useState(1)
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const query: NotificationListQuery = {
-    page,
+  const filter: NotificationListFilter = {
     pageSize: DEFAULT_NOTIFICATION_LIST_QUERY.pageSize,
     unreadOnly,
   }
-  const { data, isPending, isError, error, isFetching, refetch } = useNotificationList(query)
+  const {
+    data,
+    isPending,
+    isError,
+    error,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useNotificationList(filter)
   const unreadCountQuery = useUnreadNotificationCount()
   const markReadMutation = useMarkNotificationRead()
   const markAllReadMutation = useMarkAllNotificationsRead()
 
   const unreadCount = unreadCountQuery.data?.count ?? 0
-  const items = data?.items ?? []
-
-  const selectUnreadOnly = (value: boolean) => {
-    setUnreadOnly(value)
-    setPage(1)
-  }
+  const items = collectNotificationPages(data?.pages)
 
   const handleMarkAllRead = async () => {
     try {
@@ -77,7 +84,7 @@ function NotificationsPage() {
               size="sm"
               variant={unreadOnly ? 'outline' : 'default'}
               aria-pressed={!unreadOnly}
-              onClick={() => selectUnreadOnly(false)}
+              onClick={() => setUnreadOnly(false)}
             >
               {t('notifications.all')}
             </Button>
@@ -85,7 +92,7 @@ function NotificationsPage() {
               size="sm"
               variant={unreadOnly ? 'default' : 'outline'}
               aria-pressed={unreadOnly}
-              onClick={() => selectUnreadOnly(true)}
+              onClick={() => setUnreadOnly(true)}
             >
               {t('notifications.unreadOnly')}
             </Button>
@@ -137,7 +144,12 @@ function NotificationsPage() {
         </Card>
       ) : (
         <>
-          <div className={cn('space-y-3', isFetching && 'opacity-60 transition-opacity')}>
+          <div
+            className={cn(
+              'space-y-3',
+              isFetching && !isFetchingNextPage && 'opacity-60 transition-opacity',
+            )}
+          >
             <AnimatePresence mode="popLayout">
               {items.map((notification) => (
                 <NotificationListItem
@@ -151,12 +163,21 @@ function NotificationsPage() {
               ))}
             </AnimatePresence>
           </div>
-          <Pagination
-            page={data?.page ?? query.page}
-            pageSize={data?.pageSize ?? query.pageSize}
-            total={data?.total ?? 0}
-            onPageChange={setPage}
-          />
+          {hasNextPage ? (
+            <div className="flex justify-center">
+              <Button
+                variant="outline"
+                className="min-w-32"
+                disabled={isFetchingNextPage}
+                onClick={() => {
+                  void fetchNextPage()
+                }}
+              >
+                {isFetchingNextPage ? <Loader2 className="size-4 animate-spin" /> : null}
+                {t('notifications.loadMore')}
+              </Button>
+            </div>
+          ) : null}
         </>
       )}
     </div>

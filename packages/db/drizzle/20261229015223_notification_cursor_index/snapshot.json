@@ -1,0 +1,98 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5f835fa8-12ba-4267-a69b-68bd55f4ff39",
+  "prevIds": [
+    "8b6ea745-21b1-4957-a926-10720990f499"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notification",
+        "notification_user_id_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.notification_user_id_created_at_idx",
+        "n|idx|public.notification_user_id_created_at_idx",
+        "e|idx|public.notification_user_id_created_at_idx",
+        "n|rel|public.notification_user_id_created_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.notification",
+        "n|sch|public",
+        "e|col|public.notification.user_id",
+        "e|col|public.notification.created_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notification",
+        "notification_user_id_created_at_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.notification_user_id_created_at_id_idx",
+        "n|idx|public.notification_user_id_created_at_id_idx",
+        "e|idx|public.notification_user_id_created_at_id_idx",
+        "n|rel|public.notification_user_id_created_at_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.notification",
+        "n|sch|public",
+        "n|col|public.notification.user_id",
+        "n|col|public.notification.created_at",
+        "n|col|public.notification.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification",
+        "name": "notification_user_id_created_at_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"notification_user_id_created_at_idx\"]"
+    }
+  ]
+}
