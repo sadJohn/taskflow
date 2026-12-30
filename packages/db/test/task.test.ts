@@ -70,8 +70,10 @@ describe('task 表约束、索引与级联', () => {
     )
     const names = rowsOf<{ indexname: string }>(indexes).map((row) => row.indexname)
     expect(names).toEqual([
+      'task_description_trgm_idx',
       'task_pkey',
       'task_project_id_created_at_idx',
+      'task_title_trgm_idx',
       'task_user_id_created_at_idx',
       'task_user_id_priority_idx',
       'task_user_id_status_idx',

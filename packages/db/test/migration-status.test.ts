@@ -42,6 +42,8 @@ describe('getMigrationStatus', () => {
       '20261220130722_fresh_gressill',
       '20261228025034_fancy_vance_astro',
       '20261228043341_ai_assistant',
+      '20261229015223_notification_cursor_index',
+      '20261229081912_task_search_trgm',
     ]
     expect(status.local.map((item) => item.name)).toEqual(migrationNames)
     expect(status.applied.map((item) => item.name)).toEqual(migrationNames)

@@ -35,6 +35,9 @@ export const task = pgTable(
     index('task_user_id_status_idx').on(table.userId, table.status),
     index('task_user_id_priority_idx').on(table.userId, table.priority),
     index('task_project_id_created_at_idx').on(table.projectId, table.createdAt),
+    // 关键词模糊搜索 ILIKE '%q%' 无法走 B-tree，改用 pg_trgm GIN 索引加速子串匹配
+    index('task_title_trgm_idx').using('gin', table.title.op('gin_trgm_ops')),
+    index('task_description_trgm_idx').using('gin', table.description.op('gin_trgm_ops')),
     // 数据库层兜底空白标题，不能只依赖前端或服务端校验
     check('task_title_non_empty', sql`char_length(btrim(${table.title})) > 0`),
   ],

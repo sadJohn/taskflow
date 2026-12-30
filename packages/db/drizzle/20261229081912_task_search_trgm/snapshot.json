@@ -1,0 +1,105 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4471d951-bb98-4044-99b5-cc7dacf4ca64",
+  "prevIds": [
+    "5f835fa8-12ba-4267-a69b-68bd55f4ff39"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task",
+        "task_title_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_title_trgm_idx",
+        "n|idx|public.task_title_trgm_idx",
+        "e|idx|public.task_title_trgm_idx",
+        "n|rel|public.task_title_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task",
+        "n|sch|public",
+        "n|col|public.task.title"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task",
+        "task_description_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_description_trgm_idx",
+        "n|idx|public.task_description_trgm_idx",
+        "e|idx|public.task_description_trgm_idx",
+        "n|rel|public.task_description_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task",
+        "n|sch|public",
+        "n|col|public.task.description"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task",
+        "name": "task_title_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "title",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task",
+        "name": "task_description_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "description",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}
