@@ -7,11 +7,13 @@ import {
   type ActivityListQuery,
   type CreateTaskInput,
   canTransitionTaskStatus,
+  countMarkdownImages,
   type DeepReadonly,
   ErrorCode,
   MessageKey,
   type Paginated,
   paginate,
+  TASK_IMAGE_MAX_COUNT,
   type TaskDto,
   type TaskListQuery,
   type UpdateTaskInput,
@@ -132,7 +134,14 @@ export class TaskService {
     }
   }
 
+  private assertTaskImageLimit(description: string | null | undefined): void {
+    if (description && countMarkdownImages(description) > TASK_IMAGE_MAX_COUNT) {
+      throw new BusinessException(ErrorCode.TooManyTaskImages, MessageKey.TooManyTaskImages)
+    }
+  }
+
   async create(userId: string, input: CreateTaskInput, idempotencyKey?: string): Promise<TaskDto> {
+    this.assertTaskImageLimit(input.description)
     const outboxIds: string[] = []
     const createInTx = async (tx: DbExecutor): Promise<TaskDto> => {
       const projectId = input.projectId ?? null
@@ -234,6 +243,7 @@ export class TaskService {
   }
 
   async update(userId: string, id: string, input: UpdateTaskInput): Promise<TaskDto> {
+    this.assertTaskImageLimit(input.description)
     const outboxIds: string[] = []
     const { current, row } = await this.transactions.run(async (tx) => {
       // 先锁定任务行，串行化同一任务的并发更新；后续校验基于锁后最新状态

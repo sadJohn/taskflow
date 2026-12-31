@@ -149,6 +149,37 @@ describe('TaskService 集成', () => {
     const rows = await db.select().from(schema.task)
     expect(rows.map((row) => row.userId).sort()).toEqual(['u1', 'u2'])
   })
+
+  it('描述超过 10 张图片时创建与更新都被拒绝，10 张允许', async () => {
+    const ten = Array.from(
+      { length: 10 },
+      (_, index) => `![i${index}](http://media.test/task-images/u1/${index}.png)`,
+    ).join('\n')
+    const eleven = `${ten}\n![extra](http://media.test/task-images/u1/extra.png)`
+
+    await expect(
+      service.create('u1', {
+        title: '图片超限',
+        description: eleven,
+        status: 'todo',
+        priority: 'medium',
+      }),
+    ).rejects.toMatchObject({
+      code: 'TOO_MANY_TASK_IMAGES',
+      messageKey: 'task.error.too_many_images',
+    })
+
+    const created = await service.create('u1', {
+      title: '图片上限',
+      description: ten,
+      status: 'todo',
+      priority: 'medium',
+    })
+    await expect(service.update('u1', created.id, { description: eleven })).rejects.toMatchObject({
+      code: 'TOO_MANY_TASK_IMAGES',
+      messageKey: 'task.error.too_many_images',
+    })
+  })
 })
 
 async function seedListTasks(): Promise<void> {
