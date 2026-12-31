@@ -7,6 +7,7 @@ import {
   type ActivityListQuery,
   type CreateTaskInput,
   canTransitionTaskStatus,
+  type DeepReadonly,
   ErrorCode,
   MessageKey,
   type Paginated,
@@ -207,7 +208,7 @@ export class TaskService {
     }
   }
 
-  async list(userId: string, query: TaskListQuery): Promise<Paginated<TaskDto>> {
+  async list(userId: string, query: TaskListQuery): Promise<DeepReadonly<Paginated<TaskDto>>> {
     if (query.projectId) {
       await this.projectService.assertMember(query.projectId, userId)
     }
@@ -221,7 +222,7 @@ export class TaskService {
     return new BusinessException(ErrorCode.NotFound, MessageKey.TaskNotFound)
   }
 
-  async get(userId: string, id: string): Promise<TaskDto> {
+  async get(userId: string, id: string): Promise<DeepReadonly<TaskDto>> {
     const dto = await this.taskCache.readDetail(userId, id, async () => {
       const row = await this.repository.findAccessibleById(id, userId)
       return row ? toTaskDto(row) : null

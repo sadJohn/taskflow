@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { Injectable } from '@nestjs/common'
-import type { Paginated, TaskDto, TaskListQuery } from '@repo/shared'
+import type { DeepReadonly, Paginated, TaskDto, TaskListQuery } from '@repo/shared'
 import { CacheService } from './cache.service.js'
 
 export const TASK_CACHE_PREFIX = 'taskflow'
@@ -57,7 +57,7 @@ export class TaskCacheService {
     userId: string,
     taskId: string,
     loader: () => Promise<TaskDto | null>,
-  ): Promise<TaskDto | null> {
+  ): Promise<DeepReadonly<TaskDto> | null> {
     if (!this.cache.enabled) return loader()
     const version = await this.getUserVersion(userId)
     return this.cache.getOrSetJson<TaskDto | null>(
@@ -74,7 +74,7 @@ export class TaskCacheService {
     userId: string,
     query: TaskListQuery,
     loader: () => Promise<Paginated<TaskDto>>,
-  ): Promise<Paginated<TaskDto>> {
+  ): Promise<DeepReadonly<Paginated<TaskDto>>> {
     if (!this.cache.enabled) return loader()
     const version = await this.getUserVersion(userId)
     return this.cache.getOrSetJson(

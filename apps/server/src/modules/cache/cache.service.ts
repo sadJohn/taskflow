@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Injectable, Logger } from '@nestjs/common'
+import type { DeepReadonly } from '@repo/shared'
 import type { Redis } from 'ioredis'
 import { uuidv7 } from 'uuidv7'
 import { RedisService } from '../redis/redis.service.js'
@@ -154,12 +155,12 @@ export class CacheService {
     ttlSeconds: number | ((value: T) => number),
     loader: () => Promise<T>,
     options?: GetOrSetOptions,
-  ): Promise<T> {
+  ): Promise<DeepReadonly<T>> {
     // Redis 不可用时仍经过 singleflight，保留同进程并发回源合并
     if (!this.enabled) return this.singleflight.do(key, loader)
 
     const cached = await this.getJson<T>(key)
-    if (cached.found) return cached.value as T
+    if (cached.found) return cached.value as DeepReadonly<T>
 
     // 仅缓存未命中时进入 singleflight，跨实例去重仍由 Redis 锁负责
     return this.singleflight.do(key, () => this.loadThroughLock(key, ttlSeconds, loader, options))

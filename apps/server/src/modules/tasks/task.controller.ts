@@ -5,6 +5,7 @@ import {
   activityListQuerySchema,
   type CreateTaskInput,
   createTaskSchema,
+  type DeepReadonly,
   idempotencyKeySchema,
   type Paginated,
   type TaskDto,
@@ -40,7 +41,7 @@ export class TaskController {
   async list(
     @CurrentUser() user: SessionUser,
     @ZodQuery(taskListQuerySchema) query: TaskListQuery,
-  ): Promise<Paginated<TaskDto>> {
+  ): Promise<DeepReadonly<Paginated<TaskDto>>> {
     return this.taskService.list(user.id, query)
   }
 

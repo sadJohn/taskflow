@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import type { DeepReadonly } from '@repo/shared'
 
 export class SingleflightTimeoutError extends Error {
   constructor(
@@ -14,13 +15,14 @@ export class SingleflightTimeoutError extends Error {
 export class SingleflightService {
   private readonly inflight = new Map<string, Promise<unknown>>()
 
-  do<T>(key: string, fn: () => Promise<T>, timeoutMs?: number): Promise<T> {
-    const existing = this.inflight.get(key) as Promise<T> | undefined
+  do<T>(key: string, fn: () => Promise<T>, timeoutMs?: number): Promise<DeepReadonly<T>> {
+    const existing = this.inflight.get(key) as Promise<DeepReadonly<T>> | undefined
     if (existing) return existing
 
     // 同步异常也能转换成 Promise rejection
     const run = () => Promise.resolve().then(fn)
 
+    // 多个调用方共享同一结果引用，以 DeepReadonly 约束调用方不要修改共享数据
     const execution = (
       timeoutMs === undefined ? run() : this.withTimeout(key, run, timeoutMs)
     ).finally(() => {
@@ -28,7 +30,7 @@ export class SingleflightService {
       if (this.inflight.get(key) === execution) {
         this.inflight.delete(key)
       }
-    })
+    }) as Promise<DeepReadonly<T>>
 
     // 同步登记，避免并发调用重复启动
     this.inflight.set(key, execution)
