@@ -10,3 +10,7 @@ export function formatDateTime(iso: string, language: Language): string {
 export function formatDueDate(iso: string | null, language: Language): string | null {
   return iso === null ? null : formatDateTime(iso, language)
 }
+
+export function hasDescription(value: string | null | undefined): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}

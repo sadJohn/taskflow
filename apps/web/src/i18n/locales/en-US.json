@@ -214,7 +214,10 @@
       "unassigned": "Unassigned",
       "dueAt": "Due date",
       "titlePlaceholder": "Enter task title",
-      "descriptionPlaceholder": "Enter task description (optional)",
+      "descriptionPlaceholder": "Enter task description (optional), Markdown supported",
+      "descriptionEdit": "Edit",
+      "descriptionPreview": "Preview",
+      "descriptionPreviewEmpty": "Nothing to preview",
       "submitCreate": "Create",
       "submitEdit": "Save",
       "dialogHint": "Fill in the task details and save"

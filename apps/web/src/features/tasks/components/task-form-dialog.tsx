@@ -23,7 +23,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import { UserSelect } from '@/components/user-select'
 import { useProjectList, useProjectMembers } from '@/features/projects/project-hooks'
 import { PROJECT_OPTIONS_QUERY } from '@/features/projects/project-query'
@@ -40,6 +39,7 @@ import {
   toUpdateTaskInput,
 } from '../task-form'
 import { useCreateTask, useUpdateTask } from '../task-hooks'
+import { TaskDescriptionField } from './task-description-field'
 
 const STATUS_LABEL_KEYS: Record<TaskStatus, TranslationKey> = {
   todo: 'tasks.status.todo',
@@ -152,12 +152,19 @@ export function TaskFormDialog({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="task-form-description">{t('tasks.form.description')}</Label>
-            <Textarea
-              id="task-form-description"
-              placeholder={t('tasks.form.descriptionPlaceholder')}
-              rows={4}
-              {...register('description')}
+            <Controller
+              control={control}
+              name="description"
+              render={({ field }) => (
+                <TaskDescriptionField
+                  id="task-form-description"
+                  name={field.name}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                />
+              )}
             />
             {errors.description?.message ? (
               <p className="text-xs text-destructive" role="alert">

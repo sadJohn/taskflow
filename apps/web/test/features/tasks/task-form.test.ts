@@ -141,4 +141,14 @@ describe('表单值与契约转换', () => {
     expect(getAllowedStatusOptions('in_progress')).toEqual(['in_progress', 'completed'])
     expect(getAllowedStatusOptions('completed')).toEqual(['completed', 'in_progress'])
   })
+
+  it('描述原样保留 Markdown 语法与多行内容，空描述归一为 null', () => {
+    const markdown = '## 步骤\n\n- [ ] 第一步\n- **注意** 缩进'
+    expect(
+      toCreateTaskInput({ ...emptyTaskFormValues, title: 'T', description: markdown }).description,
+    ).toBe(markdown)
+    expect(
+      toCreateTaskInput({ ...emptyTaskFormValues, title: 'T', description: '  \n ' }).description,
+    ).toBeNull()
+  })
 })

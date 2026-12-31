@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { MarkdownContent } from '@/components/markdown-content'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,7 +15,7 @@ import { TaskFormDialog } from '@/features/tasks/components/task-form-dialog'
 import { TaskPriorityBadge } from '@/features/tasks/components/task-priority-badge'
 import { TaskStatusBadge } from '@/features/tasks/components/task-status-badge'
 import { TaskStatusSelect } from '@/features/tasks/components/task-status-select'
-import { formatDateTime, formatDueDate } from '@/features/tasks/task-format'
+import { formatDateTime, formatDueDate, hasDescription } from '@/features/tasks/task-format'
 import { useTask } from '@/features/tasks/task-hooks'
 import { useLanguage } from '@/hooks/use-language'
 import { ApiError, isApiErrorStatus } from '@/lib/api-error'
@@ -114,9 +115,11 @@ function TaskDetailPage() {
             <h2 className="text-sm font-medium text-muted-foreground">
               {t('tasks.detail.description')}
             </h2>
-            <p className="text-sm whitespace-pre-wrap">
-              {task.description ?? t('tasks.detail.noDescription')}
-            </p>
+            {hasDescription(task.description) ? (
+              <MarkdownContent className="text-sm">{task.description}</MarkdownContent>
+            ) : (
+              <p className="text-sm">{t('tasks.detail.noDescription')}</p>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
