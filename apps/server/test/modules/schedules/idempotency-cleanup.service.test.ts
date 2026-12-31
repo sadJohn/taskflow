@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IdempotencyRepository } from '../../../src/modules/idempotency/idempotency.repository.js'
-import { IdempotencyCleanupService } from '../../../src/modules/schedules/idempotency-cleanup.service.js'
+import { IdempotencyCleanupService } from '../../../src/modules/schedules/idempotency-cleanup/idempotency-cleanup.service.js'
 import { IDEMPOTENCY_RECORD_RETENTION_MS } from '../../../src/modules/schedules/schedule.constants.js'
 
 const { deleteOlderThanMock } = vi.hoisted(() => ({

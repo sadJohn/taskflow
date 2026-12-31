@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { NotificationService } from '../notifications/notification.service.js'
-import { NotificationJobRepository } from '../notifications/notification-job.repository.js'
+import { NotificationService } from '../../notifications/notification.service.js'
+import { NotificationJobRepository } from '../../notifications/notification-job.repository.js'
 import {
   NOTIFICATION_ENQUEUER,
   type NotificationEnqueuer,
-} from '../notifications/queue/notification-enqueuer.js'
+} from '../../notifications/queue/notification-enqueuer.js'
 
 @Injectable()
 export class DailySummaryService {

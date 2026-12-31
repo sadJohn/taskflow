@@ -10,6 +10,7 @@ import {
   OUTBOX_RELAY_INTERVAL_MS,
   SCHEDULE_JOB_NAMES,
   SCHEDULER_IDS,
+  TASK_IMAGE_CLEANUP_PATTERN,
 } from '../../../src/modules/schedules/schedule.constants.js'
 
 const { upsertJobSchedulerMock } = vi.hoisted(() => ({
@@ -25,59 +26,42 @@ beforeEach(() => {
 })
 
 describe('JobSchedulerService.onApplicationBootstrap', () => {
-  it('重复启动时以固定 id 覆盖注册四个调度器', async () => {
+  it('重复启动时以固定 id 覆盖注册五个调度器', async () => {
     await service.onApplicationBootstrap()
     await service.onApplicationBootstrap()
 
-    expect(upsertJobSchedulerMock).toHaveBeenCalledTimes(8)
-    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      1,
-      SCHEDULER_IDS.DueTaskScan,
-      { every: DUE_TASK_SCAN_INTERVAL_MS },
-      { name: SCHEDULE_JOB_NAMES.DueTaskScan, opts: DEFAULT_JOB_OPTIONS },
-    )
-    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      2,
-      SCHEDULER_IDS.DailySummary,
-      { pattern: DAILY_SUMMARY_PATTERN, tz: DAILY_SUMMARY_TZ },
-      { name: SCHEDULE_JOB_NAMES.DailySummary, opts: DEFAULT_JOB_OPTIONS },
-    )
-    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      3,
-      SCHEDULER_IDS.IdempotencyCleanup,
-      { pattern: IDEMPOTENCY_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
-      { name: SCHEDULE_JOB_NAMES.IdempotencyCleanup, opts: DEFAULT_JOB_OPTIONS },
-    )
-    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      4,
-      SCHEDULER_IDS.OutboxRelay,
-      { every: OUTBOX_RELAY_INTERVAL_MS },
-      { name: SCHEDULE_JOB_NAMES.OutboxRelay, opts: DEFAULT_JOB_OPTIONS },
-    )
-    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      5,
-      SCHEDULER_IDS.DueTaskScan,
-      { every: DUE_TASK_SCAN_INTERVAL_MS },
-      { name: SCHEDULE_JOB_NAMES.DueTaskScan, opts: DEFAULT_JOB_OPTIONS },
-    )
-    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      6,
-      SCHEDULER_IDS.DailySummary,
-      { pattern: DAILY_SUMMARY_PATTERN, tz: DAILY_SUMMARY_TZ },
-      { name: SCHEDULE_JOB_NAMES.DailySummary, opts: DEFAULT_JOB_OPTIONS },
-    )
-    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      7,
-      SCHEDULER_IDS.IdempotencyCleanup,
-      { pattern: IDEMPOTENCY_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
-      { name: SCHEDULE_JOB_NAMES.IdempotencyCleanup, opts: DEFAULT_JOB_OPTIONS },
-    )
-    expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(
-      8,
-      SCHEDULER_IDS.OutboxRelay,
-      { every: OUTBOX_RELAY_INTERVAL_MS },
-      { name: SCHEDULE_JOB_NAMES.OutboxRelay, opts: DEFAULT_JOB_OPTIONS },
-    )
+    expect(upsertJobSchedulerMock).toHaveBeenCalledTimes(10)
+    const expected = [
+      [
+        SCHEDULER_IDS.DueTaskScan,
+        { every: DUE_TASK_SCAN_INTERVAL_MS },
+        { name: SCHEDULE_JOB_NAMES.DueTaskScan, opts: DEFAULT_JOB_OPTIONS },
+      ],
+      [
+        SCHEDULER_IDS.DailySummary,
+        { pattern: DAILY_SUMMARY_PATTERN, tz: DAILY_SUMMARY_TZ },
+        { name: SCHEDULE_JOB_NAMES.DailySummary, opts: DEFAULT_JOB_OPTIONS },
+      ],
+      [
+        SCHEDULER_IDS.IdempotencyCleanup,
+        { pattern: IDEMPOTENCY_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
+        { name: SCHEDULE_JOB_NAMES.IdempotencyCleanup, opts: DEFAULT_JOB_OPTIONS },
+      ],
+      [
+        SCHEDULER_IDS.OutboxRelay,
+        { every: OUTBOX_RELAY_INTERVAL_MS },
+        { name: SCHEDULE_JOB_NAMES.OutboxRelay, opts: DEFAULT_JOB_OPTIONS },
+      ],
+      [
+        SCHEDULER_IDS.TaskImageCleanup,
+        { pattern: TASK_IMAGE_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
+        { name: SCHEDULE_JOB_NAMES.TaskImageCleanup, opts: DEFAULT_JOB_OPTIONS },
+      ],
+    ] as const
+    for (const [index, args] of expected.entries()) {
+      expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(index + 1, ...args)
+      expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(index + 6, ...args)
+    }
   })
 
   it('调度器注册失败不阻断应用启动', async () => {

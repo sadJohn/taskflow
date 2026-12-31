@@ -15,10 +15,13 @@ import { NOTIFICATION_QUEUE } from '../../src/modules/notifications/queue/notifi
 import { NotificationQueueService } from '../../src/modules/notifications/queue/notification-queue.service.js'
 import type { NotificationRealtimeService } from '../../src/modules/realtime/notification-realtime.service.js'
 import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
-import { DailySummaryService } from '../../src/modules/schedules/daily-summary.service.js'
-import { DueTaskScanService } from '../../src/modules/schedules/due-task-scan.service.js'
+import { DailySummaryService } from '../../src/modules/schedules/daily-summary/daily-summary.service.js'
+import { DueTaskScanService } from '../../src/modules/schedules/due-task-scan/due-task-scan.service.js'
 import { JobSchedulerService } from '../../src/modules/schedules/job-scheduler.service.js'
 import { SCHEDULE_QUEUE, SCHEDULER_IDS } from '../../src/modules/schedules/schedule.constants.js'
+import { TaskImageCleanupRepository } from '../../src/modules/schedules/task-image-cleanup/task-image-cleanup.repository.js'
+import { TaskImageCleanupService } from '../../src/modules/schedules/task-image-cleanup/task-image-cleanup.service.js'
+import type { StorageService } from '../../src/modules/storage/storage.service.js'
 import {
   clearRedisPrefix,
   dropScopedTestDatabase,
@@ -64,6 +67,7 @@ interface InsertTaskInput {
   projectId?: string | null
   assigneeId?: string | null
   title?: string
+  description?: string | null
   status?: 'todo' | 'in_progress' | 'completed'
   dueAt?: Date | null
 }
@@ -75,6 +79,7 @@ async function insertTask(input: InsertTaskInput): Promise<void> {
     projectId: input.projectId ?? null,
     assigneeId: input.assigneeId ?? null,
     title: input.title ?? `任务 ${input.id}`,
+    description: input.description ?? null,
     status: input.status ?? 'todo',
     dueAt: input.dueAt ?? null,
   })
@@ -297,7 +302,36 @@ describe('定时任务端到端', () => {
     expect(summaryRows).toHaveLength(2)
   })
 
-  it('调度器重复注册后队列中仅保留四个固定 id', async () => {
+  it('清理超过 7 天且未被任务描述引用的任务图片', async () => {
+    const now = new Date('2026-12-19T12:00:00.000Z')
+    const oldDate = new Date(now.getTime() - 8 * 86_400_000)
+    const freshDate = new Date(now.getTime() - 6 * 86_400_000)
+    await insertTask({
+      id: 't-ref',
+      userId: 'u1',
+      description: '![a](http://localhost:9000/taskflow-media/task-images/u1/keep.png)',
+    })
+
+    const deleted: string[] = []
+    const storage = {
+      isEnabled: () => true,
+      listTaskImages: async () => [
+        { key: 'task-images/u1/keep.png', lastModified: oldDate },
+        { key: 'task-images/u1/orphan-old.jpg', lastModified: oldDate },
+        { key: 'task-images/u1/orphan-fresh.png', lastModified: freshDate },
+      ],
+      deleteTaskImageObject: async (key: string) => {
+        deleted.push(key)
+        return true
+      },
+    } as unknown as StorageService
+    const cleanup = new TaskImageCleanupService(new TaskImageCleanupRepository(db), storage)
+
+    await expect(cleanup.run(now)).resolves.toEqual({ scanned: 3, deleted: 1 })
+    expect(deleted).toEqual(['task-images/u1/orphan-old.jpg'])
+  })
+
+  it('调度器重复注册后队列中仅保留五个固定 id', async () => {
     const scheduleQueue = new Queue(SCHEDULE_QUEUE, {
       connection: parseBullConnection(redisUrl),
     })
@@ -307,13 +341,14 @@ describe('定时任务端到端', () => {
       await scheduler.onApplicationBootstrap()
 
       const schedulers = await scheduleQueue.getJobSchedulers()
-      expect(schedulers).toHaveLength(4)
+      expect(schedulers).toHaveLength(5)
       expect(schedulers.map((item) => item.key).sort()).toEqual(
         [
           SCHEDULER_IDS.DueTaskScan,
           SCHEDULER_IDS.DailySummary,
           SCHEDULER_IDS.IdempotencyCleanup,
           SCHEDULER_IDS.OutboxRelay,
+          SCHEDULER_IDS.TaskImageCleanup,
         ].sort(),
       )
     } finally {

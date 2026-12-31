@@ -4,19 +4,26 @@ import type { PinoLogger } from 'nestjs-pino'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRequestId } from '../../../src/common/logging/request-context.js'
 import type { NotificationOutboxService } from '../../../src/modules/notifications/outbox/notification-outbox.service.js'
-import type { DailySummaryService } from '../../../src/modules/schedules/daily-summary.service.js'
-import type { DueTaskScanService } from '../../../src/modules/schedules/due-task-scan.service.js'
-import type { IdempotencyCleanupService } from '../../../src/modules/schedules/idempotency-cleanup.service.js'
+import type { DailySummaryService } from '../../../src/modules/schedules/daily-summary/daily-summary.service.js'
+import type { DueTaskScanService } from '../../../src/modules/schedules/due-task-scan/due-task-scan.service.js'
+import type { IdempotencyCleanupService } from '../../../src/modules/schedules/idempotency-cleanup/idempotency-cleanup.service.js'
 import { SCHEDULE_JOB_NAMES } from '../../../src/modules/schedules/schedule.constants.js'
 import { ScheduleProcessor } from '../../../src/modules/schedules/schedule.processor.js'
+import type { TaskImageCleanupService } from '../../../src/modules/schedules/task-image-cleanup/task-image-cleanup.service.js'
 
-const { dueTaskScanRunMock, dailySummaryRunMock, idempotencyCleanupRunMock, flushPendingMock } =
-  vi.hoisted(() => ({
-    dueTaskScanRunMock: vi.fn(),
-    dailySummaryRunMock: vi.fn(),
-    idempotencyCleanupRunMock: vi.fn(),
-    flushPendingMock: vi.fn(),
-  }))
+const {
+  dueTaskScanRunMock,
+  dailySummaryRunMock,
+  idempotencyCleanupRunMock,
+  taskImageCleanupRunMock,
+  flushPendingMock,
+} = vi.hoisted(() => ({
+  dueTaskScanRunMock: vi.fn(),
+  dailySummaryRunMock: vi.fn(),
+  idempotencyCleanupRunMock: vi.fn(),
+  taskImageCleanupRunMock: vi.fn(),
+  flushPendingMock: vi.fn(),
+}))
 
 const pinoLoggerStub = {
   runInContext: (fn: () => unknown) => fn(),
@@ -25,6 +32,7 @@ const processor = new ScheduleProcessor(
   { run: dueTaskScanRunMock } as unknown as DueTaskScanService,
   { run: dailySummaryRunMock } as unknown as DailySummaryService,
   { run: idempotencyCleanupRunMock } as unknown as IdempotencyCleanupService,
+  { run: taskImageCleanupRunMock } as unknown as TaskImageCleanupService,
   { flushPending: flushPendingMock } as unknown as NotificationOutboxService,
   pinoLoggerStub,
 )
@@ -41,10 +49,12 @@ beforeEach(() => {
   dueTaskScanRunMock.mockReset()
   dailySummaryRunMock.mockReset()
   idempotencyCleanupRunMock.mockReset()
+  taskImageCleanupRunMock.mockReset()
   flushPendingMock.mockReset()
   dueTaskScanRunMock.mockResolvedValue({ scanned: 0, enqueued: 0 })
   dailySummaryRunMock.mockResolvedValue({ users: 0, enqueued: 0 })
   idempotencyCleanupRunMock.mockResolvedValue({ deleted: 0 })
+  taskImageCleanupRunMock.mockResolvedValue({ scanned: 0, deleted: 0 })
   flushPendingMock.mockResolvedValue({ published: 0, failed: 0 })
 })
 
@@ -75,12 +85,22 @@ describe('ScheduleProcessor.process', () => {
     expect(dailySummaryRunMock).not.toHaveBeenCalled()
   })
 
+  it('task-image-cleanup 调用孤儿图片清理服务一次', async () => {
+    await expect(
+      processor.process(jobOf(SCHEDULE_JOB_NAMES.TaskImageCleanup)),
+    ).resolves.toBeUndefined()
+    expect(taskImageCleanupRunMock).toHaveBeenCalledTimes(1)
+    expect(taskImageCleanupRunMock.mock.calls[0]?.[0]).toBeInstanceOf(Date)
+    expect(idempotencyCleanupRunMock).not.toHaveBeenCalled()
+  })
+
   it('outbox-relay 调用 flushPending 补发待发布事件一次', async () => {
     await expect(processor.process(jobOf(SCHEDULE_JOB_NAMES.OutboxRelay))).resolves.toBeUndefined()
     expect(flushPendingMock).toHaveBeenCalledTimes(1)
     expect(dueTaskScanRunMock).not.toHaveBeenCalled()
     expect(dailySummaryRunMock).not.toHaveBeenCalled()
     expect(idempotencyCleanupRunMock).not.toHaveBeenCalled()
+    expect(taskImageCleanupRunMock).not.toHaveBeenCalled()
   })
 
   it('未知作业名称抛 UnrecoverableError', async () => {
@@ -98,6 +118,7 @@ describe('ScheduleProcessor.process', () => {
       { run: dueTaskScanRunMock } as unknown as DueTaskScanService,
       { run: dailySummaryRunMock } as unknown as DailySummaryService,
       { run: idempotencyCleanupRunMock } as unknown as IdempotencyCleanupService,
+      { run: taskImageCleanupRunMock } as unknown as TaskImageCleanupService,
       { flushPending: flushPendingMock } as unknown as NotificationOutboxService,
       { runInContext } as unknown as PinoLogger,
     )

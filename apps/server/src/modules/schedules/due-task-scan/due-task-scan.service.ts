@@ -1,15 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { NotificationService } from '../notifications/notification.service.js'
-import { NotificationJobRepository } from '../notifications/notification-job.repository.js'
+import { NotificationService } from '../../notifications/notification.service.js'
+import { NotificationJobRepository } from '../../notifications/notification-job.repository.js'
 import {
   NOTIFICATION_ENQUEUER,
   type NotificationEnqueuer,
-} from '../notifications/queue/notification-enqueuer.js'
+} from '../../notifications/queue/notification-enqueuer.js'
 import {
   DUE_SCAN_BATCH_LIMIT,
   DUE_SOON_WINDOW_MS,
   OVERDUE_LOOKBACK_MS,
-} from './schedule.constants.js'
+} from '../schedule.constants.js'
 
 @Injectable()
 export class DueTaskScanService {

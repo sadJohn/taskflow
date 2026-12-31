@@ -9,6 +9,7 @@ export const SCHEDULE_JOB_NAMES = {
   DailySummary: 'daily-summary',
   IdempotencyCleanup: 'idempotency-cleanup',
   OutboxRelay: 'outbox-relay',
+  TaskImageCleanup: 'task-image-cleanup',
 } as const
 
 export const SCHEDULER_IDS = {
@@ -16,6 +17,7 @@ export const SCHEDULER_IDS = {
   DailySummary: 'daily-summary-scheduler',
   IdempotencyCleanup: 'idempotency-cleanup-scheduler',
   OutboxRelay: 'outbox-relay-scheduler',
+  TaskImageCleanup: 'task-image-cleanup-scheduler',
 } as const
 
 // Worker 并发为 1，单个作业卡住会阻塞同队列后续调度，因此按作业频率与批量分别设置超时上限
@@ -42,3 +44,6 @@ export const DAILY_SUMMARY_TZ = 'UTC'
 export const IDEMPOTENCY_CLEANUP_PATTERN = '0 3 * * *'
 export const IDEMPOTENCY_CLEANUP_TIMEOUT_MS = 30_000
 export const IDEMPOTENCY_RECORD_RETENTION_MS = 7 * DAY_MS
+export const TASK_IMAGE_CLEANUP_PATTERN = '0 4 * * *'
+export const TASK_IMAGE_CLEANUP_TIMEOUT_MS = 60_000
+export const TASK_IMAGE_ORPHAN_RETENTION_MS = 7 * DAY_MS

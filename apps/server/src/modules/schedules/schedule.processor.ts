@@ -5,9 +5,9 @@ import { PinoLogger } from 'nestjs-pino'
 import { resolveJobRequestId, runWithLogContext } from '../../common/logging/request-context.js'
 import { withJobTimeout } from '../jobs/job-timeout.js'
 import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service.js'
-import { DailySummaryService } from './daily-summary.service.js'
-import { DueTaskScanService } from './due-task-scan.service.js'
-import { IdempotencyCleanupService } from './idempotency-cleanup.service.js'
+import { DailySummaryService } from './daily-summary/daily-summary.service.js'
+import { DueTaskScanService } from './due-task-scan/due-task-scan.service.js'
+import { IdempotencyCleanupService } from './idempotency-cleanup/idempotency-cleanup.service.js'
 import {
   DAILY_SUMMARY_TIMEOUT_MS,
   DUE_TASK_SCAN_TIMEOUT_MS,
@@ -16,7 +16,9 @@ import {
   SCHEDULE_JOB_NAMES,
   SCHEDULE_QUEUE,
   SCHEDULE_WORKER_OPTIONS,
+  TASK_IMAGE_CLEANUP_TIMEOUT_MS,
 } from './schedule.constants.js'
+import { TaskImageCleanupService } from './task-image-cleanup/task-image-cleanup.service.js'
 
 @Processor(SCHEDULE_QUEUE, SCHEDULE_WORKER_OPTIONS)
 export class ScheduleProcessor extends WorkerHost {
@@ -26,6 +28,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly dueTaskScan: DueTaskScanService,
     private readonly dailySummary: DailySummaryService,
     private readonly idempotencyCleanup: IdempotencyCleanupService,
+    private readonly taskImageCleanup: TaskImageCleanupService,
     private readonly outbox: NotificationOutboxService,
     private readonly pinoLogger: PinoLogger,
   ) {
@@ -52,6 +55,13 @@ export class ScheduleProcessor extends WorkerHost {
         await withJobTimeout(
           this.idempotencyCleanup.run(new Date()),
           IDEMPOTENCY_CLEANUP_TIMEOUT_MS,
+          label,
+        )
+        return
+      case SCHEDULE_JOB_NAMES.TaskImageCleanup:
+        await withJobTimeout(
+          this.taskImageCleanup.run(new Date()),
+          TASK_IMAGE_CLEANUP_TIMEOUT_MS,
           label,
         )
         return

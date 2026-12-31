@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NotificationService } from '../../../src/modules/notifications/notification.service.js'
 import type { NotificationJobRepository } from '../../../src/modules/notifications/notification-job.repository.js'
 import type { NotificationEnqueuer } from '../../../src/modules/notifications/queue/notification-enqueuer.js'
-import { DueTaskScanService } from '../../../src/modules/schedules/due-task-scan.service.js'
+import { DueTaskScanService } from '../../../src/modules/schedules/due-task-scan/due-task-scan.service.js'
 import {
   DUE_SCAN_BATCH_LIMIT,
   DUE_SOON_WINDOW_MS,

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NotificationService } from '../../../src/modules/notifications/notification.service.js'
 import type { NotificationJobRepository } from '../../../src/modules/notifications/notification-job.repository.js'
 import type { NotificationEnqueuer } from '../../../src/modules/notifications/queue/notification-enqueuer.js'
-import { DailySummaryService } from '../../../src/modules/schedules/daily-summary.service.js'
+import { DailySummaryService } from '../../../src/modules/schedules/daily-summary/daily-summary.service.js'
 
 const { listUserOpenTaskSummariesMock, existsMock, enqueueMock } = vi.hoisted(() => ({
   listUserOpenTaskSummariesMock: vi.fn(),

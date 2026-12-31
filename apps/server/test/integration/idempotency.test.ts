@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import { IdempotencyRepository } from '../../src/modules/idempotency/idempotency.repository.js'
 import { IdempotencyService } from '../../src/modules/idempotency/idempotency.service.js'
-import { IdempotencyCleanupService } from '../../src/modules/schedules/idempotency-cleanup.service.js'
+import { IdempotencyCleanupService } from '../../src/modules/schedules/idempotency-cleanup/idempotency-cleanup.service.js'
 import {
   dropScopedTestDatabase,
   loadScopedTestDatabaseUrl,

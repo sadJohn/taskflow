@@ -10,6 +10,7 @@ import {
   SCHEDULE_JOB_NAMES,
   SCHEDULE_PRODUCER_QUEUE,
   SCHEDULER_IDS,
+  TASK_IMAGE_CLEANUP_PATTERN,
 } from './schedule.constants.js'
 
 @Injectable()
@@ -40,6 +41,11 @@ export class JobSchedulerService implements OnApplicationBootstrap {
         SCHEDULER_IDS.OutboxRelay,
         { every: OUTBOX_RELAY_INTERVAL_MS },
         { name: SCHEDULE_JOB_NAMES.OutboxRelay, opts: DEFAULT_JOB_OPTIONS },
+      )
+      await this.queue.upsertJobScheduler(
+        SCHEDULER_IDS.TaskImageCleanup,
+        { pattern: TASK_IMAGE_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
+        { name: SCHEDULE_JOB_NAMES.TaskImageCleanup, opts: DEFAULT_JOB_OPTIONS },
       )
       this.logger.log('定时任务调度器已注册')
     } catch (error) {

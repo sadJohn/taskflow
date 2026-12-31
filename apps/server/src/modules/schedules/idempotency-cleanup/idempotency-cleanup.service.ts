@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
-import { IdempotencyRepository } from '../idempotency/idempotency.repository.js'
-import { IDEMPOTENCY_RECORD_RETENTION_MS } from './schedule.constants.js'
+import { IdempotencyRepository } from '../../idempotency/idempotency.repository.js'
+import { IDEMPOTENCY_RECORD_RETENTION_MS } from '../schedule.constants.js'
 
 @Injectable()
 export class IdempotencyCleanupService {
