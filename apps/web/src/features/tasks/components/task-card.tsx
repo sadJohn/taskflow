@@ -1,4 +1,5 @@
 import type { TaskDto } from '@repo/shared'
+import { Link } from '@tanstack/react-router'
 import { CalendarClock } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
@@ -24,12 +25,13 @@ export function TaskCard({ task }: { task: TaskDto }) {
     >
       <Card className="flex items-end justify-between gap-3 p-4">
         <div className="min-w-0 flex-1 space-y-2">
-          <a
-            href={`/tasks/${task.id}`}
+          <Link
+            to="/tasks/$taskId"
+            params={{ taskId: task.id }}
             className="block truncate font-medium underline-offset-4 hover:underline"
           >
             {task.title}
-          </a>
+          </Link>
           <div className="flex flex-wrap items-center gap-2">
             <TaskStatusBadge status={task.status} />
             <TaskPriorityBadge priority={task.priority} />

@@ -1,4 +1,5 @@
 import type { ProjectDto } from '@repo/shared'
+import { Link } from '@tanstack/react-router'
 import { CalendarClock } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
@@ -22,12 +23,13 @@ export function ProjectCard({ project }: { project: ProjectDto }) {
     >
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-3">
-          <a
-            href={`/projects/${project.id}`}
+          <Link
+            to="/projects/$projectId"
+            params={{ projectId: project.id }}
             className="min-w-0 flex-1 truncate font-medium underline-offset-4 hover:underline"
           >
             {project.name}
-          </a>
+          </Link>
           <div className="flex shrink-0 items-center gap-2">
             <Badge variant={project.status === 'active' ? 'secondary' : 'outline'}>
               {t(`projects.status.${project.status}`)}
