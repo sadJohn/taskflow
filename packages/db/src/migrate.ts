@@ -22,7 +22,11 @@ export interface RunMigrationsOptions {
 }
 
 export async function runMigrations(options: RunMigrationsOptions): Promise<void> {
-  const { db, pool } = createDatabase(options.connectionString)
+  // 迁移包含建索引等 DDL，耗时可能超过业务默认的 5s 语句超时，迁移连接不做语句与事务空闲超时限制
+  const { db, pool } = createDatabase(options.connectionString, {
+    statementTimeoutMs: false,
+    idleInTransactionTimeoutMs: false,
+  })
   try {
     await migrate(db, { migrationsFolder: options.migrationsFolder })
   } finally {

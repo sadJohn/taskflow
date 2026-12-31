@@ -35,6 +35,31 @@ afterAll(async () => {
   await pool.end()
 })
 
+describe('createDatabase 连接池超时配置', () => {
+  it('默认限制语句与事务空闲超时', async () => {
+    const database = createDatabase(getTestDatabaseUrl())
+    try {
+      expect(database.pool.options.statement_timeout).toBe(5_000)
+      expect(database.pool.options.idle_in_transaction_session_timeout).toBe(10_000)
+    } finally {
+      await database.pool.end()
+    }
+  })
+
+  it('支持覆盖或关闭超时配置', async () => {
+    const database = createDatabase(getTestDatabaseUrl(), {
+      statementTimeoutMs: false,
+      idleInTransactionTimeoutMs: 30_000,
+    })
+    try {
+      expect(database.pool.options.statement_timeout).toBe(false)
+      expect(database.pool.options.idle_in_transaction_session_timeout).toBe(30_000)
+    } finally {
+      await database.pool.end()
+    }
+  })
+})
+
 describe('PostgreSQL 基础能力', () => {
   it('连接数据库并执行基础查询', async () => {
     const result = await db.execute(sql`SELECT 1 AS result`)
