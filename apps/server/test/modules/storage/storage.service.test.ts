@@ -1,4 +1,10 @@
-import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import {
+  DeleteObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConfigService } from '../../../src/config/config.service.js'
 import { StorageService } from '../../../src/modules/storage/storage.service.js'
@@ -144,5 +150,102 @@ describe('StorageService', () => {
       'https://avatars.githubusercontent.com/u/1?v=4',
     )
     expect(service.toPublicUrl(null)).toBeNull()
+  })
+
+  it('createTaskImageUploadUrl 生成预签名上传地址与 task-images key', async () => {
+    const service = createService()
+    getSignedUrlMock.mockResolvedValueOnce('https://upload.test/task-image')
+    await expect(service.createTaskImageUploadUrl('u1', 'image/png')).resolves.toMatchObject({
+      uploadUrl: 'https://upload.test/task-image',
+      expiresIn: 300,
+      objectKey: expect.stringMatching(/^task-images\/u1\/.+\.png$/),
+    })
+    const [, command, options] = getSignedUrlMock.mock.calls[0] as [
+      S3Client,
+      PutObjectCommand,
+      { expiresIn: number },
+    ]
+    expect(command).toBeInstanceOf(PutObjectCommand)
+    expect(command.input).toMatchObject({
+      Bucket: 'taskflow-media',
+      ContentType: 'image/png',
+    })
+    expect(options).toEqual({ expiresIn: 300 })
+  })
+
+  it('confirmTaskImageUpload 拒绝非本人 key，且不发起 HeadObject', async () => {
+    const service = createService()
+    await expect(
+      service.confirmTaskImageUpload('u1', 'task-images/u2/a.png'),
+    ).rejects.toMatchObject({ code: 'INVALID_TASK_IMAGE_KEY' })
+    expect(sendSpy).not.toHaveBeenCalled()
+  })
+
+  it('confirmTaskImageUpload 校验对象并返回公开 URL', async () => {
+    const service = createService()
+    sendSpy.mockResolvedValueOnce({ ContentType: 'image/png', ContentLength: 1024 } as never)
+    await expect(service.confirmTaskImageUpload('u1', 'task-images/u1/a.png')).resolves.toEqual({
+      url: 'http://localhost:9000/taskflow-media/task-images/u1/a.png',
+    })
+    expect(sendSpy.mock.calls[0]?.[0]).toBeInstanceOf(HeadObjectCommand)
+
+    sendSpy.mockRejectedValueOnce(
+      Object.assign(new Error('NotFound'), {
+        name: 'NotFound',
+        $metadata: { httpStatusCode: 404 },
+      }),
+    )
+    await expect(
+      service.confirmTaskImageUpload('u1', 'task-images/u1/a.png'),
+    ).rejects.toMatchObject({ code: 'TASK_IMAGE_NOT_FOUND' })
+
+    sendSpy.mockResolvedValueOnce({ ContentType: 'image/gif', ContentLength: 1024 } as never)
+    await expect(
+      service.confirmTaskImageUpload('u1', 'task-images/u1/a.png'),
+    ).rejects.toMatchObject({ code: 'INVALID_TASK_IMAGE_TYPE' })
+  })
+
+  it('listTaskImages 分页列举 task-images 前缀对象', async () => {
+    const service = createService()
+    const old = new Date('2026-12-01T00:00:00.000Z')
+    sendSpy
+      .mockResolvedValueOnce({
+        Contents: [{ Key: 'task-images/u1/a.png', LastModified: old }],
+        IsTruncated: true,
+        NextContinuationToken: 'next',
+      } as never)
+      .mockResolvedValueOnce({
+        Contents: [{ Key: 'task-images/u2/b.jpg', LastModified: old }],
+        IsTruncated: false,
+      } as never)
+
+    await expect(service.listTaskImages()).resolves.toEqual([
+      { key: 'task-images/u1/a.png', lastModified: old },
+      { key: 'task-images/u2/b.jpg', lastModified: old },
+    ])
+    const firstCommand = sendSpy.mock.calls[0]?.[0]
+    if (!(firstCommand instanceof ListObjectsV2Command)) {
+      throw new Error('expected ListObjectsV2Command')
+    }
+    expect(firstCommand.input).toMatchObject({
+      Bucket: 'taskflow-media',
+      Prefix: 'task-images/',
+    })
+    const secondCommand = sendSpy.mock.calls[1]?.[0]
+    if (!(secondCommand instanceof ListObjectsV2Command)) {
+      throw new Error('expected ListObjectsV2Command')
+    }
+    expect(secondCommand.input).toMatchObject({
+      ContinuationToken: 'next',
+    })
+  })
+
+  it('deleteTaskImageObject 成功返回 true，S3 报错时 warn 并返回 false', async () => {
+    const service = createService()
+    await expect(service.deleteTaskImageObject('task-images/u1/a.png')).resolves.toBe(true)
+    expect(sendSpy.mock.calls[0]?.[0]).toBeInstanceOf(DeleteObjectCommand)
+
+    sendSpy.mockRejectedValueOnce(new Error('s3 down'))
+    await expect(service.deleteTaskImageObject('task-images/u1/a.png')).resolves.toBe(false)
   })
 })

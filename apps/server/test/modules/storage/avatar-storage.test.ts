@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   buildAvatarObjectKey,
   isOwnedAvatarKey,
-  toPublicImageUrl,
   validateAvatarMetadata,
 } from '../../../src/modules/storage/avatar-storage.js'
 
@@ -38,19 +37,5 @@ describe('avatar-storage', () => {
       ok: false,
       code: 'AVATAR_NOT_FOUND',
     })
-  })
-
-  it('拼接公共访问 URL', () => {
-    expect(toPublicImageUrl(null, 'http://localhost:9000/taskflow-media')).toBeNull()
-    expect(toPublicImageUrl('avatars/u1/a.webp', 'http://localhost:9000/taskflow-media/')).toBe(
-      'http://localhost:9000/taskflow-media/avatars/u1/a.webp',
-    )
-    expect(toPublicImageUrl('avatars/u1/a.webp', undefined)).toBeNull()
-  })
-
-  it('外部头像绝对地址原样返回', () => {
-    const githubUrl = 'https://avatars.githubusercontent.com/u/1?v=4'
-    expect(toPublicImageUrl(githubUrl, 'http://localhost:9000/taskflow-media')).toBe(githubUrl)
-    expect(toPublicImageUrl(githubUrl, undefined)).toBe(githubUrl)
   })
 })

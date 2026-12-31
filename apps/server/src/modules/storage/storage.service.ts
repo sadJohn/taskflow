@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3'
@@ -10,25 +11,41 @@ import {
   AVATAR_UPLOAD_URL_TTL_SECONDS,
   type AvatarContentType,
   type AvatarUploadUrlDto,
+  type ConfirmedTaskImageDto,
   ErrorCode,
   MessageKey,
+  TASK_IMAGE_OBJECT_KEY_PREFIX,
+  TASK_IMAGE_UPLOAD_URL_TTL_SECONDS,
+  type TaskImageContentType,
+  type TaskImageUploadUrlDto,
 } from '@repo/shared'
 import { uuidv7 } from 'uuidv7'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { ConfigService } from '../../config/config.service.js'
+import { buildAvatarObjectKey, isOwnedAvatarKey, validateAvatarMetadata } from './avatar-storage.js'
+import { isExternalImageUrl, toPublicImageUrl } from './image-storage.js'
 import {
-  buildAvatarObjectKey,
-  isExternalImageUrl,
-  isOwnedAvatarKey,
-  toPublicImageUrl,
-  validateAvatarMetadata,
-} from './avatar-storage.js'
+  buildTaskImageObjectKey,
+  isOwnedTaskImageKey,
+  validateTaskImageMetadata,
+} from './task-image-storage.js'
 
 const AVATAR_ERROR_MESSAGE_KEYS = {
   [ErrorCode.InvalidAvatarType]: MessageKey.InvalidAvatarType,
   [ErrorCode.AvatarNotFound]: MessageKey.AvatarNotFound,
   [ErrorCode.AvatarTooLarge]: MessageKey.AvatarTooLarge,
 } as const
+
+const TASK_IMAGE_ERROR_MESSAGE_KEYS = {
+  [ErrorCode.InvalidTaskImageType]: MessageKey.InvalidTaskImageType,
+  [ErrorCode.TaskImageNotFound]: MessageKey.TaskImageNotFound,
+  [ErrorCode.TaskImageTooLarge]: MessageKey.TaskImageTooLarge,
+} as const
+
+export interface TaskImageObject {
+  key: string
+  lastModified: Date
+}
 
 function isNotFoundError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false
@@ -76,41 +93,99 @@ export class StorageService {
     userId: string,
     contentType: AvatarContentType,
   ): Promise<AvatarUploadUrlDto> {
-    const { client, bucket } = this.requireClient()
-    const objectKey = buildAvatarObjectKey(userId, uuidv7(), contentType)
-    const command = new PutObjectCommand({
-      Bucket: bucket,
-      Key: objectKey,
-      ContentType: contentType,
-    })
-    const uploadUrl = await getSignedUrl(client, command, {
+    return this.createImageUploadUrl({
+      objectKey: buildAvatarObjectKey(userId, uuidv7(), contentType),
+      contentType,
       expiresIn: AVATAR_UPLOAD_URL_TTL_SECONDS,
     })
-    return { uploadUrl, objectKey, expiresIn: AVATAR_UPLOAD_URL_TTL_SECONDS }
   }
 
   async verifyAvatarObject(userId: string, objectKey: string): Promise<void> {
-    if (!isOwnedAvatarKey(userId, objectKey)) {
-      throw new BusinessException(ErrorCode.InvalidAvatarKey)
-    }
-    const { client, bucket } = this.requireClient()
-
-    let head: { ContentType?: string; ContentLength?: number }
-    try {
-      head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: objectKey }))
-    } catch (error) {
-      if (isNotFoundError(error)) {
-        throw new BusinessException(ErrorCode.AvatarNotFound)
-      }
-      throw error
-    }
-
+    const head = await this.headOwnedImageObject({
+      userId,
+      objectKey,
+      isOwnedKey: isOwnedAvatarKey,
+      invalidKeyCode: ErrorCode.InvalidAvatarKey,
+      notFoundCode: ErrorCode.AvatarNotFound,
+    })
     const validation = validateAvatarMetadata({
       contentLength: head.ContentLength,
       contentType: head.ContentType,
     })
     if (!validation.ok) {
       throw new BusinessException(validation.code, AVATAR_ERROR_MESSAGE_KEYS[validation.code])
+    }
+  }
+
+  async createTaskImageUploadUrl(
+    userId: string,
+    contentType: TaskImageContentType,
+  ): Promise<TaskImageUploadUrlDto> {
+    return this.createImageUploadUrl({
+      objectKey: buildTaskImageObjectKey(userId, uuidv7(), contentType),
+      contentType,
+      expiresIn: TASK_IMAGE_UPLOAD_URL_TTL_SECONDS,
+    })
+  }
+
+  async confirmTaskImageUpload(userId: string, objectKey: string): Promise<ConfirmedTaskImageDto> {
+    const head = await this.headOwnedImageObject({
+      userId,
+      objectKey,
+      isOwnedKey: isOwnedTaskImageKey,
+      invalidKeyCode: ErrorCode.InvalidTaskImageKey,
+      notFoundCode: ErrorCode.TaskImageNotFound,
+    })
+    const validation = validateTaskImageMetadata({
+      contentLength: head.ContentLength,
+      contentType: head.ContentType,
+    })
+    if (!validation.ok) {
+      throw new BusinessException(validation.code, TASK_IMAGE_ERROR_MESSAGE_KEYS[validation.code])
+    }
+
+    const url = this.toPublicUrl(objectKey)
+    if (!url) {
+      throw new BusinessException(ErrorCode.StorageUnavailable)
+    }
+    return { url }
+  }
+
+  async listTaskImages(): Promise<TaskImageObject[]> {
+    const { client, bucket } = this.requireClient()
+    const objects: TaskImageObject[] = []
+    let continuationToken: string | undefined
+    do {
+      const response = await client.send(
+        new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: `${TASK_IMAGE_OBJECT_KEY_PREFIX}/`,
+          ContinuationToken: continuationToken,
+        }),
+      )
+      for (const item of response.Contents ?? []) {
+        if (!item.Key) continue
+        objects.push({
+          key: item.Key,
+          lastModified: item.LastModified ?? new Date(0),
+        })
+      }
+      continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined
+    } while (continuationToken)
+    return objects
+  }
+
+  async deleteTaskImageObject(objectKey: string): Promise<boolean> {
+    if (!this.client || !this.bucket) return false
+    try {
+      await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: objectKey }))
+      return true
+    } catch (error) {
+      this.logger.warn(
+        { objectKey, err: error instanceof Error ? error : new Error(String(error)) },
+        '删除任务图片对象失败',
+      )
+      return false
     }
   }
 
@@ -124,6 +199,46 @@ export class StorageService {
         { objectKey, err: error instanceof Error ? error : new Error(String(error)) },
         '删除对象失败',
       )
+    }
+  }
+
+  private async createImageUploadUrl(input: {
+    objectKey: string
+    contentType: string
+    expiresIn: number
+  }): Promise<{ uploadUrl: string; objectKey: string; expiresIn: number }> {
+    const { client, bucket } = this.requireClient()
+    const command = new PutObjectCommand({
+      Bucket: bucket,
+      Key: input.objectKey,
+      ContentType: input.contentType,
+    })
+    const uploadUrl = await getSignedUrl(client, command, { expiresIn: input.expiresIn })
+    return { uploadUrl, objectKey: input.objectKey, expiresIn: input.expiresIn }
+  }
+
+  /**
+   * 校验对象 key 归属当前用户后读取对象元数据，对象不存在时按传入错误码抛出。
+   * 供头像与任务图片确认上传流程复用。
+   */
+  private async headOwnedImageObject(input: {
+    userId: string
+    objectKey: string
+    isOwnedKey: (userId: string, objectKey: string) => boolean
+    invalidKeyCode: ErrorCode
+    notFoundCode: ErrorCode
+  }): Promise<{ ContentType?: string; ContentLength?: number }> {
+    if (!input.isOwnedKey(input.userId, input.objectKey)) {
+      throw new BusinessException(input.invalidKeyCode)
+    }
+    const { client, bucket } = this.requireClient()
+    try {
+      return await client.send(new HeadObjectCommand({ Bucket: bucket, Key: input.objectKey }))
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        throw new BusinessException(input.notFoundCode)
+      }
+      throw error
     }
   }
 
