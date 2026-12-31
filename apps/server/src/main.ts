@@ -29,7 +29,14 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: resolveAllowedCorsOrigin({ corsOrigins: env.CORS_ORIGINS, nodeEnv: env.NODE_ENV }),
     credentials: true,
-    exposedHeaders: [REQUEST_ID_HEADER, 'Retry-After', AI_CONVERSATION_ID_HEADER],
+    exposedHeaders: [
+      REQUEST_ID_HEADER,
+      'Retry-After',
+      'RateLimit-Limit',
+      'RateLimit-Remaining',
+      'RateLimit-Reset',
+      AI_CONVERSATION_ID_HEADER,
+    ],
     allowedHeaders: ['Content-Type', 'Authorization', REQUEST_ID_HEADER, IDEMPOTENCY_KEY_HEADER],
   })
   app.enableShutdownHooks()

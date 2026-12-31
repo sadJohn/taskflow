@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common'
 import { AdminGuard } from '../../../common/guards/admin.guard.js'
-import { RateLimitGuard } from '../../../common/guards/rate-limit.guard.js'
 import { DatabaseModule } from '../../database/database.module.js'
 import { KnowledgeAdminController } from './knowledge.controller.js'
 import { KnowledgeRepository } from './knowledge.repository.js'
@@ -17,7 +16,6 @@ import { KnowledgeQueryRewriter } from './knowledge-query-rewriter.js'
     KnowledgeQueryRewriter,
     KnowledgeService,
     AdminGuard,
-    RateLimitGuard,
   ],
   exports: [
     KnowledgeRepository,

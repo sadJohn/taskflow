@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common'
-import { RateLimitGuard } from '../../common/guards/rate-limit.guard.js'
 import { ActivityModule } from '../activities/activity.module.js'
 import { CacheModule } from '../cache/cache.module.js'
 import { DatabaseModule } from '../database/database.module.js'
@@ -12,7 +11,7 @@ import { ProjectMemberRepository } from './project-member.repository.js'
 @Module({
   imports: [DatabaseModule, ActivityModule, CacheModule, IdempotencyModule],
   controllers: [ProjectController],
-  providers: [ProjectRepository, ProjectMemberRepository, ProjectService, RateLimitGuard],
+  providers: [ProjectRepository, ProjectMemberRepository, ProjectService],
   exports: [ProjectService],
 })
 export class ProjectModule {}

@@ -1,13 +1,14 @@
 import { type ExecutionContext, HttpStatus } from '@nestjs/common'
 import type { Reflector } from '@nestjs/core'
 import { ErrorCode, MessageKey } from '@repo/shared'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { RateLimitOptions } from '../../../src/common/decorators/rate-limit.decorator.js'
 import { BusinessException } from '../../../src/common/exceptions/business.exception.js'
-import {
-  MAX_RATE_LIMIT_BUCKETS,
-  RateLimitGuard,
-} from '../../../src/common/guards/rate-limit.guard.js'
+import { RateLimitGuard } from '../../../src/common/guards/rate-limit.guard.js'
+import type {
+  RateLimitResult,
+  RateLimitService,
+} from '../../../src/common/rate-limit/rate-limit.service.js'
 
 const options: RateLimitOptions = { name: 'member-add', limit: 2, windowMs: 60_000 }
 
@@ -16,11 +17,14 @@ interface MockResponse {
 }
 
 function createContext(
-  ip: string,
+  ip: string | undefined,
   userId?: string,
 ): { context: ExecutionContext; response: MockResponse } {
   const response: MockResponse = { setHeader: vi.fn() }
-  const request = { ip, ...(userId ? { user: { id: userId } } : {}) }
+  const request = {
+    ...(ip !== undefined ? { ip } : {}),
+    ...(userId ? { user: { id: userId } } : {}),
+  }
   const context = {
     getHandler: () => ({}),
     getClass: () => ({}),
@@ -32,15 +36,20 @@ function createContext(
   return { context, response }
 }
 
-function createGuard(configured: RateLimitOptions | undefined) {
+function createGuard(
+  configured: RateLimitOptions | undefined,
+  result: RateLimitResult = { allowed: true, remaining: 1, retryAfterSeconds: 0 },
+) {
   const getAllAndOverride = vi.fn().mockReturnValue(configured)
+  const consume = vi.fn().mockResolvedValue(result)
   const reflector = { getAllAndOverride } as unknown as Reflector
-  return { guard: new RateLimitGuard(reflector), getAllAndOverride }
+  const rateLimitService = { consume } as unknown as RateLimitService
+  return { guard: new RateLimitGuard(reflector, rateLimitService), getAllAndOverride, consume }
 }
 
-function expectTooManyRequests(fn: () => unknown): BusinessException {
+async function expectTooManyRequests(fn: () => Promise<unknown>): Promise<BusinessException> {
   try {
-    fn()
+    await fn()
     expect.unreachable('应当抛出 429 异常')
   } catch (error) {
     expect(error).toBeInstanceOf(BusinessException)
@@ -53,97 +62,76 @@ function expectTooManyRequests(fn: () => unknown): BusinessException {
 }
 
 describe('RateLimitGuard', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-12-20T00:00:00.000Z'))
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('未配置限流元数据时直接放行且不创建桶', () => {
-    const { guard, getAllAndOverride } = createGuard(undefined)
+  it('未配置限流元数据时直接放行且不调用令牌桶', async () => {
+    const { guard, getAllAndOverride, consume } = createGuard(undefined)
     const { context } = createContext('10.0.0.1')
 
-    expect(guard.canActivate(context)).toBe(true)
+    await expect(guard.canActivate(context)).resolves.toBe(true)
     expect(getAllAndOverride).toHaveBeenCalledWith('taskflow:rate-limit', [
       context.getHandler(),
       context.getClass(),
     ])
-    expect((guard as unknown as { buckets: Map<string, unknown> }).buckets.size).toBe(0)
+    expect(consume).not.toHaveBeenCalled()
   })
 
-  it('同一 IP 前 2 次通过，第 3 次抛出 429 并设置 Retry-After', () => {
-    const { guard } = createGuard(options)
+  it('令牌桶放行时以接口名与客户端 IP 为限流主体，并返回额度响应头', async () => {
+    const { guard, consume } = createGuard(options)
     const { context, response } = createContext('10.0.0.1')
 
-    expect(guard.canActivate(context)).toBe(true)
-    expect(guard.canActivate(context)).toBe(true)
-
-    expectTooManyRequests(() => guard.canActivate(context))
-    expect(response.setHeader).toHaveBeenCalledWith('Retry-After', '60')
+    await expect(guard.canActivate(context)).resolves.toBe(true)
+    expect(consume).toHaveBeenCalledWith(options, '10.0.0.1')
+    expect(response.setHeader).toHaveBeenCalledWith('RateLimit-Limit', '2')
+    expect(response.setHeader).toHaveBeenCalledWith('RateLimit-Remaining', '1')
+    // 2 个令牌 / 60s，剩余 1 个：补满需 30s
+    expect(response.setHeader).toHaveBeenCalledWith('RateLimit-Reset', '30')
+    expect(response.setHeader).not.toHaveBeenCalledWith('Retry-After', expect.anything())
   })
 
-  it('同一 IP 的不同用户共享计数', () => {
-    const { guard } = createGuard(options)
+  it('RateLimit-Reset 按剩余令牌与补充速率向上取整到秒', async () => {
+    const { guard } = createGuard(
+      { name: 'other', limit: 3, windowMs: 10_000 },
+      { allowed: true, remaining: 2, retryAfterSeconds: 0 },
+    )
+    const { context, response } = createContext('10.0.0.1')
+
+    await guard.canActivate(context)
+    expect(response.setHeader).toHaveBeenCalledWith('RateLimit-Limit', '3')
+    expect(response.setHeader).toHaveBeenCalledWith('RateLimit-Remaining', '2')
+    // 补 1 个令牌需 10000 / 3 ≈ 3.34s，向上取整为 4s
+    expect(response.setHeader).toHaveBeenCalledWith('RateLimit-Reset', '4')
+  })
+
+  it('同一 IP 的不同用户共享限流主体（按 IP 而非用户计数）', async () => {
+    const { guard, consume } = createGuard(options)
     const first = createContext('10.0.0.1', 'u1')
     const second = createContext('10.0.0.1', 'u2')
 
-    expect(guard.canActivate(first.context)).toBe(true)
-    expect(guard.canActivate(second.context)).toBe(true)
-    expectTooManyRequests(() => guard.canActivate(first.context))
+    await guard.canActivate(first.context)
+    await guard.canActivate(second.context)
+    expect(consume).toHaveBeenNthCalledWith(1, options, '10.0.0.1')
+    expect(consume).toHaveBeenNthCalledWith(2, options, '10.0.0.1')
   })
 
-  it('不同 IP 拥有独立计数，互不影响', () => {
-    const { guard } = createGuard(options)
-    const first = createContext('10.0.0.1')
-    const second = createContext('10.0.0.2')
+  it('请求缺少 IP 时以 unknown 作为限流主体', async () => {
+    const { guard, consume } = createGuard(options)
+    const { context } = createContext(undefined)
 
-    expect(guard.canActivate(first.context)).toBe(true)
-    expect(guard.canActivate(first.context)).toBe(true)
-    expectTooManyRequests(() => guard.canActivate(first.context))
-
-    expect(guard.canActivate(second.context)).toBe(true)
-    expect(guard.canActivate(second.context)).toBe(true)
+    await expect(guard.canActivate(context)).resolves.toBe(true)
+    expect(consume).toHaveBeenCalledWith(options, 'unknown')
   })
 
-  it('窗口过期后计数重置，该 IP 恢复可调用', () => {
-    const { guard } = createGuard(options)
-    const { context } = createContext('10.0.0.1')
+  it('令牌桶拒绝时抛出 429，返回额度响应头并透传 Retry-After 秒数', async () => {
+    const { guard } = createGuard(options, {
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: 42,
+    })
+    const { context, response } = createContext('10.0.0.1')
 
-    expect(guard.canActivate(context)).toBe(true)
-    expect(guard.canActivate(context)).toBe(true)
-    expectTooManyRequests(() => guard.canActivate(context))
-
-    vi.advanceTimersByTime(60_000)
-
-    expect(guard.canActivate(context)).toBe(true)
-    expect(guard.canActivate(context)).toBe(true)
-    expectTooManyRequests(() => guard.canActivate(context))
-  })
-
-  it('桶数量超过上限时清理已过期桶并保留未过期桶', () => {
-    const { guard } = createGuard(options)
-    const buckets = (
-      guard as unknown as {
-        buckets: Map<string, { count: number; resetAt: number }>
-      }
-    ).buckets
-    const now = Date.now()
-
-    buckets.set('member-add:active', { count: 1, resetAt: now + 60_000 })
-    for (let i = 0; i <= MAX_RATE_LIMIT_BUCKETS; i += 1) {
-      buckets.set(`expired:${i}`, { count: 1, resetAt: now - 1 })
-    }
-    expect(buckets.size).toBe(MAX_RATE_LIMIT_BUCKETS + 2)
-
-    const { context } = createContext('10.0.0.1')
-    expect(guard.canActivate(context)).toBe(true)
-
-    expect(buckets.has('member-add:active')).toBe(true)
-    expect(buckets.has('expired:0')).toBe(false)
-    expect(buckets.has('member-add:10.0.0.1')).toBe(true)
-    expect(buckets.size).toBe(2)
+    await expectTooManyRequests(() => guard.canActivate(context))
+    expect(response.setHeader).toHaveBeenCalledWith('RateLimit-Limit', '2')
+    expect(response.setHeader).toHaveBeenCalledWith('RateLimit-Remaining', '0')
+    expect(response.setHeader).toHaveBeenCalledWith('RateLimit-Reset', '60')
+    expect(response.setHeader).toHaveBeenCalledWith('Retry-After', '42')
   })
 })

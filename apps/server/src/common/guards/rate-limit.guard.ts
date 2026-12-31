@@ -7,21 +7,16 @@ import {
   type RateLimitOptions,
 } from '../decorators/rate-limit.decorator.js'
 import { BusinessException } from '../exceptions/business.exception.js'
-
-interface RateLimitBucket {
-  count: number
-  resetAt: number
-}
-
-export const MAX_RATE_LIMIT_BUCKETS = 10_000
+import { RateLimitService } from '../rate-limit/rate-limit.service.js'
 
 @Injectable()
 export class RateLimitGuard implements CanActivate {
-  private readonly buckets = new Map<string, RateLimitBucket>()
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly rateLimitService: RateLimitService,
+  ) {}
 
-  constructor(private readonly reflector: Reflector) {}
-
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const options = this.reflector.getAllAndOverride<RateLimitOptions | undefined>(
       RATE_LIMIT_METADATA_KEY,
       [context.getHandler(), context.getClass()],
@@ -31,36 +26,25 @@ export class RateLimitGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<NodeRequest>()
     // 按客户端 IP 限流：生产经 Caddy 反代时由 NodeAdapter 的 trustProxy 解析 X-Forwarded-For 得到真实客户端地址
     const subject = request.ip ?? 'unknown'
-    const now = Date.now()
-    if (this.buckets.size > MAX_RATE_LIMIT_BUCKETS) {
-      this.pruneExpired(now)
-    }
+    const result = await this.rateLimitService.consume(options, subject)
+    const response = context.switchToHttp().getResponse<NodeResponse>()
 
-    const bucketKey = `${options.name}:${subject}`
-    const existing = this.buckets.get(bucketKey)
-    const bucket =
-      existing && now < existing.resetAt ? existing : { count: 0, resetAt: now + options.windowMs }
+    // 令牌桶以 limit 为容量、windowMs 补满：按当前剩余令牌估算补满（配额重置）所需秒数
+    const resetSeconds = Math.max(
+      1,
+      Math.ceil(
+        (Math.max(0, options.limit - result.remaining) * options.windowMs) / options.limit / 1000,
+      ),
+    )
+    response.setHeader('RateLimit-Limit', String(options.limit))
+    response.setHeader('RateLimit-Remaining', String(result.remaining))
+    response.setHeader('RateLimit-Reset', String(resetSeconds))
 
-    if (bucket.count >= options.limit) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))
-      context
-        .switchToHttp()
-        .getResponse<NodeResponse>()
-        .setHeader('Retry-After', String(retryAfterSeconds))
-      this.buckets.set(bucketKey, bucket)
+    if (!result.allowed) {
+      response.setHeader('Retry-After', String(result.retryAfterSeconds))
       throw new BusinessException(ErrorCode.TooManyRequests)
     }
 
-    bucket.count += 1
-    this.buckets.set(bucketKey, bucket)
     return true
-  }
-
-  private pruneExpired(now: number): void {
-    for (const [key, bucket] of this.buckets) {
-      if (now >= bucket.resetAt) {
-        this.buckets.delete(key)
-      }
-    }
   }
 }

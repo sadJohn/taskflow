@@ -7,6 +7,7 @@ import { AuthGuard } from './common/guards/auth.guard.js'
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js'
 import { ShutdownService } from './common/lifecycle/shutdown.service.js'
 import { resolvePinoHttpOptions } from './common/logging/pino.config.js'
+import { RateLimitModule } from './common/rate-limit/rate-limit.module.js'
 import { ConfigModule } from './config/config.module.js'
 import { env } from './config/env.js'
 import { AiModule } from './modules/ai/ai.module.js'
@@ -32,6 +33,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
     ConfigModule,
     DatabaseModule,
     RedisModule,
+    RateLimitModule,
     JobsModule.register(),
     NotificationQueueModule.register(),
     ScheduleQueueModule.register(),

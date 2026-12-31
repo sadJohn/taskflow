@@ -381,7 +381,7 @@ pnpm lint && pnpm typecheck && pnpm build
 - **非 root 运行**：`server` 镜像运行用户为 `node`，`web`（Caddy）镜像运行用户为 `caddy`。
 - **端口隔离**：仅 `web` 发布 `${WEB_PORT:-8080}:8080` 到宿主机；`server`、`postgres`、`redis` 不发布端口，只在 Compose 内部网络通信。
 - **配置安全**：`.env.production` 不提交（`.gitignore` 忽略 `.env.*`，仅放行 `.env.example` 与 `.env.production.example`）；应用启动时由 zod 校验环境变量，缺失或非法直接阻断启动。
-- **应用防护**：`CORS_ORIGINS` 与 Better Auth `trustedOrigins` 统一来源校验；认证接口按客户端 IP 限流；`RateLimitGuard` 对敏感操作限流并返回 `Retry-After`；安全响应头（`nosniff`、`X-Frame-Options`、`Referrer-Policy`、HSTS 等）；5xx 隐藏堆栈。
+- **应用防护**：`CORS_ORIGINS` 与 Better Auth `trustedOrigins` 统一来源校验；认证接口按客户端 IP 限流；`RateLimitGuard` 对敏感操作按客户端 IP 做 Redis 令牌桶限流并返回 `Retry-After`（Lua 原子执行、多实例共享计数；Redis 不可用时降级为单实例本地令牌桶）；安全响应头（`nosniff`、`X-Frame-Options`、`Referrer-Policy`、HSTS 等）；5xx 隐藏堆栈。
 - **本地演练为 HTTP**：`PUBLIC_ORIGIN=http://localhost:8080` 时 `BETTER_AUTH_URL` 为 `http://`，Better Auth Cookie 的 `secure` 为 `false`。
 - **正式上线需启用 HTTPS**：
   1. 在 `apps/web/Caddyfile` 中将站点地址改为正式域名（替换 `:8080`），由 Caddy 自动申请并续期 TLS 证书；同时在 `docker-compose.prod.yml` 暴露 `80` / `443` 端口（或由前置负载均衡终结 TLS）。
