@@ -13,6 +13,7 @@ import { Redis } from 'ioredis'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
+import { SingleflightService } from '../../src/modules/cache/singleflight.service.js'
 import {
   TaskCacheService,
   taskCacheVersionKey,
@@ -41,7 +42,10 @@ import {
 const databaseUrl = loadScopedTestDatabaseUrl('taskcache')
 const { db, pool } = createDatabase(databaseUrl)
 const redis = new Redis(loadTestRedisUrl(13))
-const cache = new CacheService({ enabled: true, getClient: () => redis } as unknown as RedisService)
+const cache = new CacheService(
+  { enabled: true, getClient: () => redis } as unknown as RedisService,
+  new SingleflightService(),
+)
 const taskCache = new TaskCacheService(cache)
 const activityRepository = new ActivityRepository(db)
 const idempotencyService = new IdempotencyService(
@@ -281,7 +285,10 @@ describe('任务缓存写路径一致性集成', () => {
 
   it('缓存禁用时读写路径仍完整工作', async () => {
     const disabledTaskCache = new TaskCacheService(
-      new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
+      new CacheService(
+        { enabled: false, getClient: () => null } as unknown as RedisService,
+        new SingleflightService(),
+      ),
     )
     const disabledProjectService = new ProjectService(
       new ProjectRepository(db),

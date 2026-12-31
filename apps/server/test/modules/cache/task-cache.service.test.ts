@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CacheService } from '../../../src/modules/cache/cache.service.js'
+import { SingleflightService } from '../../../src/modules/cache/singleflight.service.js'
 import {
   applyTtlJitter,
   TASK_DETAIL_CACHE_TTL_SECONDS,
@@ -59,7 +60,10 @@ describe('任务缓存 key 与 TTL 抖动', () => {
 describe('TaskCacheService', () => {
   it('缓存禁用时 readDetail / readList 直接回源且不访问缓存', async () => {
     const service = new TaskCacheService(
-      new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
+      new CacheService(
+        { enabled: false, getClient: () => null } as unknown as RedisService,
+        new SingleflightService(),
+      ),
     )
     const loader = vi.fn().mockResolvedValue(null)
     await expect(service.readDetail('u1', 't1', loader)).resolves.toBeNull()

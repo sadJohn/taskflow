@@ -1,7 +1,9 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { Injectable, Logger } from '@nestjs/common'
 import type { Redis } from 'ioredis'
 import { uuidv7 } from 'uuidv7'
 import { RedisService } from '../redis/redis.service.js'
+import { SingleflightService } from './singleflight.service.js'
 
 export type CacheReadResult<T> = { found: true; value: T | null } | { found: false }
 
@@ -12,7 +14,8 @@ end
 return 0
 `
 
-export const CACHE_LOCK_TTL_MS = 3000
+// 需覆盖 loader 最坏耗时（数据库 statement_timeout 5s）加网络抖动，避免锁提前过期引发重复回源
+export const CACHE_LOCK_TTL_MS = 8_000
 export const CACHE_LOCK_WAIT_INTERVAL_MS = 50
 export const CACHE_LOCK_WAIT_ATTEMPTS = 4
 
@@ -22,11 +25,16 @@ interface GetOrSetOptions {
   waitAttempts?: number
 }
 
+type AcquireLockResult = 'acquired' | 'contended' | 'unavailable'
+
 @Injectable()
 export class CacheService {
   private readonly logger = new Logger(CacheService.name)
 
-  constructor(private readonly redisService: RedisService) {}
+  constructor(
+    private readonly redisService: RedisService,
+    private readonly singleflight: SingleflightService,
+  ) {}
 
   get enabled(): boolean {
     return this.redisService.enabled
@@ -61,10 +69,26 @@ export class CacheService {
   }
 
   async setJson(key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
+    return this.setJsonValue(key, value, ttlSeconds, false)
+  }
+
+  async setJsonIfAbsent(key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
+    return this.setJsonValue(key, value, ttlSeconds, true)
+  }
+
+  private async setJsonValue(
+    key: string,
+    value: unknown,
+    ttlSeconds: number,
+    onlyIfAbsent: boolean,
+  ): Promise<boolean> {
     const client = this.client
     if (!client) return false
     try {
-      const result = await client.set(key, JSON.stringify(value), 'EX', ttlSeconds)
+      const payload = JSON.stringify(value)
+      const result = onlyIfAbsent
+        ? await client.set(key, payload, 'EX', ttlSeconds, 'NX')
+        : await client.set(key, payload, 'EX', ttlSeconds)
       return result === 'OK'
     } catch (error) {
       this.warn('写入缓存失败', key, error)
@@ -95,15 +119,20 @@ export class CacheService {
     }
   }
 
-  async acquireLock(key: string, token: string, ttlMs: number): Promise<boolean> {
+  async acquireLock(key: string, token: string, ttlMs: number): Promise<AcquireLockResult> {
     const client = this.client
-    if (!client) return false
+    if (!client) return 'unavailable'
+
     try {
       const result = await client.set(key, token, 'PX', ttlMs, 'NX')
-      return result === 'OK'
+
+      if (result === 'OK') return 'acquired'
+      if (result === null) return 'contended'
+
+      return 'unavailable'
     } catch (error) {
       this.warn('获取缓存锁失败', key, error)
-      return false
+      return 'unavailable'
     }
   }
 
@@ -126,36 +155,49 @@ export class CacheService {
     loader: () => Promise<T>,
     options?: GetOrSetOptions,
   ): Promise<T> {
-    if (!this.enabled) return loader()
+    // Redis 不可用时仍经过 singleflight，保留同进程并发回源合并
+    if (!this.enabled) return this.singleflight.do(key, loader)
 
     const cached = await this.getJson<T>(key)
     if (cached.found) return cached.value as T
 
+    // 仅缓存未命中时进入 singleflight，跨实例去重仍由 Redis 锁负责
+    return this.singleflight.do(key, () => this.loadThroughLock(key, ttlSeconds, loader, options))
+  }
+
+  private async loadThroughLock<T>(
+    key: string,
+    ttlSeconds: number | ((value: T) => number),
+    loader: () => Promise<T>,
+    options?: GetOrSetOptions,
+  ): Promise<T> {
     const lockKey = `lock:${key}`
     const token = uuidv7()
     const lockTtlMs = options?.lockTtlMs ?? CACHE_LOCK_TTL_MS
-    const acquired = await this.acquireLock(lockKey, token, lockTtlMs)
+    const lockResult = await this.acquireLock(lockKey, token, lockTtlMs)
 
-    if (acquired) {
+    if (lockResult === 'acquired') {
       try {
         const rechecked = await this.getJson<T>(key)
         if (rechecked.found) return rechecked.value as T
 
         const value = await loader()
         const ttl = typeof ttlSeconds === 'function' ? ttlSeconds(value) : ttlSeconds
-        await this.setJson(key, value, ttl)
+        // 锁过期后可能有其他实例先完成并回填，用 NX 避免旧结果覆盖较新的缓存
+        await this.setJsonIfAbsent(key, value, ttl)
         return value
       } finally {
         await this.releaseLock(lockKey, token)
       }
     }
 
-    if (this.client === null) return loader()
+    // 锁服务不可用时直接回源，不再白等轮询
+    if (lockResult === 'unavailable') return loader()
 
     const waitIntervalMs = options?.waitIntervalMs ?? CACHE_LOCK_WAIT_INTERVAL_MS
     const waitAttempts = options?.waitAttempts ?? CACHE_LOCK_WAIT_ATTEMPTS
     for (let attempt = 0; attempt < waitAttempts; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, waitIntervalMs))
+      await sleep(waitIntervalMs)
       const waited = await this.getJson<T>(key)
       if (waited.found) return waited.value as T
     }

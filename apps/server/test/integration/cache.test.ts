@@ -1,15 +1,19 @@
 import { Redis } from 'ioredis'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
+import { SingleflightService } from '../../src/modules/cache/singleflight.service.js'
 import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { clearRedisPrefix, loadTestRedisUrl } from './helpers.js'
 
 const redis = new Redis(loadTestRedisUrl(14))
-const cache = new CacheService({
-  enabled: true,
-  getClient: () => redis,
-} as unknown as RedisService)
+const cache = new CacheService(
+  {
+    enabled: true,
+    getClient: () => redis,
+  } as unknown as RedisService,
+  new SingleflightService(),
+)
 
 afterAll(async () => {
   await clearRedisPrefix(redis, 'cache-test:')
@@ -56,12 +60,12 @@ describe('CacheService 真实 Redis 基础操作', () => {
   })
 
   it('SET NX 锁独占与 Lua 仅释放持有者令牌', async () => {
-    await expect(cache.acquireLock('cache-test:lock', 'token-a', 5000)).resolves.toBe(true)
-    await expect(cache.acquireLock('cache-test:lock', 'token-b', 5000)).resolves.toBe(false)
+    await expect(cache.acquireLock('cache-test:lock', 'token-a', 5000)).resolves.toBe('acquired')
+    await expect(cache.acquireLock('cache-test:lock', 'token-b', 5000)).resolves.toBe('contended')
     await expect(cache.releaseLock('cache-test:lock', 'token-b')).resolves.toBe(false)
     await expect(cache.getString('cache-test:lock')).resolves.toBe('token-a')
     await expect(cache.releaseLock('cache-test:lock', 'token-a')).resolves.toBe(true)
-    await expect(cache.acquireLock('cache-test:lock', 'token-b', 5000)).resolves.toBe(true)
+    await expect(cache.acquireLock('cache-test:lock', 'token-b', 5000)).resolves.toBe('acquired')
   })
 
   it('getOrSetJson 并发回源只执行一次 loader（击穿保护）', async () => {

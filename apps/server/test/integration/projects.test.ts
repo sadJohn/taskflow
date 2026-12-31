@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { translate } from '../../src/common/i18n/translate.js'
 import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
+import { SingleflightService } from '../../src/modules/cache/singleflight.service.js'
 import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
 import { CommentService } from '../../src/modules/comments/comment.service.js'
@@ -39,7 +40,10 @@ const databaseUrl = loadProjectsTestDatabaseUrl()
 const { db, pool } = createDatabase(databaseUrl)
 const activityRepository = new ActivityRepository(db)
 const disabledTaskCache = new TaskCacheService(
-  new CacheService({ enabled: false, getClient: () => null } as unknown as RedisService),
+  new CacheService(
+    { enabled: false, getClient: () => null } as unknown as RedisService,
+    new SingleflightService(),
+  ),
 )
 const idempotencyService = new IdempotencyService(
   new IdempotencyRepository(db),
