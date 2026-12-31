@@ -218,6 +218,9 @@
       "descriptionEdit": "编辑",
       "descriptionPreview": "预览",
       "descriptionPreviewEmpty": "暂无可预览的内容",
+      "insertImage": "插入图片",
+      "uploadingImage": "图片上传中",
+      "imageLimitReached": "描述最多插入 10 张图片",
       "submitCreate": "创建",
       "submitEdit": "保存",
       "dialogHint": "填写任务信息后保存"
@@ -227,7 +230,13 @@
       "titleTooLong": "标题不能超过 200 个字符",
       "descriptionTooLong": "描述不能超过 5000 个字符",
       "dueAt": "截止时间格式不正确",
-      "assigneeRequiresProject": "个人任务不能设置负责人"
+      "assigneeRequiresProject": "个人任务不能设置负责人",
+      "tooManyImages": "描述最多只能包含 10 张图片"
+    },
+    "image": {
+      "invalidType": "仅支持 PNG、JPEG、WebP 图片",
+      "tooLarge": "图片大小不能超过 5MB",
+      "uploadFailed": "图片上传失败，请重试"
     },
     "toast": {
       "created": "任务已创建",

@@ -7,7 +7,7 @@ import {
   type TaskStatus,
 } from '@repo/shared'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -73,6 +73,7 @@ export function TaskFormDialog({
   const isEdit = task !== undefined
   const projectsQuery = useProjectList(PROJECT_OPTIONS_QUERY)
   const pendingKeyRef = useRef<PendingSubmission | null>(null)
+  const [isImageUploading, setIsImageUploading] = useState(false)
 
   const form = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
@@ -94,6 +95,7 @@ export function TaskFormDialog({
 
   useEffect(() => {
     if (open) {
+      setIsImageUploading(false)
       reset(
         task
           ? taskToFormValues(task)
@@ -107,6 +109,7 @@ export function TaskFormDialog({
     : TASK_STATUSES
 
   const onSubmit = handleSubmit(async (values) => {
+    if (isImageUploading) return
     try {
       if (task) {
         await updateMutation.mutateAsync({ id: task.id, input: toUpdateTaskInput(values) })
@@ -128,8 +131,14 @@ export function TaskFormDialog({
 
   const isPending = isSubmitting || createMutation.isPending || updateMutation.isPending
 
+  const handleOpenChange = (next: boolean): void => {
+    // 图片上传中不允许关闭弹窗，避免上传结果写回已重置的表单
+    if (!next && isImageUploading) return
+    onOpenChange(next)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader className="gap-2">
           <DialogTitle>{t(isEdit ? 'tasks.form.editTitle' : 'tasks.form.createTitle')}</DialogTitle>
@@ -162,6 +171,7 @@ export function TaskFormDialog({
                   value={field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
+                  onUploadingChange={setIsImageUploading}
                   ref={field.ref}
                 />
               )}
@@ -272,7 +282,7 @@ export function TaskFormDialog({
             <DialogClose asChild>
               <Button variant="outline">{t('common.cancel')}</Button>
             </DialogClose>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || isImageUploading}>
               {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
               {t(isEdit ? 'tasks.form.submitEdit' : 'tasks.form.submitCreate')}
             </Button>

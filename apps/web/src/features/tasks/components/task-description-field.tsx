@@ -1,11 +1,30 @@
-import { type ReactNode, type Ref, useState } from 'react'
+import { countMarkdownImages, TASK_IMAGE_CONTENT_TYPES, TASK_IMAGE_MAX_COUNT } from '@repo/shared'
+import { ImagePlus, Loader2 } from 'lucide-react'
+import {
+  type ChangeEvent,
+  type ClipboardEvent,
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { MarkdownContent } from '@/components/markdown-content'
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import type { TranslationKey } from '@/i18n'
-import { cn } from '@/lib/utils'
+import { cn, toastError } from '@/lib/utils'
 import { hasDescription } from '../task-format'
+import {
+  getPastedImageFiles,
+  insertMarkdownImage,
+  taskImageAlt,
+  validateTaskImageFile,
+} from '../task-image'
+import { uploadTaskImage } from '../task-image-api'
 
 type DescriptionMode = 'edit' | 'preview'
 
@@ -15,6 +34,7 @@ export interface TaskDescriptionFieldProps {
   value: string
   onChange: (value: string) => void
   onBlur?: () => void
+  onUploadingChange?: (uploading: boolean) => void
   ref?: Ref<HTMLTextAreaElement>
 }
 
@@ -29,10 +49,121 @@ export function TaskDescriptionField({
   value,
   onChange,
   onBlur,
+  onUploadingChange,
   ref,
 }: TaskDescriptionFieldProps): ReactNode {
   const { t } = useTranslation()
   const [mode, setMode] = useState<DescriptionMode>('edit')
+  const [isUploading, setIsUploading] = useState(false)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const valueRef = useRef(value)
+  valueRef.current = value
+  const pendingCaretRef = useRef<number | null>(null)
+  const mountedRef = useRef(true)
+  const onUploadingChangeRef = useRef(onUploadingChange)
+  onUploadingChangeRef.current = onUploadingChange
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      onUploadingChangeRef.current?.(false)
+    }
+  }, [])
+
+  const updateUploading = useCallback((uploading: boolean) => {
+    setIsUploading(uploading)
+    onUploadingChangeRef.current?.(uploading)
+  }, [])
+
+  const assignTextareaRef = useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      textareaRef.current = node
+      if (typeof ref === 'function') {
+        ref(node)
+      } else if (ref) {
+        ref.current = node
+      }
+    },
+    [ref],
+  )
+
+  useEffect(() => {
+    if (isUploading) return
+    const caret = pendingCaretRef.current
+    if (caret === null || mode !== 'edit') return
+    pendingCaretRef.current = null
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.focus()
+    textarea.setSelectionRange(caret, caret)
+  }, [isUploading, mode])
+
+  const insertImageFiles = async (files: File[]): Promise<void> => {
+    if (files.length === 0) return
+    const textarea = textareaRef.current
+    const initialValue = valueRef.current
+    const start = textarea?.selectionStart ?? initialValue.length
+    const end = textarea?.selectionEnd ?? initialValue.length
+    let nextValue = initialValue
+    let insertAt = { start, end }
+    let inserted = false
+    updateUploading(true)
+    try {
+      for (const file of files) {
+        const validationError = validateTaskImageFile(file)
+        if (validationError) {
+          toastError(validationError)
+          continue
+        }
+        if (countMarkdownImages(nextValue) >= TASK_IMAGE_MAX_COUNT) {
+          toastError('tasks.form.imageLimitReached')
+          break
+        }
+        try {
+          const url = await uploadTaskImage(file)
+          // 组件已卸载（弹窗关闭）时丢弃过期结果，避免覆盖新表单内容
+          if (!mountedRef.current) return
+          const insertion = insertMarkdownImage(
+            nextValue,
+            insertAt.start,
+            insertAt.end,
+            url,
+            taskImageAlt(file.name),
+          )
+          nextValue = insertion.value
+          insertAt = { start: insertion.caret, end: insertion.caret }
+          inserted = true
+          onChange(nextValue)
+        } catch (error) {
+          if (mountedRef.current) toastError(error)
+        }
+      }
+    } finally {
+      if (mountedRef.current) {
+        if (inserted) pendingCaretRef.current = insertAt.end
+        updateUploading(false)
+      }
+    }
+  }
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    const input = event.target
+    const files = input.files ? Array.from(input.files) : []
+    input.value = ''
+    void insertImageFiles(files)
+  }
+
+  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>): void => {
+    const files = getPastedImageFiles(event.clipboardData)
+    if (files.length === 0) return
+    event.preventDefault()
+    void insertImageFiles(files)
+  }
+
+  const imageCount = countMarkdownImages(value)
+  const limitReached = imageCount >= TASK_IMAGE_MAX_COUNT
 
   return (
     <div className="grid gap-2">
@@ -70,14 +201,45 @@ export function TaskDescriptionField({
         role="tabpanel"
         aria-labelledby={`${id}-tab-edit`}
         hidden={mode !== 'edit'}
+        className="grid gap-2"
       >
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isUploading || limitReached}
+            title={limitReached ? t('tasks.form.imageLimitReached') : undefined}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {isUploading ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <ImagePlus className="size-4" />
+            )}
+            {t(isUploading ? 'tasks.form.uploadingImage' : 'tasks.form.insertImage')}
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            {imageCount}/{TASK_IMAGE_MAX_COUNT}
+          </span>
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            multiple
+            accept={TASK_IMAGE_CONTENT_TYPES.join(',')}
+            onChange={handleFileChange}
+          />
+        </div>
         <Textarea
-          ref={ref}
+          ref={assignTextareaRef}
           id={id}
           name={name}
           value={value}
+          disabled={isUploading}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
+          onPaste={handlePaste}
           rows={4}
           placeholder={t('tasks.form.descriptionPlaceholder')}
         />

@@ -218,6 +218,9 @@
       "descriptionEdit": "Edit",
       "descriptionPreview": "Preview",
       "descriptionPreviewEmpty": "Nothing to preview",
+      "insertImage": "Insert image",
+      "uploadingImage": "Uploading image",
+      "imageLimitReached": "You can insert up to 10 images",
       "submitCreate": "Create",
       "submitEdit": "Save",
       "dialogHint": "Fill in the task details and save"
@@ -227,7 +230,13 @@
       "titleTooLong": "Title must be at most 200 characters",
       "descriptionTooLong": "Description must be at most 5000 characters",
       "dueAt": "Invalid due date",
-      "assigneeRequiresProject": "Personal tasks cannot have an assignee"
+      "assigneeRequiresProject": "Personal tasks cannot have an assignee",
+      "tooManyImages": "A description can contain at most 10 images"
+    },
+    "image": {
+      "invalidType": "Only PNG, JPEG, and WebP images are supported",
+      "tooLarge": "Image must be 5MB or smaller",
+      "uploadFailed": "Image upload failed, please try again"
     },
     "toast": {
       "created": "Task created",

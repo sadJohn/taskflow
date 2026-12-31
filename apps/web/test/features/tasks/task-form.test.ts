@@ -151,4 +151,26 @@ describe('表单值与契约转换', () => {
       toCreateTaskInput({ ...emptyTaskFormValues, title: 'T', description: '  \n ' }).description,
     ).toBeNull()
   })
+
+  it('描述最多包含 10 张 Markdown 图片', () => {
+    const images = (count: number) =>
+      Array.from({ length: count }, (_, i) => `![i${i}](https://media.test/${i}.png)`).join('\n')
+    expect(
+      taskFormSchema.safeParse({
+        ...emptyTaskFormValues,
+        title: 't',
+        description: images(10),
+      }).success,
+    ).toBe(true)
+    const tooMany = taskFormSchema.safeParse({
+      ...emptyTaskFormValues,
+      title: 't',
+      description: images(11),
+    })
+    expect(tooMany.success).toBe(false)
+    if (!tooMany.success) {
+      expect(tooMany.error.issues[0]?.path).toEqual(['description'])
+      expect(tooMany.error.issues[0]?.message).toBe('tasks.validation.tooManyImages')
+    }
+  })
 })

@@ -1,8 +1,10 @@
 import {
   type CreateTaskPayload,
   canTransitionTaskStatus,
+  countMarkdownImages,
   createTaskSchema,
   TASK_DESCRIPTION_MAX_LENGTH,
+  TASK_IMAGE_MAX_COUNT,
   TASK_STATUSES,
   TASK_TITLE_MAX_LENGTH,
   type TaskDto,
@@ -36,6 +38,10 @@ export const taskFormSchema = z
   .refine((value) => value.assigneeId === '' || value.projectId !== '', {
     path: ['assigneeId'],
     message: 'tasks.validation.assigneeRequiresProject',
+  })
+  .refine((value) => countMarkdownImages(value.description) <= TASK_IMAGE_MAX_COUNT, {
+    path: ['description'],
+    message: 'tasks.validation.tooManyImages',
   })
 
 export type TaskFormValues = z.infer<typeof taskFormSchema>
