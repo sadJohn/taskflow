@@ -23,7 +23,7 @@ describe('KnowledgeQueryRewriter', () => {
     const rewriter = new KnowledgeQueryRewriter(model)
     const history = Array.from({ length: 8 }, (_, index) => ({
       role: (index % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
-      content: `${index}-` + 'x'.repeat(600),
+      content: `${index}-${'x'.repeat(600)}`,
     }))
     await expect(rewriter.rewrite({ message: '那怎么给它加成员呢？', history })).resolves.toBe(
       '如何给项目添加成员？',

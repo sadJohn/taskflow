@@ -26,20 +26,20 @@ cp .env.production.example .env.production
 
 按实际环境修改 `.env.production`（该文件已被 `.gitignore` 忽略，禁止提交）：
 
-| 变量                                                                                                                              | 必填 | 说明                                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------- |
-| `WEB_PORT`                                                                                                                        | 否   | Web 对外发布端口，默认 `8080`                                                |
-| `PUBLIC_ORIGIN`                                                                                                                   | 是   | 浏览器访问的完整源（含协议与端口，末尾不带斜杠），如 `http://localhost:8080` |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB`                                                                             | 是   | Postgres 初始化与业务库；密码若含 `@ : / # ?` 等 URL 保留字符需先做 URL 编码 |
-| `BETTER_AUTH_SECRET`                                                                                                              | 是   | Better Auth 密钥，至少 32 个字符                                             |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`                                                                                       | 否   | GitHub OAuth，可选                                                           |
-| `VITE_GITHUB_AUTH_ENABLED`                                                                                                        | 否   | 前端是否展示 GitHub 登录入口，默认 `false`                                   |
-| `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_FORCE_PATH_STYLE` / `S3_PUBLIC_URL` | 否   | 对象存储（头像上传等）；未配置完整时存储能力降级但应用可正常启动             |
-| `S3_PRIVATE_BUCKET`                                                                                                           | 否   | 私有桶（不开启公共读，仅短时预签名上传/下载，当前用于任务附件）；留空时附件上传/下载降级为不可用，不影响头像与任务图片 |
-| `GOOGLE_GENERATIVE_AI_API_KEY`                                                                                                    | 否   | Google AI Studio API Key；留空时 AI 功能不可用但应用可正常启动               |
-| `AI_MODEL`                                                                                                                        | 否   | 对话模型，默认 `gemini-3.6-flash`                                            |
-| `AI_EMBEDDING_MODEL`                                                                                                              | 否   | 知识库向量模型，默认 `gemini-embedding-2`                                    |
-| `ADMIN_EMAILS`                                                                                                                    | 否   | 管理员邮箱白名单，逗号分隔；为空时无管理员                                   |
+| 变量                                                                                                                              | 必填 | 说明                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------- |
+| `WEB_PORT`                                                                                                                        | 否   | Web 对外发布端口，默认 `8080`                                                                                          |
+| `PUBLIC_ORIGIN`                                                                                                                   | 是   | 浏览器访问的完整源（含协议与端口，末尾不带斜杠），如 `http://localhost:8080`                                           |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB`                                                                             | 是   | Postgres 初始化与业务库；密码若含 `@ : / # ?` 等 URL 保留字符需先做 URL 编码                                           |
+| `BETTER_AUTH_SECRET`                                                                                                              | 是   | Better Auth 密钥，至少 32 个字符                                                                                       |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`                                                                                       | 否   | GitHub OAuth，可选                                                                                                     |
+| `VITE_GITHUB_AUTH_ENABLED`                                                                                                        | 否   | 前端是否展示 GitHub 登录入口，默认 `false`                                                                             |
+| `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_FORCE_PATH_STYLE` / `S3_PUBLIC_URL` | 否   | 对象存储（头像上传等）；未配置完整时存储能力降级但应用可正常启动                                                       |
+| `S3_PRIVATE_BUCKET`                                                                                                               | 否   | 私有桶（不开启公共读，仅短时预签名上传/下载，当前用于任务附件）；留空时附件上传/下载降级为不可用，不影响头像与任务图片 |
+| `GOOGLE_GENERATIVE_AI_API_KEY`                                                                                                    | 否   | Google AI Studio API Key；留空时 AI 功能不可用但应用可正常启动                                                         |
+| `AI_MODEL`                                                                                                                        | 否   | 对话模型，默认 `gemini-3.6-flash`                                                                                      |
+| `AI_EMBEDDING_MODEL`                                                                                                              | 否   | 知识库向量模型，默认 `gemini-embedding-2`                                                                              |
+| `ADMIN_EMAILS`                                                                                                                    | 否   | 管理员邮箱白名单，逗号分隔；为空时无管理员                                                                             |
 
 `DATABASE_URL` 与 `REDIS_URL` 由 `docker-compose.prod.yml` 在 Compose 内部拼接，无需写入 `.env.production`。
 

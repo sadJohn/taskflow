@@ -9,7 +9,9 @@
       "!**/.turbo",
       "!**/.tanstack",
       "!**/drizzle",
-      "!**/routeTree.gen.ts"
+      "!**/routeTree.gen.ts",
+      "!**/.workbuddy",
+      "!**/.superpowers"
     ]
   },
   "formatter": {
