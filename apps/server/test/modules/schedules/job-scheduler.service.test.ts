@@ -10,6 +10,7 @@ import {
   OUTBOX_RELAY_INTERVAL_MS,
   SCHEDULE_JOB_NAMES,
   SCHEDULER_IDS,
+  TASK_ATTACHMENT_CLEANUP_PATTERN,
   TASK_IMAGE_CLEANUP_PATTERN,
 } from '../../../src/modules/schedules/schedule.constants.js'
 
@@ -26,11 +27,11 @@ beforeEach(() => {
 })
 
 describe('JobSchedulerService.onApplicationBootstrap', () => {
-  it('重复启动时以固定 id 覆盖注册五个调度器', async () => {
+  it('重复启动时以固定 id 覆盖注册六个调度器', async () => {
     await service.onApplicationBootstrap()
     await service.onApplicationBootstrap()
 
-    expect(upsertJobSchedulerMock).toHaveBeenCalledTimes(10)
+    expect(upsertJobSchedulerMock).toHaveBeenCalledTimes(12)
     const expected = [
       [
         SCHEDULER_IDS.DueTaskScan,
@@ -57,10 +58,15 @@ describe('JobSchedulerService.onApplicationBootstrap', () => {
         { pattern: TASK_IMAGE_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
         { name: SCHEDULE_JOB_NAMES.TaskImageCleanup, opts: DEFAULT_JOB_OPTIONS },
       ],
+      [
+        SCHEDULER_IDS.TaskAttachmentCleanup,
+        { pattern: TASK_ATTACHMENT_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
+        { name: SCHEDULE_JOB_NAMES.TaskAttachmentCleanup, opts: DEFAULT_JOB_OPTIONS },
+      ],
     ] as const
     for (const [index, args] of expected.entries()) {
       expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(index + 1, ...args)
-      expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(index + 6, ...args)
+      expect(upsertJobSchedulerMock).toHaveBeenNthCalledWith(index + 7, ...args)
     }
   })
 

@@ -9,6 +9,7 @@ import type { DueTaskScanService } from '../../../src/modules/schedules/due-task
 import type { IdempotencyCleanupService } from '../../../src/modules/schedules/idempotency-cleanup/idempotency-cleanup.service.js'
 import { SCHEDULE_JOB_NAMES } from '../../../src/modules/schedules/schedule.constants.js'
 import { ScheduleProcessor } from '../../../src/modules/schedules/schedule.processor.js'
+import type { TaskAttachmentCleanupService } from '../../../src/modules/schedules/task-attachment-cleanup/task-attachment-cleanup.service.js'
 import type { TaskImageCleanupService } from '../../../src/modules/schedules/task-image-cleanup/task-image-cleanup.service.js'
 
 const {
@@ -16,12 +17,14 @@ const {
   dailySummaryRunMock,
   idempotencyCleanupRunMock,
   taskImageCleanupRunMock,
+  taskAttachmentCleanupRunMock,
   flushPendingMock,
 } = vi.hoisted(() => ({
   dueTaskScanRunMock: vi.fn(),
   dailySummaryRunMock: vi.fn(),
   idempotencyCleanupRunMock: vi.fn(),
   taskImageCleanupRunMock: vi.fn(),
+  taskAttachmentCleanupRunMock: vi.fn(),
   flushPendingMock: vi.fn(),
 }))
 
@@ -33,6 +36,7 @@ const processor = new ScheduleProcessor(
   { run: dailySummaryRunMock } as unknown as DailySummaryService,
   { run: idempotencyCleanupRunMock } as unknown as IdempotencyCleanupService,
   { run: taskImageCleanupRunMock } as unknown as TaskImageCleanupService,
+  { run: taskAttachmentCleanupRunMock } as unknown as TaskAttachmentCleanupService,
   { flushPending: flushPendingMock } as unknown as NotificationOutboxService,
   pinoLoggerStub,
 )
@@ -50,11 +54,13 @@ beforeEach(() => {
   dailySummaryRunMock.mockReset()
   idempotencyCleanupRunMock.mockReset()
   taskImageCleanupRunMock.mockReset()
+  taskAttachmentCleanupRunMock.mockReset()
   flushPendingMock.mockReset()
   dueTaskScanRunMock.mockResolvedValue({ scanned: 0, enqueued: 0 })
   dailySummaryRunMock.mockResolvedValue({ users: 0, enqueued: 0 })
   idempotencyCleanupRunMock.mockResolvedValue({ deleted: 0 })
   taskImageCleanupRunMock.mockResolvedValue({ scanned: 0, deleted: 0 })
+  taskAttachmentCleanupRunMock.mockResolvedValue({ scanned: 0, deleted: 0 })
   flushPendingMock.mockResolvedValue({ published: 0, failed: 0 })
 })
 
@@ -94,6 +100,16 @@ describe('ScheduleProcessor.process', () => {
     expect(idempotencyCleanupRunMock).not.toHaveBeenCalled()
   })
 
+  it('task-attachment-cleanup 调用孤儿附件清理服务一次', async () => {
+    await expect(
+      processor.process(jobOf(SCHEDULE_JOB_NAMES.TaskAttachmentCleanup)),
+    ).resolves.toBeUndefined()
+    expect(taskAttachmentCleanupRunMock).toHaveBeenCalledTimes(1)
+    expect(taskAttachmentCleanupRunMock.mock.calls[0]?.[0]).toBeInstanceOf(Date)
+    expect(taskImageCleanupRunMock).not.toHaveBeenCalled()
+    expect(idempotencyCleanupRunMock).not.toHaveBeenCalled()
+  })
+
   it('outbox-relay 调用 flushPending 补发待发布事件一次', async () => {
     await expect(processor.process(jobOf(SCHEDULE_JOB_NAMES.OutboxRelay))).resolves.toBeUndefined()
     expect(flushPendingMock).toHaveBeenCalledTimes(1)
@@ -101,6 +117,7 @@ describe('ScheduleProcessor.process', () => {
     expect(dailySummaryRunMock).not.toHaveBeenCalled()
     expect(idempotencyCleanupRunMock).not.toHaveBeenCalled()
     expect(taskImageCleanupRunMock).not.toHaveBeenCalled()
+    expect(taskAttachmentCleanupRunMock).not.toHaveBeenCalled()
   })
 
   it('未知作业名称抛 UnrecoverableError', async () => {
@@ -119,6 +136,7 @@ describe('ScheduleProcessor.process', () => {
       { run: dailySummaryRunMock } as unknown as DailySummaryService,
       { run: idempotencyCleanupRunMock } as unknown as IdempotencyCleanupService,
       { run: taskImageCleanupRunMock } as unknown as TaskImageCleanupService,
+      { run: taskAttachmentCleanupRunMock } as unknown as TaskAttachmentCleanupService,
       { flushPending: flushPendingMock } as unknown as NotificationOutboxService,
       { runInContext } as unknown as PinoLogger,
     )

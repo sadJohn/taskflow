@@ -16,8 +16,10 @@ import {
   SCHEDULE_JOB_NAMES,
   SCHEDULE_QUEUE,
   SCHEDULE_WORKER_OPTIONS,
+  TASK_ATTACHMENT_CLEANUP_TIMEOUT_MS,
   TASK_IMAGE_CLEANUP_TIMEOUT_MS,
 } from './schedule.constants.js'
+import { TaskAttachmentCleanupService } from './task-attachment-cleanup/task-attachment-cleanup.service.js'
 import { TaskImageCleanupService } from './task-image-cleanup/task-image-cleanup.service.js'
 
 @Processor(SCHEDULE_QUEUE, SCHEDULE_WORKER_OPTIONS)
@@ -29,6 +31,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly dailySummary: DailySummaryService,
     private readonly idempotencyCleanup: IdempotencyCleanupService,
     private readonly taskImageCleanup: TaskImageCleanupService,
+    private readonly taskAttachmentCleanup: TaskAttachmentCleanupService,
     private readonly outbox: NotificationOutboxService,
     private readonly pinoLogger: PinoLogger,
   ) {
@@ -62,6 +65,13 @@ export class ScheduleProcessor extends WorkerHost {
         await withJobTimeout(
           this.taskImageCleanup.run(new Date()),
           TASK_IMAGE_CLEANUP_TIMEOUT_MS,
+          label,
+        )
+        return
+      case SCHEDULE_JOB_NAMES.TaskAttachmentCleanup:
+        await withJobTimeout(
+          this.taskAttachmentCleanup.run(new Date()),
+          TASK_ATTACHMENT_CLEANUP_TIMEOUT_MS,
           label,
         )
         return

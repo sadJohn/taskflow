@@ -10,6 +10,7 @@ import {
   SCHEDULE_JOB_NAMES,
   SCHEDULE_PRODUCER_QUEUE,
   SCHEDULER_IDS,
+  TASK_ATTACHMENT_CLEANUP_PATTERN,
   TASK_IMAGE_CLEANUP_PATTERN,
 } from './schedule.constants.js'
 
@@ -46,6 +47,11 @@ export class JobSchedulerService implements OnApplicationBootstrap {
         SCHEDULER_IDS.TaskImageCleanup,
         { pattern: TASK_IMAGE_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
         { name: SCHEDULE_JOB_NAMES.TaskImageCleanup, opts: DEFAULT_JOB_OPTIONS },
+      )
+      await this.queue.upsertJobScheduler(
+        SCHEDULER_IDS.TaskAttachmentCleanup,
+        { pattern: TASK_ATTACHMENT_CLEANUP_PATTERN, tz: DAILY_SUMMARY_TZ },
+        { name: SCHEDULE_JOB_NAMES.TaskAttachmentCleanup, opts: DEFAULT_JOB_OPTIONS },
       )
       this.logger.log('定时任务调度器已注册')
     } catch (error) {

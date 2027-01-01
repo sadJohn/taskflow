@@ -19,6 +19,8 @@ import { DailySummaryService } from '../../src/modules/schedules/daily-summary/d
 import { DueTaskScanService } from '../../src/modules/schedules/due-task-scan/due-task-scan.service.js'
 import { JobSchedulerService } from '../../src/modules/schedules/job-scheduler.service.js'
 import { SCHEDULE_QUEUE, SCHEDULER_IDS } from '../../src/modules/schedules/schedule.constants.js'
+import { TaskAttachmentCleanupRepository } from '../../src/modules/schedules/task-attachment-cleanup/task-attachment-cleanup.repository.js'
+import { TaskAttachmentCleanupService } from '../../src/modules/schedules/task-attachment-cleanup/task-attachment-cleanup.service.js'
 import { TaskImageCleanupRepository } from '../../src/modules/schedules/task-image-cleanup/task-image-cleanup.repository.js'
 import { TaskImageCleanupService } from '../../src/modules/schedules/task-image-cleanup/task-image-cleanup.service.js'
 import type { StorageService } from '../../src/modules/storage/storage.service.js'
@@ -113,7 +115,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE TABLE "notification", "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE "task_attachment", "notification", "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
   )
   await db.insert(schema.user).values([
     { id: 'u1', name: 'User 1', email: 'u1@example.com' },
@@ -331,7 +333,43 @@ describe('定时任务端到端', () => {
     expect(deleted).toEqual(['task-images/u1/orphan-old.jpg'])
   })
 
-  it('调度器重复注册后队列中仅保留五个固定 id', async () => {
+  it('清理超过 24 小时且未被 task_attachment 引用的任务附件对象', async () => {
+    const cleanupNow = new Date('2027-01-02T12:00:00.000Z')
+    const oldDate = new Date(cleanupNow.getTime() - 25 * 3_600_000)
+    const freshDate = new Date(cleanupNow.getTime() - 23 * 3_600_000)
+    await insertTask({ id: 't-att', userId: 'u1' })
+    await db.insert(schema.taskAttachment).values({
+      taskId: 't-att',
+      uploaderId: 'u1',
+      objectKey: 'task-attachments/t-att/u1/keep.pdf',
+      originalName: 'keep.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 1024,
+    })
+
+    const deleted: string[] = []
+    const storage = {
+      isAttachmentsEnabled: () => true,
+      listTaskAttachmentObjects: async () => [
+        { key: 'task-attachments/t-att/u1/keep.pdf', lastModified: oldDate },
+        { key: 'task-attachments/t-att/u1/orphan-old.pdf', lastModified: oldDate },
+        { key: 'task-attachments/t-att/u1/orphan-fresh.pdf', lastModified: freshDate },
+      ],
+      deleteTaskAttachmentObject: async (key: string) => {
+        deleted.push(key)
+        return true
+      },
+    } as unknown as StorageService
+    const cleanup = new TaskAttachmentCleanupService(
+      new TaskAttachmentCleanupRepository(db),
+      storage,
+    )
+
+    await expect(cleanup.run(cleanupNow)).resolves.toEqual({ scanned: 3, deleted: 1 })
+    expect(deleted).toEqual(['task-attachments/t-att/u1/orphan-old.pdf'])
+  })
+
+  it('调度器重复注册后队列中仅保留六个固定 id', async () => {
     const scheduleQueue = new Queue(SCHEDULE_QUEUE, {
       connection: parseBullConnection(redisUrl),
     })
@@ -341,7 +379,7 @@ describe('定时任务端到端', () => {
       await scheduler.onApplicationBootstrap()
 
       const schedulers = await scheduleQueue.getJobSchedulers()
-      expect(schedulers).toHaveLength(5)
+      expect(schedulers).toHaveLength(6)
       expect(schedulers.map((item) => item.key).sort()).toEqual(
         [
           SCHEDULER_IDS.DueTaskScan,
@@ -349,6 +387,7 @@ describe('定时任务端到端', () => {
           SCHEDULER_IDS.IdempotencyCleanup,
           SCHEDULER_IDS.OutboxRelay,
           SCHEDULER_IDS.TaskImageCleanup,
+          SCHEDULER_IDS.TaskAttachmentCleanup,
         ].sort(),
       )
     } finally {

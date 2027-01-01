@@ -12,6 +12,8 @@ import { IdempotencyCleanupService } from './idempotency-cleanup/idempotency-cle
 import { JobSchedulerService } from './job-scheduler.service.js'
 import { SCHEDULE_PRODUCER_QUEUE, SCHEDULE_QUEUE } from './schedule.constants.js'
 import { ScheduleProcessor } from './schedule.processor.js'
+import { TaskAttachmentCleanupRepository } from './task-attachment-cleanup/task-attachment-cleanup.repository.js'
+import { TaskAttachmentCleanupService } from './task-attachment-cleanup/task-attachment-cleanup.service.js'
 import { TaskImageCleanupRepository } from './task-image-cleanup/task-image-cleanup.repository.js'
 import { TaskImageCleanupService } from './task-image-cleanup/task-image-cleanup.service.js'
 
@@ -46,6 +48,8 @@ export class ScheduleQueueModule {
         IdempotencyCleanupService,
         TaskImageCleanupRepository,
         TaskImageCleanupService,
+        TaskAttachmentCleanupRepository,
+        TaskAttachmentCleanupService,
         ScheduleProcessor,
         JobSchedulerService,
       ],
