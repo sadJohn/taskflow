@@ -42,6 +42,9 @@ export const envSchema = z
     S3_SECRET_ACCESS_KEY: optionalString(),
     S3_FORCE_PATH_STYLE: forcePathStyleSchema,
     S3_PUBLIC_URL: optionalUrl(),
+    // 私有桶：不开启公共读，对象仅通过短时预签名 URL 上传/下载（当前用于任务附件）；
+    // 留空时附件能力降级为不可用，不影响头像与任务图片上传/清理
+    S3_PRIVATE_BUCKET: optionalString(),
     // AI 与知识库：Google AI Key 留空时 AI 功能不可用，但不阻断应用启动
     GOOGLE_GENERATIVE_AI_API_KEY: optionalString(),
     // Google AI 出站代理：配置后模型请求经该 HTTP(S) 代理转发，留空时直连

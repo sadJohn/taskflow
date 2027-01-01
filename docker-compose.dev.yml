@@ -69,6 +69,8 @@ services:
         mc mb --ignore-existing local/taskflow-media
         mc anonymous set download local/taskflow-media
         mc cors set local/taskflow-media /tmp/cors.json
+        mc mb --ignore-existing local/taskflow-private
+        mc cors set local/taskflow-private /tmp/cors.json
     volumes:
       - ./docker/minio/cors.json:/tmp/cors.json:ro
 

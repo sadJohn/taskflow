@@ -35,6 +35,7 @@ cp .env.production.example .env.production
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`                                                                                       | 否   | GitHub OAuth，可选                                                           |
 | `VITE_GITHUB_AUTH_ENABLED`                                                                                                        | 否   | 前端是否展示 GitHub 登录入口，默认 `false`                                   |
 | `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_FORCE_PATH_STYLE` / `S3_PUBLIC_URL` | 否   | 对象存储（头像上传等）；未配置完整时存储能力降级但应用可正常启动             |
+| `S3_PRIVATE_BUCKET`                                                                                                           | 否   | 私有桶（不开启公共读，仅短时预签名上传/下载，当前用于任务附件）；留空时附件上传/下载降级为不可用，不影响头像与任务图片 |
 | `GOOGLE_GENERATIVE_AI_API_KEY`                                                                                                    | 否   | Google AI Studio API Key；留空时 AI 功能不可用但应用可正常启动               |
 | `AI_MODEL`                                                                                                                        | 否   | 对话模型，默认 `gemini-3.6-flash`                                            |
 | `AI_EMBEDDING_MODEL`                                                                                                              | 否   | 知识库向量模型，默认 `gemini-embedding-2`                                    |

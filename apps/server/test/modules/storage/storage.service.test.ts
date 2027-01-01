@@ -1,5 +1,6 @@
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -25,6 +26,7 @@ const fullConfig = {
   S3_SECRET_ACCESS_KEY: 'minioadmin',
   S3_FORCE_PATH_STYLE: true,
   S3_PUBLIC_URL: 'http://localhost:9000/taskflow-media',
+  S3_PRIVATE_BUCKET: 'taskflow-private',
 }
 
 function createService(config: Record<string, unknown> = fullConfig): StorageService {
@@ -247,5 +249,131 @@ describe('StorageService', () => {
 
     sendSpy.mockRejectedValueOnce(new Error('s3 down'))
     await expect(service.deleteTaskImageObject('task-images/u1/a.png')).resolves.toBe(false)
+  })
+
+  it('未配置 S3_PRIVATE_BUCKET 时附件能力不可用，且不影响图片能力', async () => {
+    const service = createService({ ...fullConfig, S3_PRIVATE_BUCKET: undefined })
+    expect(service.isAttachmentsEnabled()).toBe(false)
+    expect(service.isEnabled()).toBe(true)
+    await expect(
+      service.createTaskAttachmentUploadUrl('t1', 'u1', 'application/pdf'),
+    ).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' })
+  })
+
+  it('createTaskAttachmentUploadUrl 在私有桶生成预签名上传地址', async () => {
+    const service = createService()
+    getSignedUrlMock.mockResolvedValueOnce('https://upload.test/attachment')
+    await expect(
+      service.createTaskAttachmentUploadUrl('t1', 'u1', 'application/pdf'),
+    ).resolves.toMatchObject({
+      uploadUrl: 'https://upload.test/attachment',
+      expiresIn: 300,
+      objectKey: expect.stringMatching(/^task-attachments\/t1\/u1\/[A-Za-z0-9-]+\.pdf$/),
+    })
+    const [, command, options] = getSignedUrlMock.mock.calls[0] as [
+      S3Client,
+      PutObjectCommand,
+      { expiresIn: number },
+    ]
+    expect(command.input).toMatchObject({
+      Bucket: 'taskflow-private',
+      ContentType: 'application/pdf',
+    })
+    expect(options).toEqual({ expiresIn: 300 })
+  })
+
+  it('verifyTaskAttachmentObject 拒绝伪造 key 且不发起 HeadObject', async () => {
+    const service = createService()
+    await expect(
+      service.verifyTaskAttachmentObject('t1', 'u1', 'task-attachments/t1/u2/a.pdf'),
+    ).rejects.toMatchObject({ code: 'INVALID_TASK_ATTACHMENT_KEY' })
+    expect(sendSpy).not.toHaveBeenCalled()
+  })
+
+  it('verifyTaskAttachmentObject 校验私有桶对象并返回规范元数据', async () => {
+    const service = createService()
+    sendSpy.mockResolvedValueOnce({ ContentType: 'application/pdf', ContentLength: 1024 } as never)
+    await expect(
+      service.verifyTaskAttachmentObject('t1', 'u1', 'task-attachments/t1/u1/a.pdf'),
+    ).resolves.toEqual({ contentType: 'application/pdf', sizeBytes: 1024 })
+    expect(sendSpy.mock.calls[0]?.[0]).toBeInstanceOf(HeadObjectCommand)
+    const headCommand = sendSpy.mock.calls[0]?.[0]
+    if (!(headCommand instanceof HeadObjectCommand)) {
+      throw new Error('expected HeadObjectCommand')
+    }
+    expect(headCommand.input).toMatchObject({
+      Bucket: 'taskflow-private',
+      Key: 'task-attachments/t1/u1/a.pdf',
+    })
+
+    sendSpy.mockRejectedValueOnce(
+      Object.assign(new Error('NotFound'), {
+        name: 'NotFound',
+        $metadata: { httpStatusCode: 404 },
+      }),
+    )
+    await expect(
+      service.verifyTaskAttachmentObject('t1', 'u1', 'task-attachments/t1/u1/a.pdf'),
+    ).rejects.toMatchObject({ code: 'TASK_ATTACHMENT_NOT_FOUND' })
+
+    sendSpy.mockResolvedValueOnce({ ContentType: 'image/png', ContentLength: 1024 } as never)
+    await expect(
+      service.verifyTaskAttachmentObject('t1', 'u1', 'task-attachments/t1/u1/a.pdf'),
+    ).rejects.toMatchObject({ code: 'INVALID_TASK_ATTACHMENT_TYPE' })
+  })
+
+  it('createTaskAttachmentDownloadUrl 签发带 attachment 头的短时 GET 地址', async () => {
+    const service = createService()
+    getSignedUrlMock.mockResolvedValueOnce('https://download.test/attachment')
+    await expect(
+      service.createTaskAttachmentDownloadUrl('task-attachments/t1/u1/a.pdf', '报告(1).pdf'),
+    ).resolves.toEqual({ url: 'https://download.test/attachment', expiresIn: 300 })
+    const [, command, options] = getSignedUrlMock.mock.calls[0] as [
+      S3Client,
+      GetObjectCommand,
+      { expiresIn: number },
+    ]
+    expect(command).toBeInstanceOf(GetObjectCommand)
+    expect(command.input).toMatchObject({
+      Bucket: 'taskflow-private',
+      Key: 'task-attachments/t1/u1/a.pdf',
+      ResponseContentDisposition: "attachment; filename*=UTF-8''%E6%8A%A5%E5%91%8A%281%29.pdf",
+    })
+    expect(options).toEqual({ expiresIn: 300 })
+  })
+
+  it('listTaskAttachmentObjects 分页列举私有桶 task-attachments 前缀', async () => {
+    const service = createService()
+    const old = new Date('2027-01-01T00:00:00.000Z')
+    sendSpy.mockResolvedValueOnce({
+      Contents: [{ Key: 'task-attachments/t1/u1/a.pdf', LastModified: old }],
+      IsTruncated: false,
+    } as never)
+    await expect(service.listTaskAttachmentObjects()).resolves.toEqual([
+      { key: 'task-attachments/t1/u1/a.pdf', lastModified: old },
+    ])
+    const command = sendSpy.mock.calls[0]?.[0] as ListObjectsV2Command
+    expect(command.input).toMatchObject({
+      Bucket: 'taskflow-private',
+      Prefix: 'task-attachments/',
+    })
+  })
+
+  it('deleteTaskAttachmentObject 成功返回 true，S3 报错 warn 并返回 false', async () => {
+    const service = createService()
+    await expect(service.deleteTaskAttachmentObject('task-attachments/t1/u1/a.pdf')).resolves.toBe(
+      true,
+    )
+    const deleteCommand = sendSpy.mock.calls[0]?.[0]
+    if (!(deleteCommand instanceof DeleteObjectCommand)) {
+      throw new Error('expected DeleteObjectCommand')
+    }
+    expect(deleteCommand.input).toMatchObject({
+      Bucket: 'taskflow-private',
+    })
+    sendSpy.mockRejectedValueOnce(new Error('s3 down'))
+    await expect(service.deleteTaskAttachmentObject('task-attachments/t1/u1/a.pdf')).resolves.toBe(
+      false,
+    )
   })
 })

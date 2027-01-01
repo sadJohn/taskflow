@@ -202,14 +202,15 @@ cd /opt/taskflow
    - 方式 A（无域名体验用）：**Public Development URL → Enable** → 按提示输入 `allow` 确认，记下形如 `https://pub-xxxxxxxxxxxx.r2.dev` 的地址。
    - 方式 B（有域名时更佳）：在同一 Settings 页的 **Custom Domains** 中绑定自定义域名，记下如 `https://media.example.com`。
    - 注意：`r2.dev` 有速率限制，仅适合体验/测试。
-4. 记下 **Account ID**：Cloudflare 控制台 URL `dash.cloudflare.com/<ACCOUNT_ID>/...` 中的那串字符，或 R2 概览页右侧。
+4. 再 **Create bucket** 一个私有桶 `taskflow-private`，保持默认**私有**：**不要**开启 Public Development URL，也不要绑定自定义域名。任务附件等私有对象只由后端鉴权后签发 5 分钟预签名 GET 下载，不需要公网访问。
+5. 记下 **Account ID**：Cloudflare 控制台 URL `dash.cloudflare.com/<ACCOUNT_ID>/...` 中的那串字符，或 R2 概览页右侧。
 
 ### 5.2 创建 S3 API 凭证
 
 R2 → **Overview → API Tokens → Create Account API token**（或 Manage API Tokens）：
 
 - Permissions：**Object Read & Write**
-- Specify bucket：仅 `taskflow-media`
+- Specify bucket：同时勾选 `taskflow-media` 与 `taskflow-private` 两个桶（若当前控制台仅允许单桶，可创建 Account 级 API Token 并授予两桶 Object Read & Write）
 - TTL：Forever
 - 创建后立即复制并妥善保存 **Access Key ID** 与 **Secret Access Key**（Secret 只显示一次）。
 
@@ -230,6 +231,8 @@ R2 → **Overview → API Tokens → Create Account API token**（或 Manage API
 ```
 
 `AllowedOrigins` 必须与 `.env.production` 中的 `PUBLIC_ORIGIN` 完全一致（含协议、端口，末尾不带斜杠），否则浏览器上传会报 CORS 错误。
+
+私有桶 `taskflow-private` 同样需要配置浏览器直传的 CORS Policy（内容与上面一致，`AllowedMethods` 保留 `GET`、`HEAD`、`PUT`），否则详情页上传附件会被浏览器拦截；私有桶不需要也不应开启 Public Development URL。
 
 ---
 
@@ -272,6 +275,8 @@ S3_ACCESS_KEY_ID=<R2 Access Key ID>
 S3_SECRET_ACCESS_KEY=<R2 Secret Access Key>
 S3_FORCE_PATH_STYLE=true
 S3_PUBLIC_URL=https://pub-xxxxxxxxxxxx.r2.dev
+# 附件私有桶（保持默认私有，不开启 Public Development URL）
+S3_PRIVATE_BUCKET=taskflow-private
 
 # AI 助手与知识库（Key 留空时 AI 功能不可用但应用可启动）
 GOOGLE_GENERATIVE_AI_API_KEY=
@@ -288,6 +293,7 @@ ADMIN_EMAILS=
 - R2 的 `S3_ENDPOINT` 中的 `<ACCOUNT_ID>` 是账号 ID，不是桶名。
 - `S3_PUBLIC_URL` 不带末尾斜杠（代码里已做容错，但建议规范填写）。
 - 六项 S3 变量（endpoint / bucket / access key / secret / public url）缺一不可，否则头像上传能力降级为不可用。
+- `S3_PRIVATE_BUCKET` 为私有桶（默认私有、不开启 Public Development URL，当前用于任务附件，如 `taskflow-private`）；留空时附件上传/下载降级为不可用，但不影响头像与任务描述图片。附件下载由后端鉴权后签发短时预签名 GET，无需公网访问。
 - `GOOGLE_GENERATIVE_AI_API_KEY` 留空时 AI 功能不可用但应用正常启动；`ADMIN_EMAILS` 为空时无管理员。数据库镜像为 `pgvector/pgvector:pg19`，首次启动 `migrate` 会自动启用 `vector` 扩展，无需手工操作。
 
 ---
