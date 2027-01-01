@@ -10,6 +10,7 @@ const uploadMutateAsyncMock = vi.hoisted(() => vi.fn())
 const deleteMutateAsyncMock = vi.hoisted(() => vi.fn())
 const downloadUrlMock = vi.hoisted(() => vi.fn())
 const toastErrorMock = vi.hoisted(() => vi.fn())
+const toastSuccessMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/features/tasks/task-attachment-hooks', () => ({
   useTaskAttachments: listMock,
@@ -27,7 +28,7 @@ vi.mock('@/features/tasks/task-attachment-api', () => ({
 }))
 vi.mock('@/lib/utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/utils')>()
-  return { ...actual, toastError: toastErrorMock }
+  return { ...actual, toastError: toastErrorMock, toastSuccess: toastSuccessMock }
 })
 
 let container: HTMLDivElement
@@ -79,6 +80,7 @@ beforeEach(async () => {
   deleteMutateAsyncMock.mockReset().mockResolvedValue(undefined)
   downloadUrlMock.mockReset()
   toastErrorMock.mockReset()
+  toastSuccessMock.mockReset()
   mockList()
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -134,8 +136,16 @@ describe('TaskAttachmentsSection', () => {
     expect(upload?.disabled).toBe(true)
   })
 
-  it('点击下载获取短时链接并打开', async () => {
+  it('点击下载获取短时链接并用隐藏链接下载，不打开新标签页', async () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    let clickedHref = ''
+    let clickedConnected = true
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clickedHref = this.getAttribute('href') ?? ''
+      clickedConnected = this.isConnected
+    })
     downloadUrlMock.mockResolvedValue({ url: 'https://download.test/a1', expiresIn: 300 })
     await render()
     const download = [...container.querySelectorAll('button')].find((b) =>
@@ -146,11 +156,52 @@ describe('TaskAttachmentsSection', () => {
     })
     await act(async () => {})
     expect(downloadUrlMock).toHaveBeenCalledWith('t1', 'a1')
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://download.test/a1',
-      '_blank',
-      'noopener,noreferrer',
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+    expect(clickedHref).toBe('https://download.test/a1')
+    expect(clickedConnected).toBe(true)
+    expect(openSpy).not.toHaveBeenCalled()
+  })
+
+  it('点击删除先弹出确认框，确认后才调用删除', async () => {
+    await render()
+    const deleteButton = [...container.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('删除'),
     )
+    await act(async () => {
+      deleteButton?.click()
+    })
+    expect(deleteMutateAsyncMock).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('确定要删除“需求文档.pdf”吗？此操作无法撤销。')
+
+    const confirmButton = [...document.body.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('确认删除'),
+    )
+    expect(confirmButton).toBeDefined()
+    await act(async () => {
+      confirmButton?.click()
+    })
+    expect(deleteMutateAsyncMock).toHaveBeenCalledWith('a1')
+    expect(toastSuccessMock).toHaveBeenCalledWith('tasks.attachments.deleteSuccess')
+  })
+
+  it('删除失败时 toast 错误并保留确认框', async () => {
+    deleteMutateAsyncMock.mockRejectedValue(new Error('network'))
+    await render()
+    const deleteButton = [...container.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('删除'),
+    )
+    await act(async () => {
+      deleteButton?.click()
+    })
+    const confirmButton = [...document.body.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('确认删除'),
+    )
+    await act(async () => {
+      confirmButton?.click()
+    })
+    expect(toastErrorMock).toHaveBeenCalledTimes(1)
+    expect(toastSuccessMock).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('确定要删除“需求文档.pdf”吗？此操作无法撤销。')
   })
 
   it('上传失败后恢复可上传状态并 toast 错误', async () => {

@@ -281,7 +281,11 @@
       "loadError": "Failed to load attachments",
       "downloadFailed": "Failed to get the download link, please try again",
       "uploadFailed": "Attachment upload failed, please try again",
-      "deleteFailed": "Failed to delete the attachment, please try again"
+      "deleteFailed": "Failed to delete the attachment, please try again",
+      "deleteTitle": "Delete attachment",
+      "deleteDescription": "Are you sure you want to delete \"{{name}}\"? This cannot be undone.",
+      "deleteConfirm": "Delete",
+      "deleteSuccess": "Attachment deleted"
     }
   },
   "task": {
