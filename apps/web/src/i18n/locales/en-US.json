@@ -466,6 +466,9 @@
     "projectTitle": "Project activity",
     "empty": "No activity yet",
     "loadError": "Failed to load activity",
+    "loadMore": "Load more",
+    "loadingMore": "Loading...",
+    "loadMoreError": "Failed to load more, please retry",
     "fieldsChanged": "Changed fields: {{fields}}",
     "type": {
       "task_created": "created task \"{{title}}\"",

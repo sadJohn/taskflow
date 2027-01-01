@@ -6,6 +6,7 @@ import {
   type ActivityDto,
   type ActivityListQuery,
   type CreateTaskInput,
+  type CursorPaginated,
   canTransitionTaskStatus,
   countMarkdownImages,
   type DeepReadonly,
@@ -19,8 +20,8 @@ import {
   type UpdateTaskInput,
 } from '@repo/shared'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
-import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
+import { listActivityPage } from '../activities/activity-pagination.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
@@ -341,12 +342,11 @@ export class TaskService {
     userId: string,
     taskId: string,
     query: ActivityListQuery,
-  ): Promise<Paginated<ActivityDto>> {
+  ): Promise<CursorPaginated<ActivityDto>> {
     const row = await this.repository.findAccessibleById(taskId, userId)
     if (!row) {
       throw this.taskNotFound()
     }
-    const { items, total } = await this.activityRepository.listByTask(taskId, query)
-    return paginate(items.map(toActivityDto), total, query)
+    return listActivityPage(this.activityRepository, { taskId }, query)
   }
 }

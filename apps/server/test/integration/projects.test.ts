@@ -563,7 +563,8 @@ describe('ProjectService 项目活动流集成', () => {
     const comment = await commentService.create('u1', task.id, { content: '评论' })
 
     const result = await service.listActivities('u2', 'p1', activityListQuerySchema.parse({}))
-    expect(result.total).toBe(3)
+    expect(result.items).toHaveLength(3)
+    expect(result.nextCursor).toBeNull()
     expect(result.items.map((item) => item.type).sort()).toEqual([
       'comment_created',
       'task_created',

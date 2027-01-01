@@ -6,6 +6,7 @@ import {
   activityListQuerySchema,
   addProjectMemberSchema,
   type CreateProjectInput,
+  type CursorPaginated,
   createProjectSchema,
   idempotencyKeySchema,
   type Paginated,
@@ -59,7 +60,7 @@ export class ProjectController {
     @CurrentUser() user: SessionUser,
     @Param('id') id: string,
     @ZodQuery(activityListQuerySchema) query: ActivityListQuery,
-  ): Promise<Paginated<ActivityDto>> {
+  ): Promise<CursorPaginated<ActivityDto>> {
     return this.projectService.listActivities(user.id, id, query)
   }
 

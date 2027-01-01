@@ -899,9 +899,7 @@ describe('TaskService.listActivities', () => {
   it('不可访问任务返回 404 且不查询活动', async () => {
     findAccessibleByIdMock.mockResolvedValue(null)
 
-    await expect(
-      service.listActivities('u2', 't1', { page: 1, pageSize: 20 }),
-    ).rejects.toMatchObject({
+    await expect(service.listActivities('u2', 't1', { pageSize: 20 })).rejects.toMatchObject({
       code: ErrorCode.NotFound,
       messageKey: MessageKey.TaskNotFound,
       status: HttpStatus.NOT_FOUND,
@@ -925,13 +923,13 @@ describe('TaskService.listActivities', () => {
       },
       createdAt: new Date('2026-12-19T12:00:00.000Z'),
     }
-    listByTaskMock.mockResolvedValue({ items: [activityRow], total: 1 })
-    const query = { page: 1, pageSize: 20 }
+    listByTaskMock.mockResolvedValue({ items: [activityRow], hasMore: false })
+    const query = { pageSize: 20 }
 
     const result = await service.listActivities('u1', 't1', query)
 
     expect(findAccessibleByIdMock).toHaveBeenCalledWith('t1', 'u1')
-    expect(listByTaskMock).toHaveBeenCalledWith('t1', query)
+    expect(listByTaskMock).toHaveBeenCalledWith('t1', { cursor: null, limit: 20 })
     expect(result).toEqual({
       items: [
         {
@@ -945,10 +943,37 @@ describe('TaskService.listActivities', () => {
           createdAt: '2026-12-19T12:00:00.000Z',
         },
       ],
-      total: 1,
-      page: 1,
-      pageSize: 20,
+      nextCursor: null,
     })
+  })
+
+  it('还有下一页时按最后一条活动生成游标，并透传解码后的游标', async () => {
+    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1' })
+    const activityRow: ActivityWithActorRow = {
+      id: 'a1',
+      projectId: 'p1',
+      taskId: 't1',
+      actorId: 'u1',
+      actorName: 'User 1',
+      type: 'task_created',
+      data: { taskId: 't1', title: '任务' },
+      createdAt: new Date('2026-12-19T12:00:00.000Z'),
+    }
+    listByTaskMock.mockResolvedValue({ items: [activityRow], hasMore: true })
+
+    const first = await service.listActivities('u1', 't1', { pageSize: 1 })
+    expect(first.nextCursor).toEqual(expect.any(String))
+
+    listByTaskMock.mockResolvedValue({ items: [activityRow], hasMore: false })
+    const second = await service.listActivities('u1', 't1', {
+      pageSize: 1,
+      cursor: first.nextCursor ?? undefined,
+    })
+    expect(listByTaskMock).toHaveBeenLastCalledWith('t1', {
+      cursor: { createdAt: new Date('2026-12-19T12:00:00.000Z'), id: 'a1' },
+      limit: 1,
+    })
+    expect(second.nextCursor).toBeNull()
   })
 })
 

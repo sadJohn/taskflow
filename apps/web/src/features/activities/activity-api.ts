@@ -1,9 +1,11 @@
-import type { ActivityDto, ActivityListQuery, Paginated } from '@repo/shared'
+import type { ActivityDto, ActivityListQuery, CursorPaginated } from '@repo/shared'
 import { request } from '@/lib/api-client'
 
 export function toActivityListSearchParams(query: ActivityListQuery): URLSearchParams {
   const params = new URLSearchParams()
-  params.set('page', String(query.page))
+  if (query.cursor) {
+    params.set('cursor', query.cursor)
+  }
   params.set('pageSize', String(query.pageSize))
   return params
 }
@@ -11,8 +13,8 @@ export function toActivityListSearchParams(query: ActivityListQuery): URLSearchP
 export function listTaskActivities(
   taskId: string,
   query: ActivityListQuery,
-): Promise<Paginated<ActivityDto>> {
-  return request<Paginated<ActivityDto>>(`tasks/${encodeURIComponent(taskId)}/activities`, {
+): Promise<CursorPaginated<ActivityDto>> {
+  return request<CursorPaginated<ActivityDto>>(`tasks/${encodeURIComponent(taskId)}/activities`, {
     searchParams: toActivityListSearchParams(query),
   })
 }
@@ -20,8 +22,11 @@ export function listTaskActivities(
 export function listProjectActivities(
   projectId: string,
   query: ActivityListQuery,
-): Promise<Paginated<ActivityDto>> {
-  return request<Paginated<ActivityDto>>(`projects/${encodeURIComponent(projectId)}/activities`, {
-    searchParams: toActivityListSearchParams(query),
-  })
+): Promise<CursorPaginated<ActivityDto>> {
+  return request<CursorPaginated<ActivityDto>>(
+    `projects/${encodeURIComponent(projectId)}/activities`,
+    {
+      searchParams: toActivityListSearchParams(query),
+    },
+  )
 }

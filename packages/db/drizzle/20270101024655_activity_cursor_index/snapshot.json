@@ -1,0 +1,183 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e2e56c68-a708-4c13-a62d-df584c319781",
+  "prevIds": [
+    "8d9de3d4-6530-482e-91c3-f811d2bc9a4c"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "activity",
+        "activity_project_id_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.activity_project_id_created_at_idx",
+        "n|idx|public.activity_project_id_created_at_idx",
+        "e|idx|public.activity_project_id_created_at_idx",
+        "n|rel|public.activity_project_id_created_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.activity",
+        "n|sch|public",
+        "e|col|public.activity.project_id",
+        "e|col|public.activity.created_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "activity",
+        "activity_task_id_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.activity_task_id_created_at_idx",
+        "n|idx|public.activity_task_id_created_at_idx",
+        "e|idx|public.activity_task_id_created_at_idx",
+        "n|rel|public.activity_task_id_created_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.activity",
+        "n|sch|public",
+        "e|col|public.activity.task_id",
+        "e|col|public.activity.created_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "activity",
+        "activity_project_id_created_at_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.activity_project_id_created_at_id_idx",
+        "n|idx|public.activity_project_id_created_at_id_idx",
+        "e|idx|public.activity_project_id_created_at_id_idx",
+        "n|rel|public.activity_project_id_created_at_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.activity",
+        "n|sch|public",
+        "n|col|public.activity.project_id",
+        "n|col|public.activity.created_at",
+        "n|col|public.activity.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "activity",
+        "activity_task_id_created_at_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.activity_task_id_created_at_id_idx",
+        "n|idx|public.activity_task_id_created_at_id_idx",
+        "e|idx|public.activity_task_id_created_at_id_idx",
+        "n|rel|public.activity_task_id_created_at_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.activity",
+        "n|sch|public",
+        "n|col|public.activity.task_id",
+        "n|col|public.activity.created_at",
+        "n|col|public.activity.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity",
+        "name": "activity_project_id_created_at_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity",
+        "name": "activity_task_id_created_at_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "task_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"activity_project_id_created_at_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"activity_task_id_created_at_idx\"]"
+    }
+  ]
+}

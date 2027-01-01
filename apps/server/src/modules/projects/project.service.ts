@@ -5,6 +5,7 @@ import {
   type ActivityListQuery,
   type AddProjectMemberInput,
   type CreateProjectInput,
+  type CursorPaginated,
   ErrorCode,
   MessageKey,
   type Paginated,
@@ -16,8 +17,8 @@ import {
   type UpdateProjectInput,
 } from '@repo/shared'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
-import { toActivityDto } from '../activities/activity.mapper.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
+import { listActivityPage } from '../activities/activity-pagination.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
@@ -254,9 +255,8 @@ export class ProjectService {
     userId: string,
     projectId: string,
     query: ActivityListQuery,
-  ): Promise<Paginated<ActivityDto>> {
+  ): Promise<CursorPaginated<ActivityDto>> {
     await this.assertMember(projectId, userId)
-    const { items, total } = await this.activityRepository.listByProject(projectId, query)
-    return paginate(items.map(toActivityDto), total, query)
+    return listActivityPage(this.activityRepository, { projectId }, query)
   }
 }

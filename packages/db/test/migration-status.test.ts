@@ -44,6 +44,8 @@ describe('getMigrationStatus', () => {
       '20261228043341_ai_assistant',
       '20261229015223_notification_cursor_index',
       '20261229081912_task_search_trgm',
+      '20270101020128_clammy_silver_sable',
+      '20270101024655_activity_cursor_index',
     ]
     expect(status.local.map((item) => item.name)).toEqual(migrationNames)
     expect(status.applied.map((item) => item.name)).toEqual(migrationNames)

@@ -1,16 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { type Database, type DbExecutor, schema } from '@repo/db'
-import {
-  type ActivityData,
-  type ActivityType,
-  type PaginationQuery,
-  toOffsetPagination,
-} from '@repo/shared'
-import { desc, eq, type SQL, sql } from 'drizzle-orm'
+import { type ActivityData, type ActivityType } from '@repo/shared'
+import { and, desc, eq, lt, or, type SQL } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export type ActivityRow = typeof schema.activity.$inferSelect
 export type ActivityWithActorRow = ActivityRow & { actorName: string }
+
+export interface ActivityCursor {
+  createdAt: Date
+  id: string
+}
+
+export interface ListActivitiesOptions {
+  cursor: ActivityCursor | null
+  limit: number
+}
 
 export interface CreateActivityRecord {
   projectId: string | null
@@ -47,38 +52,41 @@ export class ActivityRepository {
 
   private async list(
     where: SQL,
-    query: PaginationQuery,
-  ): Promise<{ items: ActivityWithActorRow[]; total: number }> {
-    const [totalRow] = await this.db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(schema.activity)
-      .where(where)
-    const total = Number(totalRow?.total ?? 0)
-
-    const { limit, offset } = toOffsetPagination(query)
-    const items = await this.db
+    options: ListActivitiesOptions,
+  ): Promise<{ items: ActivityWithActorRow[]; hasMore: boolean }> {
+    // keyset 分页：严格小于游标 (created_at, id)，避免新活动插入头部导致已加载页错位
+    const cursorCondition = options.cursor
+      ? or(
+          lt(schema.activity.createdAt, options.cursor.createdAt),
+          and(
+            eq(schema.activity.createdAt, options.cursor.createdAt),
+            lt(schema.activity.id, options.cursor.id),
+          ),
+        )
+      : undefined
+    const rows = await this.db
       .select(ACTIVITY_SELECTION)
       .from(schema.activity)
       .innerJoin(schema.user, eq(schema.user.id, schema.activity.actorId))
-      .where(where)
+      .where(and(where, cursorCondition))
       .orderBy(desc(schema.activity.createdAt), desc(schema.activity.id))
-      .limit(limit)
-      .offset(offset)
-
-    return { items, total }
+      // 多取一条用于判断是否还有下一页，避免额外的 count 查询
+      .limit(options.limit + 1)
+    const hasMore = rows.length > options.limit
+    return { items: hasMore ? rows.slice(0, options.limit) : rows, hasMore }
   }
 
   async listByTask(
     taskId: string,
-    query: PaginationQuery,
-  ): Promise<{ items: ActivityWithActorRow[]; total: number }> {
-    return this.list(eq(schema.activity.taskId, taskId), query)
+    options: ListActivitiesOptions,
+  ): Promise<{ items: ActivityWithActorRow[]; hasMore: boolean }> {
+    return this.list(eq(schema.activity.taskId, taskId), options)
   }
 
   async listByProject(
     projectId: string,
-    query: PaginationQuery,
-  ): Promise<{ items: ActivityWithActorRow[]; total: number }> {
-    return this.list(eq(schema.activity.projectId, projectId), query)
+    options: ListActivitiesOptions,
+  ): Promise<{ items: ActivityWithActorRow[]; hasMore: boolean }> {
+    return this.list(eq(schema.activity.projectId, projectId), options)
   }
 }

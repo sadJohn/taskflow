@@ -466,6 +466,9 @@
     "projectTitle": "项目动态",
     "empty": "暂无活动记录",
     "loadError": "加载活动记录失败",
+    "loadMore": "加载更多",
+    "loadingMore": "加载中...",
+    "loadMoreError": "加载更多失败，请重试",
     "fieldsChanged": "变更字段：{{fields}}",
     "type": {
       "task_created": "创建了任务“{{title}}”",

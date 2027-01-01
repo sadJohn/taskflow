@@ -939,7 +939,7 @@ describe('ProjectService 项目活动流集成', () => {
     expect(deleted?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
   })
 
-  it('项目活动按 createdAt desc, id desc 分页', async () => {
+  it('项目活动按 createdAt desc, id desc 游标分页', async () => {
     const base = (minutes: number) => new Date(Date.UTC(2026, 11, 19, 10, minutes))
     await db.insert(schema.activity).values([
       {
@@ -971,20 +971,31 @@ describe('ProjectService 项目活动流集成', () => {
     const firstPage = await projectService.listActivities(
       'u1',
       'p1',
-      activityListQuerySchema.parse({ page: '1', pageSize: '2' }),
+      activityListQuerySchema.parse({ pageSize: '2' }),
     )
     expect(firstPage.items.map((item) => item.id)).toEqual(['a-b', 'a-a'])
-    expect(firstPage.total).toBe(3)
-    expect(firstPage.page).toBe(1)
-    expect(firstPage.pageSize).toBe(2)
+    expect(firstPage.nextCursor).not.toBeNull()
+
+    // 翻页间隙头部插入新活动：游标锚定在上一页末尾，下一页不应重复已读数据
+    await db.insert(schema.activity).values({
+      id: 'a-d',
+      projectId: 'p1',
+      actorId: 'u1',
+      type: 'task_deleted',
+      data: { taskId: 'td', title: 'D' },
+      createdAt: base(3),
+    })
 
     const secondPage = await projectService.listActivities(
       'u1',
       'p1',
-      activityListQuerySchema.parse({ page: '2', pageSize: '2' }),
+      activityListQuerySchema.parse({
+        pageSize: '2',
+        cursor: firstPage.nextCursor ?? undefined,
+      }),
     )
     expect(secondPage.items.map((item) => item.id)).toEqual(['a-c'])
-    expect(secondPage.total).toBe(3)
+    expect(secondPage.nextCursor).toBeNull()
   })
 })
 
@@ -1027,7 +1038,7 @@ describe('任务评论与可见性集成', () => {
       personal.id,
       activityListQuerySchema.parse({}),
     )
-    expect(activities.total).toBe(2)
+    expect(activities.items).toHaveLength(2)
     expect(activities.items.map((item) => item.type).sort()).toEqual([
       'comment_created',
       'task_created',

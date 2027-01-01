@@ -118,6 +118,7 @@ describe('PostgreSQL 基础能力', () => {
       'project_member',
       'session',
       'task',
+      'task_attachment',
       'user',
       'verification',
     ])
@@ -137,7 +138,9 @@ describe('PostgreSQL 基础能力', () => {
     expect(migrationNames).toContain('20261228043341_ai_assistant')
     expect(migrationNames).toContain('20261229015223_notification_cursor_index')
     expect(migrationNames).toContain('20261229081912_task_search_trgm')
-    expect(migrationNames).toHaveLength(14)
+    expect(migrationNames).toContain('20270101020128_clammy_silver_sable')
+    expect(migrationNames).toContain('20270101024655_activity_cursor_index')
+    expect(migrationNames).toHaveLength(16)
   })
 
   it('重复执行迁移幂等且保留已有数据', async () => {

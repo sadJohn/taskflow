@@ -25,7 +25,16 @@ export const activity = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index('activity_project_id_created_at_idx').on(table.projectId, table.createdAt),
-    index('activity_task_id_created_at_idx').on(table.taskId, table.createdAt),
+    // 游标分页按 (created_at, id) 倒序 keyset 扫描，索引列顺序与排序方向保持一致
+    index('activity_project_id_created_at_id_idx').on(
+      table.projectId,
+      table.createdAt.desc(),
+      table.id.desc(),
+    ),
+    index('activity_task_id_created_at_id_idx').on(
+      table.taskId,
+      table.createdAt.desc(),
+      table.id.desc(),
+    ),
   ],
 )

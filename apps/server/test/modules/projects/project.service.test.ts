@@ -682,9 +682,7 @@ describe('ProjectService.listActivities', () => {
   it('非成员查询项目活动抛出 404 且不查询活动', async () => {
     findRoleMock.mockResolvedValue(null)
 
-    await expect(
-      service.listActivities('u2', 'p1', { page: 1, pageSize: 20 }),
-    ).rejects.toMatchObject({
+    await expect(service.listActivities('u2', 'p1', { pageSize: 20 })).rejects.toMatchObject({
       code: ErrorCode.NotFound,
       messageKey: MessageKey.ProjectNotFound,
       status: HttpStatus.NOT_FOUND,
@@ -704,13 +702,13 @@ describe('ProjectService.listActivities', () => {
       data: { taskId: 't1', title: '任务', commentId: 'c1' },
       createdAt: new Date('2026-12-19T12:00:00.000Z'),
     }
-    listActivitiesByProjectMock.mockResolvedValue({ items: [activityRow], total: 1 })
-    const query = { page: 1, pageSize: 20 }
+    listActivitiesByProjectMock.mockResolvedValue({ items: [activityRow], hasMore: false })
+    const query = { pageSize: 20 }
 
     const result = await service.listActivities('u1', 'p1', query)
 
     expect(findRoleMock).toHaveBeenCalledWith('p1', 'u1', undefined)
-    expect(listActivitiesByProjectMock).toHaveBeenCalledWith('p1', query)
+    expect(listActivitiesByProjectMock).toHaveBeenCalledWith('p1', { cursor: null, limit: 20 })
     expect(result).toEqual({
       items: [
         {
@@ -724,9 +722,7 @@ describe('ProjectService.listActivities', () => {
           createdAt: '2026-12-19T12:00:00.000Z',
         },
       ],
-      total: 1,
-      page: 1,
-      pageSize: 20,
+      nextCursor: null,
     })
   })
 })
