@@ -216,7 +216,7 @@
       "unassigned": "Unassigned",
       "dueAt": "Due date",
       "titlePlaceholder": "Enter task title",
-      "descriptionPlaceholder": "Enter task description (optional), Markdown supported",
+      "descriptionPlaceholder": "Enter task description (optional), Markdown supported; paste images directly",
       "descriptionEdit": "Edit",
       "descriptionPreview": "Preview",
       "descriptionPreviewEmpty": "Nothing to preview",

@@ -206,25 +206,40 @@ export function TaskDescriptionField({
         hidden={mode !== 'edit'}
         className="grid gap-2"
       >
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isUploading || limitReached}
-            title={limitReached ? t('tasks.form.imageLimitReached') : undefined}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {isUploading ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <ImagePlus className="size-4" />
-            )}
-            {t(isUploading ? 'tasks.form.uploadingImage' : 'tasks.form.insertImage')}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            {imageCount}/{TASK_IMAGE_MAX_COUNT}
-          </span>
+        <div className="relative">
+          <Textarea
+            ref={assignTextareaRef}
+            id={id}
+            name={name}
+            value={value}
+            disabled={isUploading}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onBlur}
+            onPaste={handlePaste}
+            rows={8}
+            className={cn('min-h-48 resize-y pb-11', !unlimitedHeight && 'max-h-[55vh]')}
+            placeholder={t('tasks.form.descriptionPlaceholder')}
+          />
+          <div className="absolute right-2 bottom-2 flex items-center gap-2">
+            <span className="rounded bg-background/80 px-1 text-xs text-muted-foreground">
+              {imageCount}/{TASK_IMAGE_MAX_COUNT}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isUploading || limitReached}
+              title={limitReached ? t('tasks.form.imageLimitReached') : undefined}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {isUploading ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <ImagePlus className="size-4" />
+              )}
+              {t(isUploading ? 'tasks.form.uploadingImage' : 'tasks.form.insertImage')}
+            </Button>
+          </div>
           <input
             ref={fileInputRef}
             type="file"
@@ -234,19 +249,6 @@ export function TaskDescriptionField({
             onChange={handleFileChange}
           />
         </div>
-        <Textarea
-          ref={assignTextareaRef}
-          id={id}
-          name={name}
-          value={value}
-          disabled={isUploading}
-          onChange={(event) => onChange(event.target.value)}
-          onBlur={onBlur}
-          onPaste={handlePaste}
-          rows={8}
-          className={cn('min-h-48 resize-y', !unlimitedHeight && 'max-h-[55vh]')}
-          placeholder={t('tasks.form.descriptionPlaceholder')}
-        />
       </div>
 
       {mode === 'preview' ? (

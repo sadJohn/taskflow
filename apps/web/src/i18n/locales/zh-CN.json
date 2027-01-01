@@ -216,7 +216,7 @@
       "unassigned": "未分配",
       "dueAt": "截止时间",
       "titlePlaceholder": "输入任务标题",
-      "descriptionPlaceholder": "输入任务描述（可选），支持 Markdown 语法",
+      "descriptionPlaceholder": "输入任务描述（可选），支持 Markdown，可直接粘贴图片",
       "descriptionEdit": "编辑",
       "descriptionPreview": "预览",
       "descriptionPreviewEmpty": "暂无可预览的内容",
