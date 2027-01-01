@@ -18,6 +18,7 @@ import type { DatabaseTransactionService } from '../../../src/modules/database/d
 import type { IdempotencyService } from '../../../src/modules/idempotency/idempotency.service.js'
 import type { NotificationOutboxService } from '../../../src/modules/notifications/outbox/notification-outbox.service.js'
 import type { ProjectService } from '../../../src/modules/projects/project.service.js'
+import type { StorageService } from '../../../src/modules/storage/storage.service.js'
 import type {
   CreateTaskRecord,
   TaskRepository,
@@ -25,6 +26,7 @@ import type {
   UpdateTaskRecord,
 } from '../../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../../src/modules/tasks/task.service.js'
+import type { TaskAttachmentRepository } from '../../../src/modules/tasks/task-attachment.repository.js'
 
 const {
   createMock,
@@ -43,6 +45,8 @@ const {
   invalidateUsersMock,
   stageMock,
   publishMock,
+  listObjectKeysByTaskMock,
+  deleteTaskAttachmentObjectMock,
 } = vi.hoisted(() => ({
   createMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
@@ -60,6 +64,8 @@ const {
   invalidateUsersMock: vi.fn(),
   stageMock: vi.fn(),
   publishMock: vi.fn(),
+  listObjectKeysByTaskMock: vi.fn(),
+  deleteTaskAttachmentObjectMock: vi.fn(),
 }))
 const repository = {
   create: createMock,
@@ -85,6 +91,12 @@ const taskCache = {
 } as unknown as TaskCacheService
 const idempotency = {} as unknown as IdempotencyService
 const outbox = { stage: stageMock, publish: publishMock } as unknown as NotificationOutboxService
+const attachmentRepository = {
+  listObjectKeysByTask: listObjectKeysByTaskMock,
+} as unknown as TaskAttachmentRepository
+const storage = {
+  deleteTaskAttachmentObject: deleteTaskAttachmentObjectMock,
+} as unknown as StorageService
 const tx = { id: 'tx' } as unknown as DbTransaction
 const transactions = {
   run: vi.fn(async (fn: (t: DbTransaction) => Promise<unknown>) => fn(tx)),
@@ -97,6 +109,8 @@ const service = new TaskService(
   transactions,
   idempotency,
   outbox,
+  attachmentRepository,
+  storage,
 )
 
 beforeEach(() => {
@@ -108,6 +122,10 @@ beforeEach(() => {
   publishMock.mockReset()
   stageMock.mockResolvedValue('outbox-1')
   publishMock.mockResolvedValue(undefined)
+  listObjectKeysByTaskMock.mockReset()
+  listObjectKeysByTaskMock.mockResolvedValue([])
+  deleteTaskAttachmentObjectMock.mockReset()
+  deleteTaskAttachmentObjectMock.mockResolvedValue(true)
   vi.mocked(transactions.run).mockReset()
   vi.mocked(transactions.run).mockImplementation(async (fn) => fn(tx))
   readListMock.mockImplementation(async (_userId, _query, loader) => loader())
@@ -846,6 +864,29 @@ describe('TaskService.remove', () => {
       status: HttpStatus.NOT_FOUND,
     })
     expect(activityCreateMock).not.toHaveBeenCalled()
+  })
+
+  it('删除任务后按对象 key 逐一尽力删除附件对象', async () => {
+    findAccessibleByIdMock.mockResolvedValue(baseRow)
+    deleteAccessibleMock.mockResolvedValue(true)
+    listObjectKeysByTaskMock.mockResolvedValue([
+      'task-attachments/t1/u1/a.pdf',
+      'task-attachments/t1/u1/b.zip',
+    ])
+    // 第一个对象删除失败（返回 false）不影响继续清理后续对象
+    deleteTaskAttachmentObjectMock.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+
+    await expect(service.remove('u1', 't1')).resolves.toBeUndefined()
+    expect(listObjectKeysByTaskMock).toHaveBeenCalledWith('t1', tx)
+    expect(deleteTaskAttachmentObjectMock).toHaveBeenCalledTimes(2)
+    expect(deleteTaskAttachmentObjectMock).toHaveBeenNthCalledWith(
+      1,
+      'task-attachments/t1/u1/a.pdf',
+    )
+    expect(deleteTaskAttachmentObjectMock).toHaveBeenNthCalledWith(
+      2,
+      'task-attachments/t1/u1/b.zip',
+    )
   })
 })
 

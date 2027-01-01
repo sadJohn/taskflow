@@ -37,6 +37,7 @@ import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
+import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   clearRedisPrefix,
@@ -103,6 +104,8 @@ const taskService = new TaskService(
   new DatabaseTransactionService(db),
   idempotencyService,
   notificationOutboxService,
+  new TaskAttachmentRepository(db),
+  storageStub,
 )
 const commentService = new CommentService(
   taskService,

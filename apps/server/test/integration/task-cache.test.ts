@@ -30,6 +30,7 @@ import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
+import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   clearRedisPrefix,
@@ -73,6 +74,8 @@ const taskService = new TaskService(
   new DatabaseTransactionService(db),
   idempotencyService,
   outbox,
+  new TaskAttachmentRepository(db),
+  storageStub,
 )
 
 beforeAll(async () => {
@@ -307,6 +310,8 @@ describe('任务缓存写路径一致性集成', () => {
       new DatabaseTransactionService(db),
       idempotencyService,
       outbox,
+      new TaskAttachmentRepository(db),
+      storageStub,
     )
 
     const task = await disabledTaskService.create(

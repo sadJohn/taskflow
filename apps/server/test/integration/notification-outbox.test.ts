@@ -22,6 +22,7 @@ import { ProjectMemberRepository } from '../../src/modules/projects/project-memb
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
+import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   dropScopedTestDatabase,
@@ -69,6 +70,8 @@ const taskService = new TaskService(
   transactions,
   idempotencyService,
   outboxService,
+  new TaskAttachmentRepository(db),
+  storageStub,
 )
 const commentService = new CommentService(
   taskService,
@@ -216,6 +219,8 @@ describe('通知 Outbox 集成', () => {
       new DatabaseTransactionService(db),
       idempotencyService,
       failingOutbox,
+      new TaskAttachmentRepository(db),
+      storageStub,
     )
 
     await expect(failingTaskService.update('u1', task.id, { assigneeId: 'u2' })).rejects.toThrow(

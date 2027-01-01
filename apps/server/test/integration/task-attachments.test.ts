@@ -18,6 +18,7 @@ import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import { IdempotencyRepository } from '../../src/modules/idempotency/idempotency.repository.js'
 import { IdempotencyService } from '../../src/modules/idempotency/idempotency.service.js'
+import type { NotificationOutboxService } from '../../src/modules/notifications/outbox/notification-outbox.service.js'
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
@@ -25,6 +26,7 @@ import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import type { StorageService } from '../../src/modules/storage/storage.service.js'
 import { buildTaskAttachmentObjectKey } from '../../src/modules/storage/task-attachment-storage.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
+import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { TaskAttachmentService } from '../../src/modules/tasks/task-attachment.service.js'
 import {
@@ -296,5 +298,31 @@ describe('TaskAttachmentService 集成', () => {
     await upload('t7', 'u2')
     await db.delete(schema.user).where(eq(schema.user.id, 'u2'))
     await expect(attachmentRepository.listByTask('t7')).resolves.toHaveLength(0)
+  })
+
+  it('删除任务后级联删附件行并尽力删除对象', async () => {
+    await insertTask('t-del', 'u1')
+    const first = await upload('t-del', 'u1', 'application/pdf', 'a.pdf')
+    await upload('t-del', 'u1', 'application/zip', 'b.zip')
+    const outbox = {
+      stage: async () => 'outbox-id',
+      publish: async () => undefined,
+    } as unknown as NotificationOutboxService
+    const taskService = new TaskService(
+      taskRepository,
+      projectService,
+      activityRepository,
+      disabledTaskCache,
+      transactions,
+      idempotencyService,
+      outbox,
+      attachmentRepository,
+      storage,
+    )
+    await taskService.remove('u1', 't-del')
+    await expect(db.select().from(schema.taskAttachment)).resolves.toEqual([])
+    expect(deletedKeys).toHaveLength(2)
+    await expect(service.list('u1', 't-del')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(first.id).toBeTruthy()
   })
 })

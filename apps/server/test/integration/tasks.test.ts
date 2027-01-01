@@ -30,6 +30,7 @@ import { ProjectMemberRepository } from '../../src/modules/projects/project-memb
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
+import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   dropTasksTestDatabase,
@@ -71,6 +72,8 @@ const service = new TaskService(
   new DatabaseTransactionService(db),
   idempotencyService,
   outbox,
+  new TaskAttachmentRepository(db),
+  storageStub,
 )
 const commentService = new CommentService(
   service,
@@ -1157,6 +1160,8 @@ describe('TaskService 事务回滚集成', () => {
           publishCalls += 1
         },
       } as unknown as NotificationOutboxService,
+      new TaskAttachmentRepository(db),
+      storageStub,
     )
 
     await expect(
@@ -1183,6 +1188,8 @@ describe('TaskService 事务回滚集成', () => {
       new DatabaseTransactionService(db),
       idempotencyService,
       outbox,
+      new TaskAttachmentRepository(db),
+      storageStub,
     )
 
     await expect(

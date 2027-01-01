@@ -26,8 +26,10 @@ import { DatabaseTransactionService } from '../database/database-transaction.ser
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
 import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service.js'
 import { ProjectService } from '../projects/project.service.js'
+import { StorageService } from '../storage/storage.service.js'
 import type { TaskRow, UpdateTaskRecord } from './task.repository.js'
 import { TaskRepository } from './task.repository.js'
+import { TaskAttachmentRepository } from './task-attachment.repository.js'
 
 function toTaskDto(row: TaskRow): TaskDto {
   return {
@@ -92,6 +94,8 @@ export class TaskService {
     private readonly transactions: DatabaseTransactionService,
     private readonly idempotency: IdempotencyService,
     private readonly outbox: NotificationOutboxService,
+    private readonly attachmentRepository: TaskAttachmentRepository,
+    private readonly storage: StorageService,
   ) {}
 
   private async stageTaskAssigned(
@@ -303,11 +307,13 @@ export class TaskService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
-    const current = await this.transactions.run(async (tx) => {
+    const { current, attachmentKeys } = await this.transactions.run(async (tx) => {
       const current = await this.repository.findAccessibleById(id, userId, tx)
       if (!current) {
         throw this.taskNotFound()
       }
+      // 必须在删除任务前收集对象 key：附件行随任务级联删除，删后无法再查
+      const attachmentKeys = await this.attachmentRepository.listObjectKeysByTask(id, tx)
       const deleted = await this.repository.deleteAccessible(id, userId, tx)
       if (!deleted) {
         throw this.taskNotFound()
@@ -322,9 +328,13 @@ export class TaskService {
         },
         tx,
       )
-      return current
+      return { current, attachmentKeys }
     })
     await this.invalidateTaskCaches([userId, current.userId], [current.projectId])
+    // 数据库已提交，对象清理失败不影响删除结果，残留由每日孤儿清理兜底
+    for (const objectKey of attachmentKeys) {
+      await this.storage.deleteTaskAttachmentObject(objectKey)
+    }
   }
 
   async listActivities(
