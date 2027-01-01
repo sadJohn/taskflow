@@ -68,11 +68,11 @@ services:
         mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin}
         mc mb --ignore-existing local/taskflow-media
         mc anonymous set download local/taskflow-media
-        mc cors set local/taskflow-media /tmp/cors.json
+        mc cors set local/taskflow-media /tmp/cors.xml
         mc mb --ignore-existing local/taskflow-private
-        mc cors set local/taskflow-private /tmp/cors.json
+        mc cors set local/taskflow-private /tmp/cors.xml
     volumes:
-      - ./docker/minio/cors.json:/tmp/cors.json:ro
+      - ./docker/minio/cors.xml:/tmp/cors.xml:ro
 
 volumes:
   postgres-data:

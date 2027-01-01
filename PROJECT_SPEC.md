@@ -1386,7 +1386,7 @@ Outbox 不应成为项目最开始的必选架构。
 
 ### 实现说明
 
-- **MinIO 初始化**：`minio-init` 容器在 MinIO 健康后创建 `taskflow-media` bucket、设置公共读（`mc anonymous set download`）并通过 `docker/minio/cors.json` 配置允许前端源 `http://localhost:5173` 的 GET / HEAD / PUT 跨域直传。
+- **MinIO 初始化**：`minio-init` 容器在 MinIO 健康后创建 `taskflow-media` bucket、设置公共读（`mc anonymous set download`）并通过 `docker/minio/cors.xml` 配置允许前端源 `http://localhost:5173` 的 GET / HEAD / PUT 跨域直传。
 - **注销级联范围**：依赖现有外键 `onDelete` 级联清理用户的任务、评论、活动、通知、项目成员关系，以及其创建的项目及其任务；删除前校验确认邮箱，删除成功后过期会话 Cookie，并尽力删除 S3 头像对象（失败仅记录 warn 日志）。
 - **GitHub 账号关联**：开启 Better Auth `accountLinking` 对可信提供者的同邮箱自动关联并关闭 `requireLocalEmailVerified`，避免 `account_not_linked` 阻塞登录；OAuth 回调后的头像 URL 为外部完整地址时原样返回，不拼接对象存储前缀。
 - **主题存储**：主题偏好持久化到 `localStorage` 的 `taskflow.theme`（取值 `light` / `dark` / `system`，非法或读取异常回退 `system`），由 `index.html` 内联脚本在首屏渲染前应用，避免刷新闪烁。
