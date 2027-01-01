@@ -266,6 +266,22 @@
       "title": "Delete task",
       "description": "Are you sure you want to delete \"{{title}}\"? This cannot be undone.",
       "confirm": "Delete"
+    },
+    "attachments": {
+      "title": "Attachments",
+      "upload": "Upload attachment",
+      "uploading": "Uploading...",
+      "empty": "No attachments",
+      "download": "Download",
+      "delete": "Delete",
+      "limitReached": "You can upload at most 10 attachments",
+      "invalidType": "Only PDF, TXT, MD, CSV, DOCX, XLSX, PPTX, and ZIP files are supported",
+      "tooLarge": "Each attachment must be 20MB or smaller",
+      "totalTooLarge": "Total attachment size cannot exceed 100MB",
+      "loadError": "Failed to load attachments",
+      "downloadFailed": "Failed to get the download link, please try again",
+      "uploadFailed": "Attachment upload failed, please try again",
+      "deleteFailed": "Failed to delete the attachment, please try again"
     }
   },
   "task": {
@@ -273,7 +289,20 @@
       "not_found": "Task not found",
       "invalid_status_transition": "Invalid task status transition",
       "assignee_requires_project": "Only project tasks can have an assignee",
-      "assignee_not_member": "The assignee must be a member of the project"
+      "assignee_not_member": "The assignee must be a member of the project",
+      "too_many_attachments": "A task can contain at most 10 attachments",
+      "attachment_total_too_large": "Total attachment size exceeds the 100MB limit",
+      "attachment_already_bound": "This attachment is already bound",
+      "attachment_delete_forbidden": "Only the uploader, task creator, or project owner can delete this attachment"
+    }
+  },
+  "storage": {
+    "error": {
+      "unavailable": "Object storage service is unavailable, please try again later",
+      "invalid_task_attachment_type": "Unsupported attachment type. Only PDF, TXT, MD, CSV, DOCX, XLSX, PPTX, and ZIP are allowed",
+      "task_attachment_too_large": "Attachment size exceeds the 20MB limit",
+      "task_attachment_not_found": "Attachment not found",
+      "invalid_task_attachment_key": "Invalid attachment object key"
     }
   },
   "idempotency": {
