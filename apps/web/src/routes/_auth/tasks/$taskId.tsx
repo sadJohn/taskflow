@@ -10,6 +10,7 @@ import { TaskActivitySection } from '@/features/activities/components/task-activ
 import { TaskComments } from '@/features/comments/components/task-comments'
 import { useProject } from '@/features/projects/project-hooks'
 import { TaskAssigneeSelect } from '@/features/tasks/components/task-assignee-select'
+import { TaskAttachmentsSection } from '@/features/tasks/components/task-attachments'
 import { TaskDeleteDialog } from '@/features/tasks/components/task-delete-dialog'
 import { TaskFormDialog } from '@/features/tasks/components/task-form-dialog'
 import { TaskPriorityBadge } from '@/features/tasks/components/task-priority-badge'
@@ -188,6 +189,8 @@ function TaskDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      <TaskAttachmentsSection taskId={task.id} />
 
       <TaskComments taskId={task.id} />
       <TaskActivitySection taskId={task.id} />
