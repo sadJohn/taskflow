@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { PROJECT_STATUSES, type ProjectDto, type ProjectStatus } from '@repo/shared'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,7 +16,13 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import type { TranslationKey } from '@/i18n'
 import { type PendingSubmission, resolveIdempotencyKey } from '@/lib/idempotency'
@@ -65,6 +71,7 @@ export function ProjectFormDialog({
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors, isSubmitting },
   } = form
 
@@ -142,13 +149,24 @@ export function ProjectFormDialog({
 
           <div className="grid gap-2">
             <Label htmlFor="project-form-status">{t('projects.form.status')}</Label>
-            <Select id="project-form-status" {...register('status')}>
-              {PROJECT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {t(STATUS_LABEL_KEYS[status])}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={control}
+              name="status"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger id="project-form-status" onBlur={field.onBlur}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROJECT_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {t(STATUS_LABEL_KEYS[status])}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
             {errors.status?.message ? (
               <p className="text-xs text-destructive" role="alert">
                 {t(errors.status.message as TranslationKey)}

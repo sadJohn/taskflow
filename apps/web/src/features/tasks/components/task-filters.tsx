@@ -11,7 +11,14 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select } from '@/components/ui/select'
+import {
+  SELECT_EMPTY_VALUE,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import type { TranslationKey } from '@/i18n'
 import { DEFAULT_TASK_LIST_QUERY } from '../task-query'
 
@@ -121,83 +128,83 @@ export function TaskFilters({ query, onChange }: TaskFiltersProps) {
 
       <div className="grid gap-1.5 sm:w-36">
         <Label htmlFor="task-status-filter">{t('tasks.filters.status')}</Label>
-        <Select
-          id="task-status-filter"
-          aria-label={t('tasks.filters.status')}
-          value={query.status ?? ''}
-          onChange={(event) => handleStatusChange(event.target.value)}
-        >
-          <option value="">{t('tasks.filters.allStatuses')}</option>
-          {TASK_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {t(STATUS_LABEL_KEYS[status])}
-            </option>
-          ))}
+        <Select value={query.status ?? SELECT_EMPTY_VALUE} onValueChange={handleStatusChange}>
+          <SelectTrigger id="task-status-filter" aria-label={t('tasks.filters.status')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SELECT_EMPTY_VALUE}>{t('tasks.filters.allStatuses')}</SelectItem>
+            {TASK_STATUSES.map((status) => (
+              <SelectItem key={status} value={status}>
+                {t(STATUS_LABEL_KEYS[status])}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
       <div className="grid gap-1.5 sm:w-36">
         <Label htmlFor="task-priority-filter">{t('tasks.filters.priority')}</Label>
-        <Select
-          id="task-priority-filter"
-          aria-label={t('tasks.filters.priority')}
-          value={query.priority ?? ''}
-          onChange={(event) => handlePriorityChange(event.target.value)}
-        >
-          <option value="">{t('tasks.filters.allPriorities')}</option>
-          {TASK_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {t(PRIORITY_LABEL_KEYS[priority])}
-            </option>
-          ))}
+        <Select value={query.priority ?? SELECT_EMPTY_VALUE} onValueChange={handlePriorityChange}>
+          <SelectTrigger id="task-priority-filter" aria-label={t('tasks.filters.priority')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SELECT_EMPTY_VALUE}>{t('tasks.filters.allPriorities')}</SelectItem>
+            {TASK_PRIORITIES.map((priority) => (
+              <SelectItem key={priority} value={priority}>
+                {t(PRIORITY_LABEL_KEYS[priority])}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
       <div className="grid gap-1.5 sm:w-36">
         <Label htmlFor="task-sort-by-filter">{t('tasks.filters.sortBy')}</Label>
-        <Select
-          id="task-sort-by-filter"
-          aria-label={t('tasks.filters.sortBy')}
-          value={query.sortBy}
-          onChange={(event) => handleSortByChange(event.target.value)}
-        >
-          {SORT_BY_OPTIONS.map((sortBy) => (
-            <option key={sortBy} value={sortBy}>
-              {t(SORT_BY_LABEL_KEYS[sortBy])}
-            </option>
-          ))}
+        <Select value={query.sortBy} onValueChange={handleSortByChange}>
+          <SelectTrigger id="task-sort-by-filter" aria-label={t('tasks.filters.sortBy')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_BY_OPTIONS.map((sortBy) => (
+              <SelectItem key={sortBy} value={sortBy}>
+                {t(SORT_BY_LABEL_KEYS[sortBy])}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
       <div className="grid gap-1.5 sm:w-32">
         <Label htmlFor="task-sort-order-filter">{t('tasks.filters.sortOrder')}</Label>
-        <Select
-          id="task-sort-order-filter"
-          aria-label={t('tasks.filters.sortOrder')}
-          value={query.sortOrder}
-          onChange={(event) => handleSortOrderChange(event.target.value)}
-        >
-          {SORT_ORDER_OPTIONS.map((sortOrder) => (
-            <option key={sortOrder} value={sortOrder}>
-              {t(SORT_ORDER_LABEL_KEYS[sortOrder])}
-            </option>
-          ))}
+        <Select value={query.sortOrder} onValueChange={handleSortOrderChange}>
+          <SelectTrigger id="task-sort-order-filter" aria-label={t('tasks.filters.sortOrder')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_ORDER_OPTIONS.map((sortOrder) => (
+              <SelectItem key={sortOrder} value={sortOrder}>
+                {t(SORT_ORDER_LABEL_KEYS[sortOrder])}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
       <div className="grid gap-1.5 sm:w-28">
         <Label htmlFor="task-page-size-filter">{t('tasks.filters.pageSize')}</Label>
-        <Select
-          id="task-page-size-filter"
-          aria-label={t('tasks.filters.pageSize')}
-          value={String(query.pageSize)}
-          onChange={(event) => handlePageSizeChange(event.target.value)}
-        >
-          {PAGE_SIZE_OPTIONS.map((pageSize) => (
-            <option key={pageSize} value={pageSize}>
-              {pageSize}
-            </option>
-          ))}
+        <Select value={String(query.pageSize)} onValueChange={handlePageSizeChange}>
+          <SelectTrigger id="task-page-size-filter" aria-label={t('tasks.filters.pageSize')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PAGE_SIZE_OPTIONS.map((pageSize) => (
+              <SelectItem key={pageSize} value={String(pageSize)}>
+                {pageSize}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 

@@ -15,7 +15,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select } from '@/components/ui/select'
+import {
+  SELECT_EMPTY_VALUE,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { UserSelect } from '@/components/user-select'
 import { useProjectList, useProjectMembers } from '@/features/projects/project-hooks'
 import { PROJECT_OPTIONS_QUERY } from '@/features/projects/project-query'
@@ -175,13 +182,24 @@ export function TaskForm({
   const statusField = (
     <div className="grid gap-2">
       <Label htmlFor="task-form-status">{t('tasks.form.status')}</Label>
-      <Select id="task-form-status" {...register('status')}>
-        {statusOptions.map((status) => (
-          <option key={status} value={status}>
-            {t(STATUS_LABEL_KEYS[status])}
-          </option>
-        ))}
-      </Select>
+      <Controller
+        control={control}
+        name="status"
+        render={({ field }) => (
+          <Select value={field.value} onValueChange={field.onChange}>
+            <SelectTrigger id="task-form-status" onBlur={field.onBlur}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {statusOptions.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {t(STATUS_LABEL_KEYS[status])}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      />
       {errors.status?.message ? (
         <p className="text-xs text-destructive" role="alert">
           {translateKey(errors.status.message)}
@@ -193,13 +211,24 @@ export function TaskForm({
   const priorityField = (
     <div className="grid gap-2">
       <Label htmlFor="task-form-priority">{t('tasks.form.priority')}</Label>
-      <Select id="task-form-priority" {...register('priority')}>
-        {TASK_PRIORITIES.map((priority) => (
-          <option key={priority} value={priority}>
-            {t(PRIORITY_LABEL_KEYS[priority])}
-          </option>
-        ))}
-      </Select>
+      <Controller
+        control={control}
+        name="priority"
+        render={({ field }) => (
+          <Select value={field.value} onValueChange={field.onChange}>
+            <SelectTrigger id="task-form-priority" onBlur={field.onBlur}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TASK_PRIORITIES.map((priority) => (
+                <SelectItem key={priority} value={priority}>
+                  {t(PRIORITY_LABEL_KEYS[priority])}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      />
       {errors.priority?.message ? (
         <p className="text-xs text-destructive" role="alert">
           {translateKey(errors.priority.message)}
@@ -211,18 +240,31 @@ export function TaskForm({
   const projectField = (
     <div className="grid gap-2">
       <Label htmlFor="task-form-project">{t('tasks.form.project')}</Label>
-      <Select
-        id="task-form-project"
-        value={selectedProjectId}
-        {...register('projectId', { onChange: () => setValue('assigneeId', '') })}
-      >
-        <option value="">{t('tasks.form.noProject')}</option>
-        {(projectsQuery.data?.items ?? []).map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </Select>
+      <Controller
+        control={control}
+        name="projectId"
+        render={({ field }) => (
+          <Select
+            value={field.value || SELECT_EMPTY_VALUE}
+            onValueChange={(value) => {
+              field.onChange(value === SELECT_EMPTY_VALUE ? '' : value)
+              setValue('assigneeId', '')
+            }}
+          >
+            <SelectTrigger id="task-form-project" onBlur={field.onBlur}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={SELECT_EMPTY_VALUE}>{t('tasks.form.noProject')}</SelectItem>
+              {(projectsQuery.data?.items ?? []).map((project) => (
+                <SelectItem key={project.id} value={project.id}>
+                  {project.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      />
       {errors.projectId?.message ? (
         <p className="text-xs text-destructive" role="alert">
           {translateKey(errors.projectId.message)}

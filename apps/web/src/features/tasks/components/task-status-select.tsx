@@ -1,6 +1,12 @@
 import type { TaskDto, TaskStatus } from '@repo/shared'
 import { useTranslation } from 'react-i18next'
-import { Select } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import type { TranslationKey } from '@/i18n'
 import { toastError, toastSuccess } from '@/lib/utils'
 import { getAllowedStatusOptions } from '../task-form'
@@ -33,16 +39,20 @@ export function TaskStatusSelect({ task }: { task: TaskDto }) {
     <Select
       value={task.status}
       disabled={mutation.isPending}
-      aria-label={t('tasks.detail.status')}
-      onChange={(event) => {
-        void handleChange(event.target.value)
+      onValueChange={(value) => {
+        void handleChange(value)
       }}
     >
-      {options.map((status) => (
-        <option key={status} value={status}>
-          {t(STATUS_LABEL_KEYS[status])}
-        </option>
-      ))}
+      <SelectTrigger aria-label={t('tasks.detail.status')}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((status) => (
+          <SelectItem key={status} value={status}>
+            {t(STATUS_LABEL_KEYS[status])}
+          </SelectItem>
+        ))}
+      </SelectContent>
     </Select>
   )
 }

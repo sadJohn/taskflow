@@ -4,7 +4,13 @@ import { Plus, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Select } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   isAiUnavailableError,
   mapAiMessagesToUIMessages,
@@ -172,22 +178,21 @@ function AiAssistantPage() {
   const mobileToolbar = (
     <div className="flex items-center gap-2 md:hidden">
       <Select
-        aria-label={t('ai.conversations')}
         value={conversationId ?? ''}
-        onChange={(event) => {
-          const value = event.target.value
+        onValueChange={(value) => {
           if (value) handleSelect(value)
         }}
-        className="w-40"
       >
-        <option value="" disabled>
-          {t('ai.mobileSelectPlaceholder')}
-        </option>
-        {conversations.map((conversation) => (
-          <option key={conversation.id} value={conversation.id}>
-            {conversation.title}
-          </option>
-        ))}
+        <SelectTrigger aria-label={t('ai.conversations')} className="w-40">
+          <SelectValue placeholder={t('ai.mobileSelectPlaceholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          {conversations.map((conversation) => (
+            <SelectItem key={conversation.id} value={conversation.id}>
+              {conversation.title}
+            </SelectItem>
+          ))}
+        </SelectContent>
       </Select>
       <Button
         variant="outline"

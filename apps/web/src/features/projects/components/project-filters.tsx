@@ -3,7 +3,14 @@ import { RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Select } from '@/components/ui/select'
+import {
+  SELECT_EMPTY_VALUE,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import type { TranslationKey } from '@/i18n'
 import { DEFAULT_PROJECT_LIST_QUERY } from '../project-query'
 
@@ -72,66 +79,69 @@ export function ProjectFilters({ query, onChange, isFetching = false }: ProjectF
     >
       <div className="grid gap-1.5 sm:w-36">
         <Label htmlFor="project-status-filter">{t('projects.filters.status')}</Label>
-        <Select
-          id="project-status-filter"
-          aria-label={t('projects.filters.status')}
-          value={query.status ?? ''}
-          onChange={(event) => handleStatusChange(event.target.value)}
-        >
-          <option value="">{t('projects.filters.allStatuses')}</option>
-          {PROJECT_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {t(STATUS_LABEL_KEYS[status])}
-            </option>
-          ))}
+        <Select value={query.status ?? SELECT_EMPTY_VALUE} onValueChange={handleStatusChange}>
+          <SelectTrigger id="project-status-filter" aria-label={t('projects.filters.status')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SELECT_EMPTY_VALUE}>{t('projects.filters.allStatuses')}</SelectItem>
+            {PROJECT_STATUSES.map((status) => (
+              <SelectItem key={status} value={status}>
+                {t(STATUS_LABEL_KEYS[status])}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
       <div className="grid gap-1.5 sm:w-36">
         <Label htmlFor="project-sort-by-filter">{t('projects.filters.sortBy')}</Label>
-        <Select
-          id="project-sort-by-filter"
-          aria-label={t('projects.filters.sortBy')}
-          value={query.sortBy}
-          onChange={(event) => handleSortByChange(event.target.value)}
-        >
-          {SORT_BY_OPTIONS.map((sortBy) => (
-            <option key={sortBy} value={sortBy}>
-              {t(SORT_BY_LABEL_KEYS[sortBy])}
-            </option>
-          ))}
+        <Select value={query.sortBy} onValueChange={handleSortByChange}>
+          <SelectTrigger id="project-sort-by-filter" aria-label={t('projects.filters.sortBy')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_BY_OPTIONS.map((sortBy) => (
+              <SelectItem key={sortBy} value={sortBy}>
+                {t(SORT_BY_LABEL_KEYS[sortBy])}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
       <div className="grid gap-1.5 sm:w-32">
         <Label htmlFor="project-sort-order-filter">{t('projects.filters.sortOrder')}</Label>
-        <Select
-          id="project-sort-order-filter"
-          aria-label={t('projects.filters.sortOrder')}
-          value={query.sortOrder}
-          onChange={(event) => handleSortOrderChange(event.target.value)}
-        >
-          {SORT_ORDER_OPTIONS.map((sortOrder) => (
-            <option key={sortOrder} value={sortOrder}>
-              {t(SORT_ORDER_LABEL_KEYS[sortOrder])}
-            </option>
-          ))}
+        <Select value={query.sortOrder} onValueChange={handleSortOrderChange}>
+          <SelectTrigger
+            id="project-sort-order-filter"
+            aria-label={t('projects.filters.sortOrder')}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_ORDER_OPTIONS.map((sortOrder) => (
+              <SelectItem key={sortOrder} value={sortOrder}>
+                {t(SORT_ORDER_LABEL_KEYS[sortOrder])}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
       <div className="grid gap-1.5 sm:w-28">
         <Label htmlFor="project-page-size-filter">{t('projects.filters.pageSize')}</Label>
-        <Select
-          id="project-page-size-filter"
-          aria-label={t('projects.filters.pageSize')}
-          value={String(query.pageSize)}
-          onChange={(event) => handlePageSizeChange(event.target.value)}
-        >
-          {PAGE_SIZE_OPTIONS.map((pageSize) => (
-            <option key={pageSize} value={pageSize}>
-              {pageSize}
-            </option>
-          ))}
+        <Select value={String(query.pageSize)} onValueChange={handlePageSizeChange}>
+          <SelectTrigger id="project-page-size-filter" aria-label={t('projects.filters.pageSize')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PAGE_SIZE_OPTIONS.map((pageSize) => (
+              <SelectItem key={pageSize} value={String(pageSize)}>
+                {pageSize}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
