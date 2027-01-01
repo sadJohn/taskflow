@@ -5,6 +5,7 @@ import {
   DEFAULT_NOTIFICATION_LIST_QUERY,
   NOTIFICATION_PAGE_SIZE,
   resetNotificationListQueries,
+  resolveNotificationRefetchInterval,
 } from '@/features/notifications/notification-query'
 
 const dto = (id: string) => ({
@@ -23,6 +24,13 @@ describe('notification query defaults', () => {
       pageSize: 10,
       unreadOnly: false,
     })
+  })
+})
+
+describe('resolveNotificationRefetchInterval', () => {
+  it('已连接时停止轮询，否则保留 30s 轮询', () => {
+    expect(resolveNotificationRefetchInterval(true)).toBe(false)
+    expect(resolveNotificationRefetchInterval(false)).toBe(30_000)
   })
 })
 

@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { AppShell } from '@/components/layout/app-shell'
 import { sessionQueryOptions } from '@/features/auth/auth-hooks'
-import { useNotificationRealtime } from '@/features/notifications/notification-realtime'
+import { useSse } from '@/features/sse/sse-client'
 
 export const Route = createFileRoute('/_auth')({
   beforeLoad: async ({ context, location }) => {
@@ -14,7 +14,7 @@ export const Route = createFileRoute('/_auth')({
 })
 
 function AuthLayout() {
-  useNotificationRealtime()
+  useSse()
   return (
     <AppShell>
       <Outlet />

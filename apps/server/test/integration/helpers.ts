@@ -74,6 +74,10 @@ export function loadProjectsTestDatabaseUrl(): string {
   return loadScopedTestDatabaseUrl('projects')
 }
 
+export function loadPresenceTestDatabaseUrl(): string {
+  return loadScopedTestDatabaseUrl('presence')
+}
+
 async function withAdminClient<T>(
   connectionString: string,
   run: (client: Client) => Promise<T>,
@@ -131,5 +135,13 @@ export async function dropProjectsTestDatabase(connectionString: string): Promis
 }
 
 export async function recreateProjectsTestDatabase(connectionString: string): Promise<void> {
+  await recreateScopedTestDatabase(connectionString)
+}
+
+export async function dropPresenceTestDatabase(connectionString: string): Promise<void> {
+  await dropScopedTestDatabase(connectionString)
+}
+
+export async function recreatePresenceTestDatabase(connectionString: string): Promise<void> {
   await recreateScopedTestDatabase(connectionString)
 }

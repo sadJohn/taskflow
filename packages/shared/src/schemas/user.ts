@@ -40,9 +40,27 @@ export const deleteAccountSchema = z.object({
   confirmEmail: z.string().trim().toLowerCase().pipe(z.email()),
 })
 
+// GET /users/batch 查询参数契约（query string 里的逗号分隔 id 列表，与 presenceQuerySchema 同构）
+export const usersBatchQuerySchema = z.object({
+  userIds: z.string().min(1).max(2000),
+})
+
+// 批量用户摘要：仅暴露展示所需字段，不含 email
+export const userSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+})
+
+export const userBatchDtoSchema = z.object({
+  users: z.array(userSummarySchema).max(100),
+})
+
 export type UserProfileDto = z.infer<typeof userProfileSchema>
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 export type AvatarUploadRequest = z.infer<typeof avatarUploadRequestSchema>
 export type AvatarUploadUrlDto = z.infer<typeof avatarUploadUrlSchema>
 export type ConfirmAvatarUploadInput = z.infer<typeof confirmAvatarUploadSchema>
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>
+export type UserSummary = z.infer<typeof userSummarySchema>
+export type UserBatchDto = z.infer<typeof userBatchDtoSchema>

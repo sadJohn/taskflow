@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useSseConnected } from '@/stores/sse-store'
 import {
   getUnreadCount,
   listNotifications,
@@ -15,14 +16,11 @@ import {
   invalidateNotificationQueries,
   type NotificationListFilter,
   notificationKeys,
-} from './notification-query'
-import {
   resolveNotificationRefetchInterval,
-  useNotificationRealtimeConnected,
-} from './notification-realtime'
+} from './notification-query'
 
 export function useNotificationList(filter: NotificationListFilter) {
-  const connected = useNotificationRealtimeConnected()
+  const connected = useSseConnected()
   return useInfiniteQuery({
     queryKey: notificationKeys.list(filter),
     queryFn: ({ pageParam }) => listNotifications({ ...filter, cursor: pageParam }),
@@ -35,7 +33,7 @@ export function useNotificationList(filter: NotificationListFilter) {
 }
 
 export function useUnreadNotificationCount() {
-  const connected = useNotificationRealtimeConnected()
+  const connected = useSseConnected()
   return useQuery({
     queryKey: notificationKeys.unreadCount(),
     queryFn: getUnreadCount,

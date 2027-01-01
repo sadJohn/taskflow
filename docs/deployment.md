@@ -418,7 +418,7 @@ curl -fsS http://localhost:8080/api/health/ready
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/health          # 404
 curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/auth/get-session  # 200
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/notifications/stream  # 401
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/sse/stream  # 401
 curl -s --max-time 2 http://localhost:3000/api/health/live; echo "exit=$?"         # 连接失败
 $COMPOSE exec -T server id -un   # node
 $COMPOSE exec -T web id -un      # caddy

@@ -9,11 +9,13 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ProjectActivitySection } from '@/features/activities/components/project-activity-section'
+import { usePresenceSync } from '@/features/presence/presence-query'
 import { ProjectDeleteDialog } from '@/features/projects/components/project-delete-dialog'
 import { ProjectFormDialog } from '@/features/projects/components/project-form-dialog'
 import { ProjectMembersPanel } from '@/features/projects/components/project-members-panel'
-import { useProject } from '@/features/projects/project-hooks'
+import { useProject, useProjectMembers } from '@/features/projects/project-hooks'
 import { TaskCard } from '@/features/tasks/components/task-card'
+import { resolveTaskAssignee } from '@/features/tasks/task-assignee'
 import { useTaskList } from '@/features/tasks/task-hooks'
 import { DEFAULT_TASK_LIST_QUERY } from '@/features/tasks/task-query'
 import { ApiError, isApiErrorStatus } from '@/lib/api-error'
@@ -31,6 +33,17 @@ function ProjectDetailPage() {
 
   const projectQuery = useProject(projectId)
   const taskQuery = useTaskList({ ...DEFAULT_TASK_LIST_QUERY, projectId, page: taskPage })
+  const membersQuery = useProjectMembers(projectId)
+  const members = membersQuery.data ?? []
+  const tasks = taskQuery.data?.items ?? []
+  // 成员面板与任务卡负责人头像共用一份在线状态订阅：成员 id ∪ 负责人 id 去重
+  const presenceUserIds = [
+    ...new Set([
+      ...members.map((member) => member.userId),
+      ...tasks.map((task) => task.assigneeId).filter((id): id is string => id !== null),
+    ]),
+  ]
+  usePresenceSync(presenceUserIds)
 
   if (projectQuery.isPending) {
     return (
@@ -78,8 +91,6 @@ function ProjectDetailPage() {
 
   const project = projectQuery.data
   if (!project) return null
-
-  const tasks = taskQuery.data?.items ?? []
 
   return (
     <div className="space-y-4">
@@ -168,7 +179,11 @@ function ProjectDetailPage() {
                   <div className="space-y-3">
                     <AnimatePresence mode="popLayout">
                       {tasks.map((task) => (
-                        <TaskCard key={task.id} task={task} />
+                        <TaskCard
+                          key={task.id}
+                          task={task}
+                          assignee={resolveTaskAssignee(task.assigneeId, members)}
+                        />
                       ))}
                     </AnimatePresence>
                   </div>

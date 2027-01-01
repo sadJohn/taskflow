@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { type Database, schema } from '@repo/db'
 import type { ProjectRole } from '@repo/shared'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export interface ProjectMemberRow {
@@ -107,5 +107,23 @@ export class ProjectMemberRepository {
         .where(and(eq(schema.task.projectId, projectId), eq(schema.task.assigneeId, userId)))
       return true
     })
+  }
+
+  /** 单条 SQL 查出与用户同项目的其他成员（去重、排除本人），用于在线状态 watcher 计算 */
+  async listCoMemberUserIds(userId: string): Promise<string[]> {
+    const userProjectIds = this.db
+      .select({ projectId: schema.projectMember.projectId })
+      .from(schema.projectMember)
+      .where(eq(schema.projectMember.userId, userId))
+    const rows = await this.db
+      .selectDistinct({ userId: schema.projectMember.userId })
+      .from(schema.projectMember)
+      .where(
+        and(
+          ne(schema.projectMember.userId, userId),
+          inArray(schema.projectMember.projectId, userProjectIds),
+        ),
+      )
+    return rows.map((row) => row.userId)
   }
 }

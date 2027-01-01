@@ -8,14 +8,15 @@ import {
 import type { AddressInfo } from 'node:net'
 import type { ExecutionContext } from '@nestjs/common'
 import type { NodeResponse } from '@nestjs/platform-node'
-import { NOTIFICATION_REALTIME_EVENT, type NotificationDto } from '@repo/shared'
+import { NOTIFICATION_SSE_EVENT, type NotificationDto } from '@repo/shared'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AuthenticatedRequest } from '../../src/common/decorators/current-user.decorators.js'
 import { BusinessException } from '../../src/common/exceptions/business.exception.js'
 import { AuthGuard } from '../../src/common/guards/auth.guard.js'
 import type { AuthService } from '../../src/modules/auth/auth.service.js'
-import { NotificationRealtimeController } from '../../src/modules/realtime/notification-realtime.controller.js'
-import { NotificationRealtimeService } from '../../src/modules/realtime/notification-realtime.service.js'
+import { SseConnectionService } from '../../src/modules/sse/sse-connection.service.js'
+import { SseEvents } from '../../src/modules/sse/sse-events.js'
+import { SseStreamController } from '../../src/modules/sse/sse-stream.controller.js'
 
 const authService = {
   getSession: vi.fn(async (headers: IncomingHttpHeaders) => {
@@ -44,8 +45,8 @@ const dto2: NotificationDto = {
   createdAt: '2026-12-20T10:01:00.000Z',
 }
 
-const realtime = new NotificationRealtimeService()
-const controller = new NotificationRealtimeController(realtime)
+const sse = new SseConnectionService(new SseEvents())
+const controller = new SseStreamController(sse)
 const guard = new AuthGuard(authService)
 
 let server: HttpServer
@@ -80,7 +81,7 @@ afterEach(() => {
 })
 
 afterAll(async () => {
-  realtime.onModuleDestroy()
+  sse.onModuleDestroy()
   server.closeAllConnections()
   if (server.listening) {
     await new Promise<void>((resolve) => server.close(() => resolve()))
@@ -89,7 +90,7 @@ afterAll(async () => {
 
 function openStream(cookie?: string) {
   const chunks: string[] = []
-  const req = request(`${baseUrl}/api/notifications/stream`, {
+  const req = request(`${baseUrl}/api/sse/stream`, {
     headers: cookie ? { cookie } : {},
   })
   const close = () => req.destroy()
@@ -150,13 +151,13 @@ describe('SSE 通知实时推送', () => {
       u2.waitForText(': connected'),
     ])
 
-    const frame = `event: ${NOTIFICATION_REALTIME_EVENT}\ndata: ${JSON.stringify(dto)}\n\n`
-    realtime.publishNotification('u1', dto)
+    const frame = `event: ${NOTIFICATION_SSE_EVENT}\ndata: ${JSON.stringify(dto)}\n\n`
+    sse.publishNotification('u1', dto)
     await Promise.all([u1a.waitForText(frame), u1b.waitForText(frame)])
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(u2.text()).not.toContain(NOTIFICATION_REALTIME_EVENT)
+    expect(u2.text()).not.toContain(NOTIFICATION_SSE_EVENT)
 
-    realtime.publishNotification('u2', dto2)
+    sse.publishNotification('u2', dto2)
     await u2.waitForText(JSON.stringify(dto2))
     expect(u1a.text()).not.toContain(JSON.stringify(dto2))
     expect(u1b.text()).not.toContain(JSON.stringify(dto2))
@@ -166,7 +167,7 @@ describe('SSE 通知实时推送', () => {
     const stream = openStream('session=u1')
     await stream.waitForText(': connected')
 
-    realtime.onModuleDestroy()
+    sse.onModuleDestroy()
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('server.close 超时')), 1000)
       server.close((error) => {

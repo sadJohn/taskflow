@@ -12,6 +12,6 @@ import { ProjectMemberRepository } from './project-member.repository.js'
   imports: [DatabaseModule, ActivityModule, CacheModule, IdempotencyModule],
   controllers: [ProjectController],
   providers: [ProjectRepository, ProjectMemberRepository, ProjectService],
-  exports: [ProjectService],
+  exports: [ProjectService, ProjectMemberRepository],
 })
 export class ProjectModule {}

@@ -33,6 +33,11 @@ export async function invalidateNotificationQueries(queryClient: QueryClient): P
   ])
 }
 
+/** SSE 已连接时由增量事件驱动刷新，断开时退回轮询兜底。 */
+export function resolveNotificationRefetchInterval(connected: boolean): number | false {
+  return connected ? false : NOTIFICATION_POLL_INTERVAL_MS
+}
+
 /** 合并已加载的游标页并按 id 去重，避免数据变动后跨页出现重复项。 */
 export function collectNotificationPages(
   pages: readonly CursorPaginated<NotificationDto>[] | undefined,

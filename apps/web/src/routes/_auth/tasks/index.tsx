@@ -2,10 +2,12 @@ import type { TaskListQuery } from '@repo/shared'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { usePresenceSync } from '@/features/presence/presence-query'
 import { TaskCard } from '@/features/tasks/components/task-card'
 import { TaskFilters } from '@/features/tasks/components/task-filters'
 import { TaskPagination } from '@/features/tasks/components/task-pagination'
@@ -15,6 +17,7 @@ import {
   isSameTaskListQuery,
   parseTaskListSearch,
 } from '@/features/tasks/task-query'
+import { useUserSummaries } from '@/features/users/users-query'
 import { ApiError } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 
@@ -58,6 +61,14 @@ function TasksPage() {
   }
 
   const items = data?.items ?? []
+
+  // 钩子必须在任何条件渲染之前调用（早于下方 isPending/isError/空态分支）
+  const assigneeIds = useMemo(
+    () => items.map((task) => task.assigneeId).filter((id): id is string => id !== null),
+    [items],
+  )
+  usePresenceSync(assigneeIds)
+  const summaries = useUserSummaries(assigneeIds)
 
   return (
     <div className="space-y-4">
@@ -118,7 +129,11 @@ function TasksPage() {
           <div className={cn('space-y-3', isFetching && 'opacity-60 transition-opacity')}>
             <AnimatePresence mode="popLayout">
               {items.map((task) => (
-                <TaskCard key={task.id} task={task} />
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  assignee={task.assigneeId ? (summaries.get(task.assigneeId) ?? null) : null}
+                />
               ))}
             </AnimatePresence>
           </div>

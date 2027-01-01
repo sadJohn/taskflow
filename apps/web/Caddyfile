@@ -1,10 +1,10 @@
 :8080 {
 	@not_sse {
-		not path /api/notifications/stream
+		not path /api/sse/stream
 	}
 	encode @not_sse zstd gzip
 
-	handle /api/notifications/stream {
+	handle /api/sse/stream {
 		reverse_proxy server:3000 {
 			flush_interval -1
 		}

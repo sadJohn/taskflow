@@ -3,8 +3,8 @@ import type { NodeResponse } from '@nestjs/platform-node'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthGuard } from '../../../src/common/guards/auth.guard.js'
 import type { SessionUser } from '../../../src/modules/auth/auth.service.js'
-import { NotificationRealtimeController } from '../../../src/modules/realtime/notification-realtime.controller.js'
-import type { NotificationRealtimeService } from '../../../src/modules/realtime/notification-realtime.service.js'
+import type { SseConnectionService } from '../../../src/modules/sse/sse-connection.service.js'
+import { SseStreamController } from '../../../src/modules/sse/sse-stream.controller.js'
 
 const user: SessionUser = { id: 'u1', email: 'u1@example.com', isAdmin: false }
 
@@ -23,14 +23,14 @@ function createResponse() {
   }
 }
 
-describe('NotificationRealtimeController', () => {
+describe('SseStreamController', () => {
   it('stream 设置 SSE 响应头、写入连接帧并注册连接，连接关闭时取消订阅', () => {
     const unsubscribe = vi.fn()
     const register = vi.fn(() => unsubscribe)
-    const controller = new NotificationRealtimeController({
+    const controller = new SseStreamController({
       register,
       publishNotification: vi.fn(),
-    } as unknown as NotificationRealtimeService)
+    } as unknown as SseConnectionService)
     const response = createResponse()
 
     controller.stream(user, response as unknown as NodeResponse)
@@ -51,10 +51,7 @@ describe('NotificationRealtimeController', () => {
   })
 
   it('stream 方法声明 AuthGuard 鉴权', () => {
-    const guards = Reflect.getMetadata(
-      GUARDS_METADATA,
-      NotificationRealtimeController.prototype.stream,
-    )
+    const guards = Reflect.getMetadata(GUARDS_METADATA, SseStreamController.prototype.stream)
     expect(guards).toContain(AuthGuard)
   })
 })

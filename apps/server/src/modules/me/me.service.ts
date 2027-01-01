@@ -7,13 +7,14 @@ import {
   ErrorCode,
   type UpdateProfileInput,
   type UserProfileDto,
+  type UserSummary,
 } from '@repo/shared'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { isAdminEmail } from '../../config/admin-emails.js'
 import { ConfigService } from '../../config/config.service.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { StorageService } from '../storage/storage.service.js'
-import type { MeProfileRow } from './me.repository.js'
+import type { MeProfileRow, MeUserRow } from './me.repository.js'
 import { MeRepository } from './me.repository.js'
 
 @Injectable()
@@ -84,6 +85,25 @@ export class MeService {
     await this.storage.tryDeleteObject(user.image)
     await this.invalidateTaskCaches(coMemberIds)
     return null
+  }
+
+  /**
+   * 批量用户摘要：只允许查询「请求者本人 ∪ 共同项目成员」范围内的用户，
+   * 越权 id 静默丢弃（权限边界，不是优化）；顺序按传入 ids 排列。
+   */
+  async listUserSummaries(requesterId: string, userIds: string[]): Promise<UserSummary[]> {
+    const allowedIds = new Set(await this.repository.listCoMemberIds(requesterId))
+    allowedIds.add(requesterId)
+    const requestedIds = userIds.filter((id) => allowedIds.has(id))
+    if (requestedIds.length === 0) return []
+
+    const rows = await this.repository.listUsersByIds(requestedIds)
+    const rowById = new Map<string, MeUserRow>(rows.map((row) => [row.id, row]))
+    return requestedIds.flatMap((id) => {
+      const row = rowById.get(id)
+      if (!row) return []
+      return [{ id: row.id, name: row.name, imageUrl: this.storage.toPublicUrl(row.image) }]
+    })
   }
 
   private async invalidateTaskCaches(userIds: string[]): Promise<void> {

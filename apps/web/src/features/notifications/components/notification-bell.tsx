@@ -7,8 +7,8 @@ import { AnimatedNumber } from '@/components/animated-number'
 import { buttonVariants } from '@/components/ui/button'
 import { MOTION_EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
+import { useNotificationArrivalVersion } from '@/stores/sse-store'
 import { useUnreadNotificationCount } from '../notification-hooks'
-import { useNotificationArrivalVersion } from '../notification-realtime'
 
 export function NotificationBell() {
   const { t } = useTranslation()

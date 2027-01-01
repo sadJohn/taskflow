@@ -13,7 +13,6 @@ import { NotificationJobRepository } from '../../src/modules/notifications/notif
 import { NotificationProcessor } from '../../src/modules/notifications/queue/notification.processor.js'
 import { NOTIFICATION_QUEUE } from '../../src/modules/notifications/queue/notification-queue.constants.js'
 import { NotificationQueueService } from '../../src/modules/notifications/queue/notification-queue.service.js'
-import type { NotificationRealtimeService } from '../../src/modules/realtime/notification-realtime.service.js'
 import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
 import { DailySummaryService } from '../../src/modules/schedules/daily-summary/daily-summary.service.js'
 import { DueTaskScanService } from '../../src/modules/schedules/due-task-scan/due-task-scan.service.js'
@@ -23,6 +22,7 @@ import { TaskAttachmentCleanupRepository } from '../../src/modules/schedules/tas
 import { TaskAttachmentCleanupService } from '../../src/modules/schedules/task-attachment-cleanup/task-attachment-cleanup.service.js'
 import { TaskImageCleanupRepository } from '../../src/modules/schedules/task-image-cleanup/task-image-cleanup.repository.js'
 import { TaskImageCleanupService } from '../../src/modules/schedules/task-image-cleanup/task-image-cleanup.service.js'
+import { SseEvents } from '../../src/modules/sse/sse-events.js'
 import type { StorageService } from '../../src/modules/storage/storage.service.js'
 import {
   clearRedisPrefix,
@@ -45,7 +45,7 @@ const notificationJobRepository = new NotificationJobRepository(db)
 const notificationProcessor = new NotificationProcessor(
   notificationService,
   notificationJobRepository,
-  { publishNotification: vi.fn() } as unknown as NotificationRealtimeService,
+  new SseEvents(),
   { runInContext: (fn: () => unknown) => fn() } as unknown as PinoLogger,
 )
 const notificationQueueService = new NotificationQueueService(notificationQueue)

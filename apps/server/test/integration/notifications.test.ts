@@ -32,9 +32,9 @@ import { NotificationQueueService } from '../../src/modules/notifications/queue/
 import { ProjectRepository } from '../../src/modules/projects/project.repository.js'
 import { ProjectService } from '../../src/modules/projects/project.service.js'
 import { ProjectMemberRepository } from '../../src/modules/projects/project-member.repository.js'
-import type { NotificationRealtimeService } from '../../src/modules/realtime/notification-realtime.service.js'
 import { closeRedisClient } from '../../src/modules/redis/redis.client.js'
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
+import { SseEvents } from '../../src/modules/sse/sse-events.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
@@ -58,11 +58,12 @@ const activityRepository = new ActivityRepository(db)
 const notificationRepository = new NotificationRepository(db)
 const notificationService = new NotificationService(notificationRepository)
 const notificationJobRepository = new NotificationJobRepository(db)
-const realtime = { publishNotification: vi.fn() }
+const sseEvents = new SseEvents()
+const emitSpy = vi.spyOn(sseEvents, 'emit')
 const processor = new NotificationProcessor(
   notificationService,
   notificationJobRepository,
-  realtime as unknown as NotificationRealtimeService,
+  sseEvents,
   { runInContext: (fn: () => unknown) => fn() } as unknown as PinoLogger,
 )
 const jobOf = (data: NotificationJobPayload) =>
@@ -137,7 +138,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-  realtime.publishNotification.mockReset()
+  emitSpy.mockReset()
   await db.execute(
     sql`TRUNCATE TABLE "notification_outbox", "notification", "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
   )
@@ -190,14 +191,14 @@ describe('异步通知端到端', () => {
     })
     await vi.waitFor(
       () => {
-        expect(realtime.publishNotification).toHaveBeenCalledWith(
-          'u2',
-          expect.objectContaining({
+        expect(emitSpy).toHaveBeenCalledWith('notification.publish', {
+          userId: 'u2',
+          notification: expect.objectContaining({
             type: 'task_assigned',
             taskId: task.id,
             data: { taskId: task.id, title: '项目任务', actorId: 'u1' },
           }),
-        )
+        })
       },
       { timeout: 5000, interval: 20 },
     )
@@ -336,9 +337,9 @@ describe('异步通知端到端', () => {
     }
 
     await expect(processor.process(jobOf(payload))).resolves.toBeUndefined()
-    expect(realtime.publishNotification).toHaveBeenCalledTimes(1)
+    expect(emitSpy).toHaveBeenCalledTimes(1)
     await expect(processor.process(jobOf(payload))).resolves.toBeUndefined()
-    expect(realtime.publishNotification).toHaveBeenCalledTimes(1)
+    expect(emitSpy).toHaveBeenCalledTimes(1)
   })
 
   it('同一负载重复入队两次只产生一条通知', async () => {

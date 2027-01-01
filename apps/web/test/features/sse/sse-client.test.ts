@@ -1,15 +1,9 @@
-import { NOTIFICATION_REALTIME_EVENT } from '@repo/shared'
+import { NOTIFICATION_SSE_EVENT } from '@repo/shared'
 import type { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  attachNotificationRealtimeHandlers,
-  connectNotificationRealtime,
-  getNotificationArrivalSnapshot,
-  getNotificationRealtimeSnapshot,
-  resolveNotificationRefetchInterval,
-  subscribeNotificationArrival,
-} from '@/features/notifications/notification-realtime'
+import { attachSseHandlers, connectSse, type SseActions } from '@/features/sse/sse-client'
 import { env } from '@/lib/env'
+import { subscribeNotificationArrival, useSseStore } from '@/stores/sse-store'
 
 class FakeEventSource {
   static instances: FakeEventSource[] = []
@@ -39,11 +33,11 @@ class FakeEventSource {
   }
 
   emitNotification(payload: unknown): void {
-    this.emit(NOTIFICATION_REALTIME_EVENT, { data: JSON.stringify(payload) })
+    this.emit(NOTIFICATION_SSE_EVENT, { data: JSON.stringify(payload) })
   }
 }
 
-type RealtimeSource = Parameters<typeof attachNotificationRealtimeHandlers>[0]
+type SseSource = Parameters<typeof attachSseHandlers>[0]
 
 const validPayload = {
   id: 'n1',
@@ -63,12 +57,14 @@ const createQueryClient = () =>
     invalidateQueries: ReturnType<typeof vi.fn>
   }
 
-const attach = (source: FakeEventSource, queryClient: QueryClient, onConnectedChange = vi.fn()) =>
-  attachNotificationRealtimeHandlers(
-    source as unknown as RealtimeSource,
-    queryClient,
-    onConnectedChange,
-  )
+const createActions = (overrides: Partial<SseActions> = {}): SseActions => ({
+  setConnected: useSseStore.getState().setConnected,
+  bumpArrival: useSseStore.getState().bumpArrival,
+  ...overrides,
+})
+
+const attach = (source: FakeEventSource, queryClient: QueryClient, actions = createActions()) =>
+  attachSseHandlers(source as unknown as SseSource, queryClient, actions)
 
 beforeEach(() => {
   FakeEventSource.instances.length = 0
@@ -79,14 +75,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('resolveNotificationRefetchInterval', () => {
-  it('已连接时停止轮询，否则保留 30s 轮询', () => {
-    expect(resolveNotificationRefetchInterval(true)).toBe(false)
-    expect(resolveNotificationRefetchInterval(false)).toBe(30_000)
-  })
-})
-
-describe('attachNotificationRealtimeHandlers', () => {
+describe('attachSseHandlers', () => {
   it('合法通知事件重置列表到第一页并刷新未读数', async () => {
     const source = new FakeEventSource('http://localhost/stream')
     const queryClient = createQueryClient()
@@ -111,7 +100,7 @@ describe('attachNotificationRealtimeHandlers', () => {
     const queryClient = createQueryClient()
     attach(source, queryClient)
 
-    source.emit(NOTIFICATION_REALTIME_EVENT, { data: '{bad-json' })
+    source.emit(NOTIFICATION_SSE_EVENT, { data: '{bad-json' })
     source.emitNotification({ id: 1 })
     await Promise.resolve()
 
@@ -122,11 +111,11 @@ describe('attachNotificationRealtimeHandlers', () => {
   it('open 上报已连接并重置列表补齐查询，error 上报未连接', async () => {
     const source = new FakeEventSource('http://localhost/stream')
     const queryClient = createQueryClient()
-    const onConnectedChange = vi.fn()
-    attach(source, queryClient, onConnectedChange)
+    const setConnected = vi.fn()
+    attach(source, queryClient, createActions({ setConnected }))
 
     source.emit('open')
-    expect(onConnectedChange).toHaveBeenCalledWith(true)
+    expect(setConnected).toHaveBeenCalledWith(true)
     await vi.waitFor(() => {
       expect(queryClient.resetQueries).toHaveBeenCalledTimes(1)
     })
@@ -135,37 +124,52 @@ describe('attachNotificationRealtimeHandlers', () => {
     })
 
     source.emit('error')
-    expect(onConnectedChange).toHaveBeenLastCalledWith(false)
+    expect(setConnected).toHaveBeenLastCalledWith(false)
   })
 
   it('合法通知事件递增到达序号并通知订阅者，非法负载与清理后不触发', () => {
     const source = new FakeEventSource('http://localhost/stream')
     const queryClient = createQueryClient()
     const cleanup = attach(source, queryClient)
-    const before = getNotificationArrivalSnapshot()
+    const before = useSseStore.getState().arrivalVersion
     const listener = vi.fn()
     const unsubscribe = subscribeNotificationArrival(listener)
 
     source.emitNotification(validPayload)
-    expect(getNotificationArrivalSnapshot()).toBe(before + 1)
+    expect(useSseStore.getState().arrivalVersion).toBe(before + 1)
     expect(listener).toHaveBeenCalledTimes(1)
 
     source.emitNotification({ id: 1 })
-    expect(getNotificationArrivalSnapshot()).toBe(before + 1)
+    expect(useSseStore.getState().arrivalVersion).toBe(before + 1)
     expect(listener).toHaveBeenCalledTimes(1)
 
     unsubscribe()
     cleanup()
     source.emitNotification(validPayload)
-    expect(getNotificationArrivalSnapshot()).toBe(before + 1)
+    expect(useSseStore.getState().arrivalVersion).toBe(before + 1)
     expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('连接状态变化不触发通知到达订阅者', () => {
+    const source = new FakeEventSource('http://localhost/stream')
+    const queryClient = createQueryClient()
+    const cleanup = attach(source, queryClient)
+    const listener = vi.fn()
+    const unsubscribe = subscribeNotificationArrival(listener)
+
+    source.emit('open')
+    source.emit('error')
+    expect(listener).not.toHaveBeenCalled()
+
+    unsubscribe()
+    cleanup()
   })
 
   it('清理后不再响应旧连接的事件与状态变化', async () => {
     const source = new FakeEventSource('http://localhost/stream')
     const queryClient = createQueryClient()
-    const onConnectedChange = vi.fn()
-    const cleanup = attach(source, queryClient, onConnectedChange)
+    const setConnected = vi.fn()
+    const cleanup = attach(source, queryClient, createActions({ setConnected }))
 
     cleanup()
     source.emitNotification(validPayload)
@@ -174,29 +178,29 @@ describe('attachNotificationRealtimeHandlers', () => {
 
     expect(queryClient.resetQueries).not.toHaveBeenCalled()
     expect(queryClient.invalidateQueries).not.toHaveBeenCalled()
-    expect(onConnectedChange).not.toHaveBeenCalled()
+    expect(setConnected).not.toHaveBeenCalled()
   })
 })
 
-describe('connectNotificationRealtime', () => {
+describe('connectSse', () => {
   it('携带凭证连接 SSE 端点，连接状态随 open/error 变化并在清理后关闭', () => {
     const queryClient = createQueryClient()
 
-    const cleanup = connectNotificationRealtime(queryClient)
+    const cleanup = connectSse(queryClient, createActions())
     const source = FakeEventSource.instances[0]
     expect(source).toBeDefined()
-    expect(source?.url).toBe(`${env.apiBaseUrl}/api/notifications/stream`)
+    expect(source?.url).toBe(`${env.apiBaseUrl}/api/sse/stream`)
     expect(source?.options).toEqual({ withCredentials: true })
-    expect(getNotificationRealtimeSnapshot()).toBe(false)
+    expect(useSseStore.getState().connected).toBe(false)
 
     source?.emit('open')
-    expect(getNotificationRealtimeSnapshot()).toBe(true)
+    expect(useSseStore.getState().connected).toBe(true)
 
     source?.emit('error')
-    expect(getNotificationRealtimeSnapshot()).toBe(false)
+    expect(useSseStore.getState().connected).toBe(false)
 
     cleanup()
     expect(source?.close).toHaveBeenCalledTimes(1)
-    expect(getNotificationRealtimeSnapshot()).toBe(false)
+    expect(useSseStore.getState().connected).toBe(false)
   })
 })

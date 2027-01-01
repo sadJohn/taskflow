@@ -4,6 +4,8 @@ import {
   confirmAvatarUploadSchema,
   deleteAccountSchema,
   updateProfileSchema,
+  userBatchDtoSchema,
+  userSummarySchema,
 } from '../../src/schemas/user.js'
 
 describe('user schemas', () => {
@@ -22,6 +24,25 @@ describe('user schemas', () => {
 
   it('confirmAvatarUploadSchema 拒绝空 objectKey', () => {
     expect(confirmAvatarUploadSchema.safeParse({ objectKey: ' ' }).success).toBe(false)
+  })
+
+  it('userSummarySchema 接受 id/name/imageUrl，拒绝缺 name', () => {
+    expect(userSummarySchema.parse({ id: 'u1', name: '张三', imageUrl: null })).toEqual({
+      id: 'u1',
+      name: '张三',
+      imageUrl: null,
+    })
+    expect(userSummarySchema.safeParse({ id: 'u1', imageUrl: null }).success).toBe(false)
+  })
+
+  it('userBatchDtoSchema.users 长度超 100 拒绝', () => {
+    const users = Array.from({ length: 101 }, (_, index) => ({
+      id: `u${index}`,
+      name: '张三',
+      imageUrl: null,
+    }))
+    expect(userBatchDtoSchema.safeParse({ users }).success).toBe(false)
+    expect(userBatchDtoSchema.safeParse({ users: users.slice(0, 100) }).success).toBe(true)
   })
 
   it('deleteAccountSchema 规范化并校验确认邮箱', () => {

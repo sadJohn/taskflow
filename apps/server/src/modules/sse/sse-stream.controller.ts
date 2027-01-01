@@ -3,11 +3,11 @@ import type { NodeResponse } from '@nestjs/platform-node'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
 import { AuthGuard } from '../../common/guards/auth.guard.js'
 import type { SessionUser } from '../auth/auth.service.js'
-import { NotificationRealtimeService } from './notification-realtime.service.js'
+import { SseConnectionService } from './sse-connection.service.js'
 
-@Controller('notifications')
-export class NotificationRealtimeController {
-  constructor(private readonly realtime: NotificationRealtimeService) {}
+@Controller('sse')
+export class SseStreamController {
+  constructor(private readonly sse: SseConnectionService) {}
 
   // 使用非 passthrough 的 @Res() 直接接管响应流，避免全局 ResponseInterceptor 包装 SSE 帧
   @Get('stream')
@@ -19,7 +19,7 @@ export class NotificationRealtimeController {
     response.setHeader('X-Accel-Buffering', 'no')
     response.flushHeaders()
     response.write(': connected\n\n')
-    const unsubscribe = this.realtime.register(user.id, response)
+    const unsubscribe = this.sse.register(user.id, response)
     response.on('close', unsubscribe)
   }
 }

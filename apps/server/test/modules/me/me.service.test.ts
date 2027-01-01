@@ -10,6 +10,7 @@ const findByIdMock = vi.fn()
 const updateNameMock = vi.fn()
 const updateImageMock = vi.fn()
 const listCoMemberIdsMock = vi.fn()
+const listUsersByIdsMock = vi.fn()
 const deleteByIdMock = vi.fn()
 const toPublicUrlMock = vi.fn()
 const createUploadUrlMock = vi.fn()
@@ -25,6 +26,7 @@ function createService(): MeService {
       updateName: updateNameMock,
       updateImage: updateImageMock,
       listCoMemberIds: listCoMemberIdsMock,
+      listUsersByIds: listUsersByIdsMock,
       deleteById: deleteByIdMock,
     } as unknown as MeRepository,
     {
@@ -45,6 +47,7 @@ describe('MeService', () => {
     updateNameMock.mockReset()
     updateImageMock.mockReset()
     listCoMemberIdsMock.mockReset()
+    listUsersByIdsMock.mockReset()
     deleteByIdMock.mockReset()
     toPublicUrlMock.mockReset()
     createUploadUrlMock.mockReset()
@@ -282,5 +285,38 @@ describe('MeService', () => {
     })
     expect(tryDeleteObjectMock).not.toHaveBeenCalled()
     expect(invalidateUsersMock).not.toHaveBeenCalled()
+  })
+
+  it('listUserSummaries 只返回共同成员的摘要，不含 email，按传入顺序排列', async () => {
+    const service = createService()
+    listCoMemberIdsMock.mockResolvedValue(['u2'])
+    listUsersByIdsMock.mockResolvedValue([
+      { id: 'u2', email: 'b@b.com', name: '李四', image: 'avatars/u2/a.webp' },
+    ])
+    toPublicUrlMock.mockReturnValue('http://media.test/avatars/u2/a.webp')
+    await expect(service.listUserSummaries('u9', ['u1', 'u2'])).resolves.toEqual([
+      { id: 'u2', name: '李四', imageUrl: 'http://media.test/avatars/u2/a.webp' },
+    ])
+    expect(listUsersByIdsMock).toHaveBeenCalledWith(['u2'])
+  })
+
+  it('listUserSummaries 返回本人摘要', async () => {
+    const service = createService()
+    listCoMemberIdsMock.mockResolvedValue(['u2'])
+    listUsersByIdsMock.mockResolvedValue([
+      { id: 'u9', email: 'i@b.com', name: '本人', image: null },
+    ])
+    toPublicUrlMock.mockReturnValue(null)
+    await expect(service.listUserSummaries('u9', ['u9'])).resolves.toEqual([
+      { id: 'u9', name: '本人', imageUrl: null },
+    ])
+    expect(listUsersByIdsMock).toHaveBeenCalledWith(['u9'])
+  })
+
+  it('listUserSummaries 过滤后为空时返回 [] 且不发查询', async () => {
+    const service = createService()
+    listCoMemberIdsMock.mockResolvedValue([])
+    await expect(service.listUserSummaries('u9', ['u1'])).resolves.toEqual([])
+    expect(listUsersByIdsMock).not.toHaveBeenCalled()
   })
 })

@@ -81,6 +81,19 @@ export class MeRepository {
     return rows.length > 0
   }
 
+  async listUsersByIds(userIds: string[]): Promise<MeUserRow[]> {
+    if (userIds.length === 0) return []
+    return this.db
+      .select({
+        id: schema.user.id,
+        email: schema.user.email,
+        name: schema.user.name,
+        image: schema.user.image,
+      })
+      .from(schema.user)
+      .where(inArray(schema.user.id, userIds))
+  }
+
   async listCoMemberIds(userId: string): Promise<string[]> {
     const userProjectIds = this.db
       .select({ projectId: schema.projectMember.projectId })

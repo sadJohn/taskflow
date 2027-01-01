@@ -6,7 +6,7 @@ import { PinoLogger } from 'nestjs-pino'
 import { resolveJobRequestId, runWithLogContext } from '../../../common/logging/request-context.js'
 import { withJobTimeout } from '../../jobs/job-timeout.js'
 import { JOB_TIMEOUT_MS } from '../../jobs/jobs.constants.js'
-import { NotificationRealtimeService } from '../../realtime/notification-realtime.service.js'
+import { SseEvents } from '../../sse/sse-events.js'
 import { NotificationService } from '../notification.service.js'
 import { NotificationJobRepository } from '../notification-job.repository.js'
 import { isNotificationRelevant } from '../notification-relevance.js'
@@ -23,7 +23,7 @@ export class NotificationProcessor extends WorkerHost {
   constructor(
     private readonly notifications: NotificationService,
     private readonly jobRepository: NotificationJobRepository,
-    private readonly realtime: NotificationRealtimeService,
+    private readonly sseEvents: SseEvents,
     private readonly pinoLogger: PinoLogger,
   ) {
     super()
@@ -66,7 +66,10 @@ export class NotificationProcessor extends WorkerHost {
       return
     }
     try {
-      this.realtime.publishNotification(payload.recipientId, created)
+      this.sseEvents.emit('notification.publish', {
+        userId: payload.recipientId,
+        notification: created,
+      })
     } catch (error) {
       // 实时推送是旁路能力：通知已落库，推送失败不得让作业失败重试并重复写库
       this.logger.warn(

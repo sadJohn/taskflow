@@ -3,7 +3,7 @@ import { decodeCursor } from '../utils/pagination.js'
 import { cursorPaginationQuerySchema } from './pagination.js'
 
 // 服务端推送 → 前端订阅的通知事件契约，前后端必须保持一致
-export const NOTIFICATION_REALTIME_EVENT = 'notification:new'
+export const NOTIFICATION_SSE_EVENT = 'notification:new'
 
 export const NOTIFICATION_TYPES = [
   'task_assigned',

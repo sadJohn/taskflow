@@ -8,21 +8,21 @@ import type { NotificationService } from '../../../src/modules/notifications/not
 import type { NotificationJobRepository } from '../../../src/modules/notifications/notification-job.repository.js'
 import { isNotificationRelevant } from '../../../src/modules/notifications/notification-relevance.js'
 import { NotificationProcessor } from '../../../src/modules/notifications/queue/notification.processor.js'
-import type { NotificationRealtimeService } from '../../../src/modules/realtime/notification-realtime.service.js'
+import { SseEvents } from '../../../src/modules/sse/sse-events.js'
 
-const { createMock, findTaskStateMock, publishMock } = vi.hoisted(() => ({
+const { createMock, findTaskStateMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
   findTaskStateMock: vi.fn(),
-  publishMock: vi.fn(),
 }))
 
 const service = { create: createMock } as unknown as NotificationService
 const repository = { findTaskState: findTaskStateMock } as unknown as NotificationJobRepository
-const realtime = { publishNotification: publishMock } as unknown as NotificationRealtimeService
+const sseEvents = new SseEvents()
+const emitSpy = vi.spyOn(sseEvents, 'emit')
 const pinoLoggerStub = {
   runInContext: (fn: () => unknown) => fn(),
 } as unknown as PinoLogger
-const processor = new NotificationProcessor(service, repository, realtime, pinoLoggerStub)
+const processor = new NotificationProcessor(service, repository, sseEvents, pinoLoggerStub)
 const jobOf = (name: string, data: unknown): Job =>
   ({ id: 'j1', name, data, opts: { attempts: 3 } }) as unknown as Job
 
@@ -46,7 +46,7 @@ const createdDto: NotificationDto = {
 beforeEach(() => {
   createMock.mockReset()
   findTaskStateMock.mockReset()
-  publishMock.mockReset()
+  emitSpy.mockReset()
 })
 
 describe('isNotificationRelevant', () => {
@@ -134,11 +134,14 @@ describe('NotificationProcessor.process', () => {
       processor.process(jobOf('send-notification', assignedPayload)),
     ).resolves.toBeUndefined()
     expect(createMock).toHaveBeenCalledTimes(2)
-    expect(publishMock).toHaveBeenCalledTimes(1)
-    expect(publishMock).toHaveBeenCalledWith('u2', createdDto)
+    expect(emitSpy).toHaveBeenCalledTimes(1)
+    expect(emitSpy).toHaveBeenCalledWith('notification.publish', {
+      userId: 'u2',
+      notification: createdDto,
+    })
   })
 
-  it('实时推送抛错不影响作业成功', async () => {
+  it('实时广播抛错不影响作业成功', async () => {
     findTaskStateMock.mockResolvedValue({
       id: 't1',
       userId: 'u1',
@@ -147,7 +150,7 @@ describe('NotificationProcessor.process', () => {
       dueAt: null,
     })
     createMock.mockResolvedValueOnce(createdDto)
-    publishMock.mockImplementationOnce(() => {
+    emitSpy.mockImplementationOnce(() => {
       throw new Error('socket down')
     })
 
@@ -185,7 +188,7 @@ describe('NotificationProcessor.process', () => {
       return createdDto
     })
     const runInContext = vi.fn((fn: () => unknown) => fn())
-    const processorWithSpy = new NotificationProcessor(service, repository, realtime, {
+    const processorWithSpy = new NotificationProcessor(service, repository, sseEvents, {
       runInContext,
     } as unknown as PinoLogger)
 
@@ -201,7 +204,7 @@ describe('NotificationProcessor.process', () => {
 
   it('失败事件日志同样绑定作业 requestId', () => {
     const runInContext = vi.fn((fn: () => unknown) => fn())
-    const processorWithSpy = new NotificationProcessor(service, repository, realtime, {
+    const processorWithSpy = new NotificationProcessor(service, repository, sseEvents, {
       runInContext,
     } as unknown as PinoLogger)
 

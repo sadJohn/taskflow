@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { UserAvatar } from '@/components/user-avatar'
+import { useIsUserOnline, usePresenceSync } from '@/features/presence/presence-query'
 import type { TranslationKey } from '@/i18n'
 import { ApiError } from '@/lib/api-error'
 import { listItemVariants } from '@/lib/motion'
@@ -23,6 +24,51 @@ import {
   toAddProjectMemberInput,
 } from '../project-member-form'
 import { ProjectMemberRemoveDialog } from './project-member-remove-dialog'
+
+interface MemberRowProps {
+  member: ProjectMemberDto
+  isOwner: boolean
+  onRemove: (member: ProjectMemberDto) => void
+}
+
+function MemberRow({ member, isOwner, onRemove }: MemberRowProps) {
+  const { t } = useTranslation()
+  const online = useIsUserOnline(member.userId)
+
+  return (
+    <motion.li
+      layout="position"
+      variants={listItemVariants}
+      initial="hidden"
+      animate="visible"
+      exit="exit"
+      className="flex items-center justify-between gap-3 px-3 py-2.5"
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <UserAvatar name={member.name} imageUrl={member.imageUrl} size="md" online={online} />
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium">{member.name}</div>
+          <div className="truncate text-xs text-muted-foreground">{member.email}</div>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Badge variant={member.role === 'owner' ? 'default' : 'secondary'}>
+          {t(`projects.role.${member.role}`)}
+        </Badge>
+        {isOwner && member.role !== 'owner' ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('projects.members.remove')}
+            onClick={() => onRemove(member)}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        ) : null}
+      </div>
+    </motion.li>
+  )
+}
 
 export function ProjectMembersPanel({ project }: { project: ProjectDto }) {
   const { t } = useTranslation()
@@ -55,6 +101,7 @@ export function ProjectMembersPanel({ project }: { project: ProjectDto }) {
 
   const isAdding = isSubmitting || addMutation.isPending
   const members = membersQuery.data ?? []
+  usePresenceSync(members.map((member) => member.userId))
 
   return (
     <Card>
@@ -115,38 +162,12 @@ export function ProjectMembersPanel({ project }: { project: ProjectDto }) {
           <ul className="divide-y rounded-md border">
             <AnimatePresence mode="popLayout">
               {members.map((member) => (
-                <motion.li
+                <MemberRow
                   key={member.userId}
-                  layout="position"
-                  variants={listItemVariants}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  className="flex items-center justify-between gap-3 px-3 py-2.5"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <UserAvatar name={member.name} imageUrl={member.imageUrl} size="md" />
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{member.name}</div>
-                      <div className="truncate text-xs text-muted-foreground">{member.email}</div>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Badge variant={member.role === 'owner' ? 'default' : 'secondary'}>
-                      {t(`projects.role.${member.role}`)}
-                    </Badge>
-                    {isOwner && member.role !== 'owner' ? (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t('projects.members.remove')}
-                        onClick={() => setRemovingMember(member)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    ) : null}
-                  </div>
-                </motion.li>
+                  member={member}
+                  isOwner={isOwner}
+                  onRemove={setRemovingMember}
+                />
               ))}
             </AnimatePresence>
           </ul>
