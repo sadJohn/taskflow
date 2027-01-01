@@ -224,8 +224,7 @@
       "uploadingImage": "Uploading image",
       "imageLimitReached": "You can insert up to 10 images",
       "submitCreate": "Create",
-      "submitEdit": "Save",
-      "dialogHint": "Fill in the task details and save"
+      "submitEdit": "Save"
     },
     "validation": {
       "titleRequired": "Please enter a task title",

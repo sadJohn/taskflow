@@ -22,6 +22,7 @@ import { Route as AuthProjectsIndexRouteImport } from './routes/_auth/projects/i
 import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
 import { Route as AuthTasksIndexRouteImport } from './routes/_auth/tasks/index'
 import { Route as AuthTasksTaskIdRouteImport } from './routes/_auth/tasks/$taskId'
+import { Route as AuthTasksNewRouteImport } from './routes/_auth/tasks/new'
 import { Route as AuthTasksTaskIdIndexRouteImport } from './routes/_auth/tasks/$taskId/index'
 import { Route as AuthTasksTaskIdEditRouteImport } from './routes/_auth/tasks/$taskId/edit'
 
@@ -89,6 +90,11 @@ const AuthTasksTaskIdRoute = AuthTasksTaskIdRouteImport.update({
   path: '/tasks/$taskId',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthTasksNewRoute = AuthTasksNewRouteImport.update({
+  id: '/tasks/new',
+  path: '/tasks/new',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthTasksTaskIdIndexRoute = AuthTasksTaskIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -111,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/admin/knowledge': typeof AuthAdminKnowledgeRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/tasks/$taskId': typeof AuthTasksTaskIdRouteWithChildren
+  '/tasks/new': typeof AuthTasksNewRoute
   '/projects/': typeof AuthProjectsIndexRoute
   '/tasks/': typeof AuthTasksIndexRoute
   '/tasks/$taskId/edit': typeof AuthTasksTaskIdEditRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthSettingsRoute
   '/admin/knowledge': typeof AuthAdminKnowledgeRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
+  '/tasks/new': typeof AuthTasksNewRoute
   '/projects': typeof AuthProjectsIndexRoute
   '/tasks': typeof AuthTasksIndexRoute
   '/tasks/$taskId/edit': typeof AuthTasksTaskIdEditRoute
@@ -144,6 +152,7 @@ export interface FileRoutesById {
   '/_auth/admin/knowledge': typeof AuthAdminKnowledgeRoute
   '/_auth/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/_auth/tasks/$taskId': typeof AuthTasksTaskIdRouteWithChildren
+  '/_auth/tasks/new': typeof AuthTasksNewRoute
   '/_auth/projects/': typeof AuthProjectsIndexRoute
   '/_auth/tasks/': typeof AuthTasksIndexRoute
   '/_auth/tasks/$taskId/edit': typeof AuthTasksTaskIdEditRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/admin/knowledge'
     | '/projects/$projectId'
     | '/tasks/$taskId'
+    | '/tasks/new'
     | '/projects/'
     | '/tasks/'
     | '/tasks/$taskId/edit'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/admin/knowledge'
     | '/projects/$projectId'
+    | '/tasks/new'
     | '/projects'
     | '/tasks'
     | '/tasks/$taskId/edit'
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
     | '/_auth/admin/knowledge'
     | '/_auth/projects/$projectId'
     | '/_auth/tasks/$taskId'
+    | '/_auth/tasks/new'
     | '/_auth/projects/'
     | '/_auth/tasks/'
     | '/_auth/tasks/$taskId/edit'
@@ -301,6 +313,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthTasksTaskIdRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/tasks/new': {
+      id: '/_auth/tasks/new'
+      path: '/tasks/new'
+      fullPath: '/tasks/new'
+      preLoaderRoute: typeof AuthTasksNewRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/tasks/$taskId/': {
       id: '/_auth/tasks/$taskId/'
       path: '/'
@@ -339,6 +358,7 @@ interface AuthRouteRouteChildren {
   AuthAdminKnowledgeRoute: typeof AuthAdminKnowledgeRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
   AuthTasksTaskIdRoute: typeof AuthTasksTaskIdRouteWithChildren
+  AuthTasksNewRoute: typeof AuthTasksNewRoute
   AuthProjectsIndexRoute: typeof AuthProjectsIndexRoute
   AuthTasksIndexRoute: typeof AuthTasksIndexRoute
 }
@@ -350,6 +370,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthAdminKnowledgeRoute: AuthAdminKnowledgeRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
   AuthTasksTaskIdRoute: AuthTasksTaskIdRouteWithChildren,
+  AuthTasksNewRoute: AuthTasksNewRoute,
   AuthProjectsIndexRoute: AuthProjectsIndexRoute,
   AuthTasksIndexRoute: AuthTasksIndexRoute,
 }

@@ -7,12 +7,11 @@ import {
   type TaskStatus,
 } from '@repo/shared'
 import { Loader2 } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -57,20 +56,11 @@ const PRIORITY_LABEL_KEYS: Record<TaskPriority, TranslationKey> = {
 export interface TaskFormProps {
   task?: TaskDto
   defaultProjectId?: string
-  layout?: 'dialog' | 'page'
   onCancel: () => void
   onSubmitted: () => void
-  onUploadingChange?: (uploading: boolean) => void
 }
 
-export function TaskForm({
-  task,
-  defaultProjectId,
-  layout = 'dialog',
-  onCancel,
-  onSubmitted,
-  onUploadingChange,
-}: TaskFormProps) {
+export function TaskForm({ task, defaultProjectId, onCancel, onSubmitted }: TaskFormProps) {
   const { t } = useTranslation()
   const createMutation = useCreateTask()
   const updateMutation = useUpdateTask()
@@ -95,14 +85,6 @@ export function TaskForm({
   } = form
   const selectedProjectId = watch('projectId')
   const membersQuery = useProjectMembers(selectedProjectId || null)
-
-  const handleUploadingChange = useCallback(
-    (uploading: boolean) => {
-      setIsImageUploading(uploading)
-      onUploadingChange?.(uploading)
-    },
-    [onUploadingChange],
-  )
 
   const statusOptions: readonly TaskStatus[] = task
     ? getAllowedStatusOptions(task.status)
@@ -165,8 +147,7 @@ export function TaskForm({
             value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}
-            onUploadingChange={handleUploadingChange}
-            unlimitedHeight={layout === 'page'}
+            onUploadingChange={setIsImageUploading}
             ref={field.ref}
           />
         )}
@@ -322,76 +303,48 @@ export function TaskForm({
     </Button>
   )
 
-  if (layout === 'page') {
-    return (
-      <form className="space-y-4" onSubmit={onSubmit} noValidate>
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-          <div className="min-w-0 space-y-3">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{t('tasks.form.content')}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {titleField}
-                {descriptionField}
-              </CardContent>
-            </Card>
-          </div>
+  return (
+    <form className="space-y-4" onSubmit={onSubmit} noValidate>
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="min-w-0 space-y-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t('tasks.form.content')}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {titleField}
+              {descriptionField}
+            </CardContent>
+          </Card>
+        </div>
 
-          <div className="min-w-0 space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{t('tasks.detail.properties')}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {statusField}
-                {priorityField}
-                {projectField}
-                {assigneeField}
-                {dueAtField}
-              </CardContent>
-            </Card>
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t('tasks.detail.properties')}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {statusField}
+              {priorityField}
+              {projectField}
+              {assigneeField}
+              {dueAtField}
+            </CardContent>
+          </Card>
 
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleCancel}
-                disabled={isPending || isImageUploading}
-              >
-                {t('common.cancel')}
-              </Button>
-              {submitButton}
-            </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCancel}
+              disabled={isPending || isImageUploading}
+            >
+              {t('common.cancel')}
+            </Button>
+            {submitButton}
           </div>
         </div>
-      </form>
-    )
-  }
-
-  return (
-    <form className="mt-4 grid gap-4" onSubmit={onSubmit} noValidate>
-      {titleField}
-      {descriptionField}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {statusField}
-        {priorityField}
       </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {projectField}
-        {assigneeField}
-      </div>
-
-      {dueAtField}
-
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={handleCancel} disabled={isImageUploading}>
-          {t('common.cancel')}
-        </Button>
-        {submitButton}
-      </DialogFooter>
     </form>
   )
 }

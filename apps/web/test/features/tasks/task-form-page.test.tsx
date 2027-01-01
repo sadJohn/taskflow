@@ -64,9 +64,7 @@ describe('TaskForm 页面布局', () => {
     const onSubmitted = vi.fn()
 
     await act(async () => {
-      root.render(
-        <TaskForm layout="page" task={task} onCancel={onCancel} onSubmitted={onSubmitted} />,
-      )
+      root.render(<TaskForm task={task} onCancel={onCancel} onSubmitted={onSubmitted} />)
     })
 
     expect(container.textContent).toContain('任务内容')

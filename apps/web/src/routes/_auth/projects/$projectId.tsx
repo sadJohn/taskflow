@@ -14,7 +14,6 @@ import { ProjectFormDialog } from '@/features/projects/components/project-form-d
 import { ProjectMembersPanel } from '@/features/projects/components/project-members-panel'
 import { useProject } from '@/features/projects/project-hooks'
 import { TaskCard } from '@/features/tasks/components/task-card'
-import { TaskFormDialog } from '@/features/tasks/components/task-form-dialog'
 import { useTaskList } from '@/features/tasks/task-hooks'
 import { DEFAULT_TASK_LIST_QUERY } from '@/features/tasks/task-query'
 import { ApiError, isApiErrorStatus } from '@/lib/api-error'
@@ -28,7 +27,6 @@ function ProjectDetailPage() {
   const { projectId } = Route.useParams()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const [createTaskOpen, setCreateTaskOpen] = useState(false)
   const [taskPage, setTaskPage] = useState(1)
 
   const projectQuery = useProject(projectId)
@@ -135,10 +133,10 @@ function ProjectDetailPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-3">
               <CardTitle className="text-base">{t('projects.tasks.title')}</CardTitle>
-              <Button onClick={() => setCreateTaskOpen(true)}>
+              <Link to="/tasks/new" search={{ projectId: project.id }} className={buttonVariants()}>
                 <Plus className="size-4" />
                 {t('projects.tasks.create')}
-              </Button>
+              </Link>
             </CardHeader>
             <CardContent className="space-y-3">
               {taskQuery.isPending ? (
@@ -191,12 +189,6 @@ function ProjectDetailPage() {
           <ProjectActivitySection projectId={project.id} />
         </div>
       </div>
-
-      <TaskFormDialog
-        open={createTaskOpen}
-        onOpenChange={setCreateTaskOpen}
-        defaultProjectId={project.id}
-      />
 
       {project.role === 'owner' ? (
         <>

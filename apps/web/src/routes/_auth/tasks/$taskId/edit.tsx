@@ -81,7 +81,7 @@ function TaskEditPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t('tasks.form.editTitle')}</h1>
       </div>
 
-      <TaskForm layout="page" task={task} onCancel={backToDetail} onSubmitted={backToDetail} />
+      <TaskForm task={task} onCancel={backToDetail} onSubmitted={backToDetail} />
     </div>
   )
 }

@@ -224,8 +224,7 @@
       "uploadingImage": "图片上传中",
       "imageLimitReached": "描述最多插入 10 张图片",
       "submitCreate": "创建",
-      "submitEdit": "保存",
-      "dialogHint": "填写任务信息后保存"
+      "submitEdit": "保存"
     },
     "validation": {
       "titleRequired": "请输入任务标题",
