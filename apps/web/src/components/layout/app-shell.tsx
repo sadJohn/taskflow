@@ -5,7 +5,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-muted/30">
       <AppHeader />
-      <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-5">{children}</main>
     </div>
   )
 }

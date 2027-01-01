@@ -204,6 +204,8 @@
     "form": {
       "createTitle": "新建任务",
       "editTitle": "编辑任务",
+      "content": "任务内容",
+      "backToDetail": "返回任务详情",
       "title": "标题",
       "description": "描述",
       "status": "状态",
@@ -251,6 +253,7 @@
       "notFound": "任务不存在或无权访问",
       "description": "描述",
       "noDescription": "暂无描述",
+      "properties": "属性",
       "status": "状态",
       "priority": "优先级",
       "project": "项目",

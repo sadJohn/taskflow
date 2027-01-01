@@ -16,7 +16,7 @@ function SettingsPage() {
 
   if (session.isPending) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <Skeleton className="h-9 w-40" />
         <Skeleton className="h-72 w-full" />
       </div>
@@ -26,7 +26,7 @@ function SettingsPage() {
   if (!session.data) return null
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('settings.description')}</p>

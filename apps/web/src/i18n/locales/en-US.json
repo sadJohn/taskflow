@@ -204,6 +204,8 @@
     "form": {
       "createTitle": "New task",
       "editTitle": "Edit task",
+      "content": "Task content",
+      "backToDetail": "Back to task details",
       "title": "Title",
       "description": "Description",
       "status": "Status",
@@ -251,6 +253,7 @@
       "notFound": "Task not found or unavailable",
       "description": "Description",
       "noDescription": "No description",
+      "properties": "Properties",
       "status": "Status",
       "priority": "Priority",
       "project": "Project",

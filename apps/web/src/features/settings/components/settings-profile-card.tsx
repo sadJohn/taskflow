@@ -100,7 +100,7 @@ export function SettingsProfileCard({ profile }: SettingsProfileCardProps) {
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <Card>
           <CardHeader>
             <CardTitle>{t('settings.avatar.title')}</CardTitle>

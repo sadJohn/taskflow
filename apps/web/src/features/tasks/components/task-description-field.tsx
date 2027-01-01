@@ -35,6 +35,8 @@ export interface TaskDescriptionFieldProps {
   onChange: (value: string) => void
   onBlur?: () => void
   onUploadingChange?: (uploading: boolean) => void
+  /** 不限制输入与预览区域的最大高度（页面布局使用） */
+  unlimitedHeight?: boolean
   ref?: Ref<HTMLTextAreaElement>
 }
 
@@ -50,6 +52,7 @@ export function TaskDescriptionField({
   onChange,
   onBlur,
   onUploadingChange,
+  unlimitedHeight = false,
   ref,
 }: TaskDescriptionFieldProps): ReactNode {
   const { t } = useTranslation()
@@ -240,7 +243,8 @@ export function TaskDescriptionField({
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
           onPaste={handlePaste}
-          rows={4}
+          rows={8}
+          className={cn('min-h-48 resize-y', !unlimitedHeight && 'max-h-[55vh]')}
           placeholder={t('tasks.form.descriptionPlaceholder')}
         />
       </div>
@@ -250,7 +254,10 @@ export function TaskDescriptionField({
           id={`${id}-panel-preview`}
           role="tabpanel"
           aria-labelledby={`${id}-tab-preview`}
-          className="min-h-20 rounded-md border border-input bg-background px-3 py-2"
+          className={cn(
+            'min-h-48 rounded-md border border-input bg-background px-3 py-2',
+            !unlimitedHeight && 'max-h-[55vh] overflow-y-auto',
+          )}
         >
           {hasDescription(value) ? (
             <MarkdownContent>{value}</MarkdownContent>

@@ -120,7 +120,7 @@ function ProjectDetailPage() {
       </div>
 
       <Card>
-        <CardContent className="space-y-2 p-6">
+        <CardContent className="space-y-2 p-4">
           <h2 className="text-sm font-medium text-muted-foreground">
             {t('projects.form.description')}
           </h2>

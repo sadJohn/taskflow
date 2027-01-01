@@ -22,6 +22,8 @@ import { Route as AuthProjectsIndexRouteImport } from './routes/_auth/projects/i
 import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
 import { Route as AuthTasksIndexRouteImport } from './routes/_auth/tasks/index'
 import { Route as AuthTasksTaskIdRouteImport } from './routes/_auth/tasks/$taskId'
+import { Route as AuthTasksTaskIdIndexRouteImport } from './routes/_auth/tasks/$taskId/index'
+import { Route as AuthTasksTaskIdEditRouteImport } from './routes/_auth/tasks/$taskId/edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -87,6 +89,16 @@ const AuthTasksTaskIdRoute = AuthTasksTaskIdRouteImport.update({
   path: '/tasks/$taskId',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthTasksTaskIdIndexRoute = AuthTasksTaskIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthTasksTaskIdRoute,
+} as any)
+const AuthTasksTaskIdEditRoute = AuthTasksTaskIdEditRouteImport.update({
+  id: '/edit',
+  path: '/edit',
+  getParentRoute: () => AuthTasksTaskIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -98,9 +110,11 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthSettingsRoute
   '/admin/knowledge': typeof AuthAdminKnowledgeRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
-  '/tasks/$taskId': typeof AuthTasksTaskIdRoute
+  '/tasks/$taskId': typeof AuthTasksTaskIdRouteWithChildren
   '/projects/': typeof AuthProjectsIndexRoute
   '/tasks/': typeof AuthTasksIndexRoute
+  '/tasks/$taskId/edit': typeof AuthTasksTaskIdEditRoute
+  '/tasks/$taskId/': typeof AuthTasksTaskIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -112,9 +126,10 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthSettingsRoute
   '/admin/knowledge': typeof AuthAdminKnowledgeRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
-  '/tasks/$taskId': typeof AuthTasksTaskIdRoute
   '/projects': typeof AuthProjectsIndexRoute
   '/tasks': typeof AuthTasksIndexRoute
+  '/tasks/$taskId/edit': typeof AuthTasksTaskIdEditRoute
+  '/tasks/$taskId': typeof AuthTasksTaskIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -128,9 +143,11 @@ export interface FileRoutesById {
   '/_auth/settings': typeof AuthSettingsRoute
   '/_auth/admin/knowledge': typeof AuthAdminKnowledgeRoute
   '/_auth/projects/$projectId': typeof AuthProjectsProjectIdRoute
-  '/_auth/tasks/$taskId': typeof AuthTasksTaskIdRoute
+  '/_auth/tasks/$taskId': typeof AuthTasksTaskIdRouteWithChildren
   '/_auth/projects/': typeof AuthProjectsIndexRoute
   '/_auth/tasks/': typeof AuthTasksIndexRoute
+  '/_auth/tasks/$taskId/edit': typeof AuthTasksTaskIdEditRoute
+  '/_auth/tasks/$taskId/': typeof AuthTasksTaskIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -147,6 +164,8 @@ export interface FileRouteTypes {
     | '/tasks/$taskId'
     | '/projects/'
     | '/tasks/'
+    | '/tasks/$taskId/edit'
+    | '/tasks/$taskId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -158,9 +177,10 @@ export interface FileRouteTypes {
     | '/settings'
     | '/admin/knowledge'
     | '/projects/$projectId'
-    | '/tasks/$taskId'
     | '/projects'
     | '/tasks'
+    | '/tasks/$taskId/edit'
+    | '/tasks/$taskId'
   id:
     | '__root__'
     | '/'
@@ -176,6 +196,8 @@ export interface FileRouteTypes {
     | '/_auth/tasks/$taskId'
     | '/_auth/projects/'
     | '/_auth/tasks/'
+    | '/_auth/tasks/$taskId/edit'
+    | '/_auth/tasks/$taskId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -279,8 +301,36 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthTasksTaskIdRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/tasks/$taskId/': {
+      id: '/_auth/tasks/$taskId/'
+      path: '/'
+      fullPath: '/tasks/$taskId/'
+      preLoaderRoute: typeof AuthTasksTaskIdIndexRouteImport
+      parentRoute: typeof AuthTasksTaskIdRoute
+    }
+    '/_auth/tasks/$taskId/edit': {
+      id: '/_auth/tasks/$taskId/edit'
+      path: '/edit'
+      fullPath: '/tasks/$taskId/edit'
+      preLoaderRoute: typeof AuthTasksTaskIdEditRouteImport
+      parentRoute: typeof AuthTasksTaskIdRoute
+    }
   }
 }
+
+interface AuthTasksTaskIdRouteChildren {
+  AuthTasksTaskIdEditRoute: typeof AuthTasksTaskIdEditRoute
+  AuthTasksTaskIdIndexRoute: typeof AuthTasksTaskIdIndexRoute
+}
+
+const AuthTasksTaskIdRouteChildren: AuthTasksTaskIdRouteChildren = {
+  AuthTasksTaskIdEditRoute: AuthTasksTaskIdEditRoute,
+  AuthTasksTaskIdIndexRoute: AuthTasksTaskIdIndexRoute,
+}
+
+const AuthTasksTaskIdRouteWithChildren = AuthTasksTaskIdRoute._addFileChildren(
+  AuthTasksTaskIdRouteChildren,
+)
 
 interface AuthRouteRouteChildren {
   AuthAiRoute: typeof AuthAiRoute
@@ -288,7 +338,7 @@ interface AuthRouteRouteChildren {
   AuthSettingsRoute: typeof AuthSettingsRoute
   AuthAdminKnowledgeRoute: typeof AuthAdminKnowledgeRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
-  AuthTasksTaskIdRoute: typeof AuthTasksTaskIdRoute
+  AuthTasksTaskIdRoute: typeof AuthTasksTaskIdRouteWithChildren
   AuthProjectsIndexRoute: typeof AuthProjectsIndexRoute
   AuthTasksIndexRoute: typeof AuthTasksIndexRoute
 }
@@ -299,7 +349,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthSettingsRoute: AuthSettingsRoute,
   AuthAdminKnowledgeRoute: AuthAdminKnowledgeRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
-  AuthTasksTaskIdRoute: AuthTasksTaskIdRoute,
+  AuthTasksTaskIdRoute: AuthTasksTaskIdRouteWithChildren,
   AuthProjectsIndexRoute: AuthProjectsIndexRoute,
   AuthTasksIndexRoute: AuthTasksIndexRoute,
 }
