@@ -119,73 +119,78 @@ function ProjectDetailPage() {
         ) : null}
       </div>
 
-      <Card>
-        <CardContent className="space-y-2 p-4">
-          <h2 className="text-sm font-medium text-muted-foreground">
-            {t('projects.form.description')}
-          </h2>
-          <p className="text-sm whitespace-pre-wrap">
-            {project.description ?? t('projects.noDescription')}
-          </p>
-        </CardContent>
-      </Card>
-
-      <ProjectMembersPanel project={project} />
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
-          <CardTitle className="text-base">{t('projects.tasks.title')}</CardTitle>
-          <Button onClick={() => setCreateTaskOpen(true)}>
-            <Plus className="size-4" />
-            {t('projects.tasks.create')}
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {taskQuery.isPending ? (
-            <div className="space-y-2">
-              {[0, 1, 2].map((index) => (
-                <Skeleton key={index} className="h-20 w-full" />
-              ))}
-            </div>
-          ) : taskQuery.isError ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-destructive" role="alert">
-                {taskQuery.error instanceof ApiError
-                  ? taskQuery.error.message
-                  : t('tasks.loadError')}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <Card>
+            <CardContent className="space-y-2 p-4">
+              <h2 className="text-sm font-medium text-muted-foreground">
+                {t('projects.form.description')}
+              </h2>
+              <p className="text-sm whitespace-pre-wrap">
+                {project.description ?? t('projects.noDescription')}
               </p>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  void taskQuery.refetch()
-                }}
-              >
-                {t('common.retry')}
-              </Button>
-            </div>
-          ) : tasks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('projects.tasks.empty')}</p>
-          ) : (
-            <>
-              <div className="space-y-3">
-                <AnimatePresence mode="popLayout">
-                  {tasks.map((task) => (
-                    <TaskCard key={task.id} task={task} />
-                  ))}
-                </AnimatePresence>
-              </div>
-              <Pagination
-                page={taskQuery.data?.page ?? taskPage}
-                pageSize={taskQuery.data?.pageSize ?? DEFAULT_TASK_LIST_QUERY.pageSize}
-                total={taskQuery.data?.total ?? 0}
-                onPageChange={setTaskPage}
-              />
-            </>
-          )}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
 
-      <ProjectActivitySection projectId={project.id} />
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-3">
+              <CardTitle className="text-base">{t('projects.tasks.title')}</CardTitle>
+              <Button onClick={() => setCreateTaskOpen(true)}>
+                <Plus className="size-4" />
+                {t('projects.tasks.create')}
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {taskQuery.isPending ? (
+                <div className="space-y-2">
+                  {[0, 1, 2].map((index) => (
+                    <Skeleton key={index} className="h-20 w-full" />
+                  ))}
+                </div>
+              ) : taskQuery.isError ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-destructive" role="alert">
+                    {taskQuery.error instanceof ApiError
+                      ? taskQuery.error.message
+                      : t('tasks.loadError')}
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      void taskQuery.refetch()
+                    }}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                </div>
+              ) : tasks.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t('projects.tasks.empty')}</p>
+              ) : (
+                <>
+                  <div className="space-y-3">
+                    <AnimatePresence mode="popLayout">
+                      {tasks.map((task) => (
+                        <TaskCard key={task.id} task={task} />
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                  <Pagination
+                    page={taskQuery.data?.page ?? taskPage}
+                    pageSize={taskQuery.data?.pageSize ?? DEFAULT_TASK_LIST_QUERY.pageSize}
+                    total={taskQuery.data?.total ?? 0}
+                    onPageChange={setTaskPage}
+                  />
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          <ProjectMembersPanel project={project} />
+          <ProjectActivitySection projectId={project.id} />
+        </div>
+      </div>
 
       <TaskFormDialog
         open={createTaskOpen}

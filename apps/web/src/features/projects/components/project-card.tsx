@@ -21,7 +21,7 @@ export function ProjectCard({ project }: { project: ProjectDto }) {
       animate="visible"
       exit="exit"
     >
-      <Card className="flex flex-col gap-3 p-4">
+      <Card className="flex flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-3">
           <Link
             to="/projects/$projectId"
@@ -39,13 +39,15 @@ export function ProjectCard({ project }: { project: ProjectDto }) {
             </Badge>
           </div>
         </div>
-        <p className="line-clamp-2 text-sm text-muted-foreground">
-          {project.description ?? t('projects.noDescription')}
-        </p>
-        <span className="inline-flex items-center gap-1 self-end text-xs text-muted-foreground">
-          <CalendarClock className="size-3.5" />
-          {formatDateTime(project.updatedAt, language)}
-        </span>
+        <div className="flex items-end justify-between gap-3">
+          <p className="line-clamp-1 min-w-0 flex-1 text-sm text-muted-foreground">
+            {project.description ?? t('projects.noDescription')}
+          </p>
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+            <CalendarClock className="size-3.5" />
+            {formatDateTime(project.updatedAt, language)}
+          </span>
+        </div>
       </Card>
     </motion.div>
   )
