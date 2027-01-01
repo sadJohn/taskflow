@@ -4,6 +4,7 @@ import {
   commentSchema,
   createCommentSchema,
 } from '../../src/schemas/comment.js'
+import { encodeCursor } from '../../src/utils/pagination.js'
 
 describe('commentSchema', () => {
   it('输出 authorImageUrl', () => {
@@ -30,12 +31,22 @@ describe('createCommentSchema', () => {
 })
 
 describe('commentListQuerySchema', () => {
-  it('使用通用分页默认值', () => {
-    expect(commentListQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 })
-    expect(commentListQuerySchema.parse({ page: '2', pageSize: '10' })).toEqual({
-      page: 2,
+  it('缺省时不带游标并返回默认 pageSize', () => {
+    expect(commentListQuerySchema.parse({})).toEqual({ pageSize: 20 })
+  })
+
+  it('接受合法游标并转换 pageSize', () => {
+    const cursor = encodeCursor({ createdAt: '2026-12-19T12:00:00.000Z', id: 'c1' })
+    expect(commentListQuerySchema.parse({ cursor, pageSize: '10' })).toEqual({
+      cursor,
       pageSize: 10,
     })
-    expect(commentListQuerySchema.safeParse({ page: '0' }).success).toBe(false)
+  })
+
+  it('拒绝非法游标与越界 pageSize', () => {
+    expect(commentListQuerySchema.safeParse({ cursor: 'not-a-cursor' }).success).toBe(false)
+    expect(commentListQuerySchema.safeParse({ cursor: '' }).success).toBe(false)
+    expect(commentListQuerySchema.safeParse({ pageSize: 0 }).success).toBe(false)
+    expect(commentListQuerySchema.safeParse({ pageSize: 101 }).success).toBe(false)
   })
 })

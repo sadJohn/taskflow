@@ -1,0 +1,98 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "daae4e94-a3cc-4b0a-bb8b-0fe144fe7772",
+  "prevIds": [
+    "e2e56c68-a708-4c13-a62d-df584c319781"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "comment",
+        "comment_task_id_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.comment_task_id_created_at_idx",
+        "n|idx|public.comment_task_id_created_at_idx",
+        "e|idx|public.comment_task_id_created_at_idx",
+        "n|rel|public.comment_task_id_created_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.comment",
+        "n|sch|public",
+        "e|col|public.comment.task_id",
+        "e|col|public.comment.created_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "comment",
+        "comment_task_id_created_at_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.comment_task_id_created_at_id_idx",
+        "n|idx|public.comment_task_id_created_at_id_idx",
+        "e|idx|public.comment_task_id_created_at_id_idx",
+        "n|rel|public.comment_task_id_created_at_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.comment",
+        "n|sch|public",
+        "n|col|public.comment.task_id",
+        "n|col|public.comment.created_at",
+        "n|col|public.comment.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "comment",
+        "name": "comment_task_id_created_at_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "task_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"comment_task_id_created_at_idx\"]"
+    }
+  ]
+}

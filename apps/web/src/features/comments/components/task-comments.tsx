@@ -1,10 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Pagination } from '@/components/pagination'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -24,14 +22,10 @@ import {
 } from '../comment-form'
 import { useCreateComment, useTaskComments } from '../comment-hooks'
 
-const COMMENTS_PAGE_SIZE = 10
-
 export function TaskComments({ taskId }: { taskId: string }) {
   const { t } = useTranslation()
   const { language } = useLanguage()
-  const [page, setPage] = useState(1)
-  const query = { page, pageSize: COMMENTS_PAGE_SIZE }
-  const commentsQuery = useTaskComments(taskId, query)
+  const commentsQuery = useTaskComments(taskId)
   const createMutation = useCreateComment(taskId)
 
   const form = useForm<CommentFormValues>({
@@ -50,7 +44,6 @@ export function TaskComments({ taskId }: { taskId: string }) {
       await createMutation.mutateAsync(toCreateCommentInput(values))
       toastSuccess('comments.toast.created')
       reset()
-      setPage(1)
     } catch (error) {
       // 失败时保留输入内容以便重试
       toastError(error)
@@ -58,7 +51,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
   })
 
   const isPosting = isSubmitting || createMutation.isPending
-  const comments = commentsQuery.data?.items ?? []
+  const comments = commentsQuery.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
     <Card>
@@ -87,7 +80,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
               <Skeleton key={index} className="h-16 w-full" />
             ))}
           </div>
-        ) : commentsQuery.isError ? (
+        ) : commentsQuery.isError && !commentsQuery.data ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <p className="text-sm text-destructive" role="alert">
@@ -144,12 +137,30 @@ export function TaskComments({ taskId }: { taskId: string }) {
                 ))}
               </AnimatePresence>
             </ul>
-            <Pagination
-              page={commentsQuery.data?.page ?? page}
-              pageSize={commentsQuery.data?.pageSize ?? COMMENTS_PAGE_SIZE}
-              total={commentsQuery.data?.total ?? 0}
-              onPageChange={setPage}
-            />
+            {commentsQuery.hasNextPage ? (
+              <div className="flex flex-col items-center gap-2">
+                {commentsQuery.isFetchNextPageError ? (
+                  <p className="text-xs text-destructive" role="alert">
+                    {t('comments.loadMoreError')}
+                  </p>
+                ) : null}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={commentsQuery.isFetchingNextPage}
+                  onClick={() => {
+                    void commentsQuery.fetchNextPage()
+                  }}
+                >
+                  {commentsQuery.isFetchingNextPage ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : null}
+                  {commentsQuery.isFetchingNextPage
+                    ? t('comments.loadingMore')
+                    : t('comments.loadMore')}
+                </Button>
+              </div>
+            ) : null}
           </>
         )}
       </CardContent>

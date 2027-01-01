@@ -418,6 +418,9 @@
     "placeholder": "Write a comment",
     "submit": "Post comment",
     "loadError": "Failed to load comments",
+    "loadMore": "Load more",
+    "loadingMore": "Loading...",
+    "loadMoreError": "Failed to load more, please retry",
     "validation": {
       "contentRequired": "Please enter a comment",
       "contentTooLong": "Comment must be at most 2000 characters"

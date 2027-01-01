@@ -3,8 +3,7 @@ import {
   type CommentDto,
   type CommentListQuery,
   type CreateCommentInput,
-  type Paginated,
-  paginate,
+  type CursorPaginated,
 } from '@repo/shared'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
@@ -13,6 +12,7 @@ import { StorageService } from '../storage/storage.service.js'
 import { TaskService } from '../tasks/task.service.js'
 import type { CommentWithAuthorRow } from './comment.repository.js'
 import { CommentRepository } from './comment.repository.js'
+import { listCommentPage } from './comment-pagination.js'
 
 function toCommentDto(
   row: CommentWithAuthorRow,
@@ -100,13 +100,10 @@ export class CommentService {
     userId: string,
     taskId: string,
     query: CommentListQuery,
-  ): Promise<Paginated<CommentDto>> {
+  ): Promise<CursorPaginated<CommentDto>> {
     await this.taskService.get(userId, taskId)
-    const { items, total } = await this.repository.listByTask(taskId, query)
-    return paginate(
-      items.map((row) => toCommentDto(row, (key) => this.storage.toPublicUrl(key))),
-      total,
-      query,
+    return listCommentPage(this.repository, taskId, query, (row) =>
+      toCommentDto(row, (key) => this.storage.toPublicUrl(key)),
     )
   }
 }

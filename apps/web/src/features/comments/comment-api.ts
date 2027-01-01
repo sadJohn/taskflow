@@ -1,9 +1,16 @@
-import type { CommentDto, CommentListQuery, CreateCommentInput, Paginated } from '@repo/shared'
+import type {
+  CommentDto,
+  CommentListQuery,
+  CreateCommentInput,
+  CursorPaginated,
+} from '@repo/shared'
 import { request } from '@/lib/api-client'
 
 export function toCommentListSearchParams(query: CommentListQuery): URLSearchParams {
   const params = new URLSearchParams()
-  params.set('page', String(query.page))
+  if (query.cursor) {
+    params.set('cursor', query.cursor)
+  }
   params.set('pageSize', String(query.pageSize))
   return params
 }
@@ -11,8 +18,8 @@ export function toCommentListSearchParams(query: CommentListQuery): URLSearchPar
 export function listTaskComments(
   taskId: string,
   query: CommentListQuery,
-): Promise<Paginated<CommentDto>> {
-  return request<Paginated<CommentDto>>(`tasks/${encodeURIComponent(taskId)}/comments`, {
+): Promise<CursorPaginated<CommentDto>> {
+  return request<CursorPaginated<CommentDto>>(`tasks/${encodeURIComponent(taskId)}/comments`, {
     searchParams: toCommentListSearchParams(query),
   })
 }

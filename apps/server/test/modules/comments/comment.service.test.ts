@@ -1,6 +1,12 @@
 import { HttpStatus } from '@nestjs/common'
 import type { DbTransaction } from '@repo/db'
-import { ErrorCode, MessageKey, type TaskDto } from '@repo/shared'
+import {
+  commentListQuerySchema,
+  ErrorCode,
+  encodeCursor,
+  MessageKey,
+  type TaskDto,
+} from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BusinessException } from '../../../src/common/exceptions/business.exception.js'
 import type { ActivityRepository } from '../../../src/modules/activities/activity.repository.js'
@@ -309,18 +315,18 @@ describe('CommentService.list', () => {
     listByTaskMock.mockReset()
   })
 
-  it('校验任务可达后返回分页评论 DTO', async () => {
+  it('校验任务可达后返回游标分页评论 DTO', async () => {
     getTaskMock.mockResolvedValue(task)
     listByTaskMock.mockResolvedValue({
       items: [{ ...commentWithAuthor, authorImage: 'avatars/u1/d.webp' }],
-      total: 1,
+      hasMore: true,
     })
-    const query = { page: 1, pageSize: 20 }
+    const query = commentListQuerySchema.parse({ pageSize: 20 })
 
     const result = await service.list('u1', 't1', query)
 
     expect(getTaskMock).toHaveBeenCalledWith('u1', 't1')
-    expect(listByTaskMock).toHaveBeenCalledWith('t1', query)
+    expect(listByTaskMock).toHaveBeenCalledWith('t1', { cursor: null, limit: 20 })
     expect(result).toEqual({
       items: [
         {
@@ -334,16 +340,61 @@ describe('CommentService.list', () => {
           updatedAt: '2026-12-19T11:00:00.000Z',
         },
       ],
-      total: 1,
-      page: 1,
-      pageSize: 20,
+      nextCursor: encodeCursor({ createdAt: '2026-12-19T11:00:00.000Z', id: 'c1' }),
     })
+  })
+
+  it('没有更多评论时 nextCursor 为 null', async () => {
+    getTaskMock.mockResolvedValue(task)
+    listByTaskMock.mockResolvedValue({ items: [commentWithAuthor], hasMore: false })
+
+    await expect(service.list('u1', 't1', { pageSize: 20 })).resolves.toEqual({
+      items: [
+        {
+          id: 'c1',
+          taskId: 't1',
+          authorId: 'u1',
+          authorName: 'User 1',
+          authorImageUrl: null,
+          content: '你好',
+          createdAt: '2026-12-19T11:00:00.000Z',
+          updatedAt: '2026-12-19T11:00:00.000Z',
+        },
+      ],
+      nextCursor: null,
+    })
+  })
+
+  it('携带游标时把解码后的 (createdAt, id) 传给仓储', async () => {
+    getTaskMock.mockResolvedValue(task)
+    listByTaskMock.mockResolvedValue({ items: [], hasMore: false })
+    const cursor = encodeCursor({ createdAt: '2026-12-19T11:00:00.000Z', id: 'c1' })
+
+    await service.list('u1', 't1', { cursor, pageSize: 10 })
+
+    expect(listByTaskMock).toHaveBeenCalledWith('t1', {
+      cursor: { createdAt: new Date('2026-12-19T11:00:00.000Z'), id: 'c1' },
+      limit: 10,
+    })
+  })
+
+  it('非法游标抛出校验错误且不查询评论', async () => {
+    getTaskMock.mockResolvedValue(task)
+
+    await expect(
+      service.list('u1', 't1', { cursor: 'not-a-cursor', pageSize: 20 }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.ValidationError,
+      messageKey: MessageKey.ValidationError,
+      status: HttpStatus.BAD_REQUEST,
+    })
+    expect(listByTaskMock).not.toHaveBeenCalled()
   })
 
   it('任务不可访问时抛出 404 且不查询评论', async () => {
     getTaskMock.mockRejectedValue(taskNotFound())
 
-    await expect(service.list('u2', 't1', { page: 1, pageSize: 20 })).rejects.toMatchObject({
+    await expect(service.list('u2', 't1', { pageSize: 20 })).rejects.toMatchObject({
       code: ErrorCode.NotFound,
       messageKey: MessageKey.TaskNotFound,
       status: HttpStatus.NOT_FOUND,

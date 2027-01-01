@@ -1,13 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { type Database, type DbExecutor, schema } from '@repo/db'
-import { type PaginationQuery, toOffsetPagination } from '@repo/shared'
-import { desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, lt, or } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export type CommentRow = typeof schema.comment.$inferSelect
 export type CommentWithAuthorRow = CommentRow & {
   authorName: string
   authorImage: string | null
+}
+
+export interface CommentCursor {
+  createdAt: Date
+  id: string
+}
+
+export interface ListCommentsOptions {
+  cursor: CommentCursor | null
+  limit: number
 }
 
 export interface CreateCommentRecord {
@@ -54,25 +63,28 @@ export class CommentRepository {
 
   async listByTask(
     taskId: string,
-    query: PaginationQuery,
-  ): Promise<{ items: CommentWithAuthorRow[]; total: number }> {
+    options: ListCommentsOptions,
+  ): Promise<{ items: CommentWithAuthorRow[]; hasMore: boolean }> {
     const where = eq(schema.comment.taskId, taskId)
-    const [totalRow] = await this.db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(schema.comment)
-      .where(where)
-    const total = Number(totalRow?.total ?? 0)
-
-    const { limit, offset } = toOffsetPagination(query)
-    const items = await this.db
+    // keyset 分页：严格小于游标 (created_at, id)，避免新评论插入头部导致已加载页错位
+    const cursorCondition = options.cursor
+      ? or(
+          lt(schema.comment.createdAt, options.cursor.createdAt),
+          and(
+            eq(schema.comment.createdAt, options.cursor.createdAt),
+            lt(schema.comment.id, options.cursor.id),
+          ),
+        )
+      : undefined
+    const rows = await this.db
       .select(COMMENT_SELECTION)
       .from(schema.comment)
       .innerJoin(schema.user, eq(schema.user.id, schema.comment.authorId))
-      .where(where)
+      .where(and(where, cursorCondition))
       .orderBy(desc(schema.comment.createdAt), desc(schema.comment.id))
-      .limit(limit)
-      .offset(offset)
-
-    return { items, total }
+      // 多取一条用于判断是否还有下一页，避免额外的 count 查询
+      .limit(options.limit + 1)
+    const hasMore = rows.length > options.limit
+    return { items: hasMore ? rows.slice(0, options.limit) : rows, hasMore }
   }
 }

@@ -1024,8 +1024,9 @@ describe('任务评论与可见性集成', () => {
     })
     expect(comment.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
 
-    const comments = await commentService.list('u1', personal.id, { page: 1, pageSize: 20 })
-    expect(comments.total).toBe(1)
+    const comments = await commentService.list('u1', personal.id, { pageSize: 20 })
+    expect(comments.items).toHaveLength(1)
+    expect(comments.nextCursor).toBeNull()
     expect(comments.items[0]).toMatchObject({
       id: comment.id,
       authorId: 'u1',
@@ -1054,7 +1055,7 @@ describe('任务评论与可见性集成', () => {
 
     for (const call of [
       () => service.listActivities('u2', personal.id, activityListQuerySchema.parse({})),
-      () => commentService.list('u2', personal.id, { page: 1, pageSize: 20 }),
+      () => commentService.list('u2', personal.id, { pageSize: 20 }),
       () => commentService.create('u2', personal.id, { content: '越权' }),
     ]) {
       await expect(call()).rejects.toMatchObject({
@@ -1079,7 +1080,7 @@ describe('任务评论与可见性集成', () => {
     const comment = await commentService.create('u1', personal.id, { content: '头像评论' })
     expect(comment.authorImageUrl).toBe('http://media.test/avatars/u1/avatar.webp')
 
-    const comments = await commentService.list('u1', personal.id, { page: 1, pageSize: 20 })
+    const comments = await commentService.list('u1', personal.id, { pageSize: 20 })
     expect(comments.items[0]?.authorImageUrl).toBe('http://media.test/avatars/u1/avatar.webp')
   })
 
@@ -1098,17 +1099,42 @@ describe('任务评论与可见性集成', () => {
     await commentService.create('u1', 't-p1-a', { content: '第二条' })
     await commentService.create('u2', 't-p1-a', { content: '第三条' })
 
-    const all = await commentService.list('u2', 't-p1-a', { page: 1, pageSize: 20 })
-    expect(all.total).toBe(3)
+    const all = await commentService.list('u2', 't-p1-a', { pageSize: 20 })
+    expect(all.items).toHaveLength(3)
+    expect(all.nextCursor).toBeNull()
     expect(all.items.map((item) => item.authorName).sort()).toEqual(['User 1', 'User 2', 'User 2'])
     expect(all.items.every((item) => /^\d{4}-\d{2}-\d{2}T/.test(item.createdAt))).toBe(true)
 
-    const page1 = await commentService.list('u2', 't-p1-a', { page: 1, pageSize: 2 })
-    const page2 = await commentService.list('u2', 't-p1-a', { page: 2, pageSize: 2 })
+    const page1 = await commentService.list('u2', 't-p1-a', { pageSize: 2 })
     expect(page1.items).toHaveLength(2)
+    expect(page1.nextCursor).not.toBeNull()
+    if (!page1.nextCursor) throw new Error('评论首页缺少下一页游标')
+    const page2 = await commentService.list('u2', 't-p1-a', {
+      cursor: page1.nextCursor,
+      pageSize: 2,
+    })
     expect(page2.items).toHaveLength(1)
-    expect(page2.total).toBe(3)
+    expect(page2.nextCursor).toBeNull()
     expect(new Set([...page1.items, ...page2.items].map((item) => item.id)).size).toBe(3)
+
+    // 新评论插入头部后，从头按游标逐页拉取仍不重复、不漏项
+    await commentService.create('u1', 't-p1-a', { content: '第四条' })
+    const afterInsertPage1 = await commentService.list('u2', 't-p1-a', { pageSize: 2 })
+    expect(afterInsertPage1.nextCursor).not.toBeNull()
+    if (!afterInsertPage1.nextCursor) throw new Error('新评论后首页缺少下一页游标')
+    const afterInsertPage2 = await commentService.list('u2', 't-p1-a', {
+      cursor: afterInsertPage1.nextCursor,
+      pageSize: 2,
+    })
+    expect(
+      new Set([...afterInsertPage1.items, ...afterInsertPage2.items].map((item) => item.id)).size,
+    ).toBe(4)
+    // 沿用旧游标继续翻页不会重复已加载的评论
+    const nextPage = await commentService.list('u2', 't-p1-a', {
+      cursor: page1.nextCursor,
+      pageSize: 2,
+    })
+    expect(nextPage.items.map((item) => item.id)).not.toContain(page1.items[1]?.id)
 
     const activities = await service.listActivities(
       'u1',
@@ -1130,7 +1156,7 @@ describe('任务评论与可见性集成', () => {
   it('非项目成员无法对项目任务评论、查看评论或查看活动，均返回 404', async () => {
     for (const call of [
       () => commentService.create('u3', 't-p1-a', { content: '越权' }),
-      () => commentService.list('u3', 't-p1-a', { page: 1, pageSize: 20 }),
+      () => commentService.list('u3', 't-p1-a', { pageSize: 20 }),
       () => service.listActivities('u3', 't-p1-a', activityListQuerySchema.parse({})),
     ]) {
       await expect(call()).rejects.toMatchObject({

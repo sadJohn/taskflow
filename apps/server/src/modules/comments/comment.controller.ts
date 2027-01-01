@@ -3,9 +3,9 @@ import {
   type CommentDto,
   type CommentListQuery,
   type CreateCommentInput,
+  type CursorPaginated,
   commentListQuerySchema,
   createCommentSchema,
-  type Paginated,
 } from '@repo/shared'
 import { CurrentUser } from '../../common/decorators/current-user.decorators.js'
 import { ZodBody, ZodQuery } from '../../common/decorators/zod-param.decorator.js'
@@ -32,7 +32,7 @@ export class CommentController {
     @CurrentUser() user: SessionUser,
     @Param('taskId') taskId: string,
     @ZodQuery(commentListQuerySchema) query: CommentListQuery,
-  ): Promise<Paginated<CommentDto>> {
+  ): Promise<CursorPaginated<CommentDto>> {
     return this.commentService.list(user.id, taskId, query)
   }
 }
