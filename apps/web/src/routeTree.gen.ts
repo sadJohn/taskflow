@@ -18,6 +18,9 @@ import { Route as AuthAiRouteImport } from './routes/_auth/ai'
 import { Route as AuthNotificationsRouteImport } from './routes/_auth/notifications'
 import { Route as AuthSettingsRouteImport } from './routes/_auth/settings'
 import { Route as AuthAdminKnowledgeRouteImport } from './routes/_auth/admin/knowledge'
+import { Route as AuthInviteTokenRouteImport } from './routes/_auth/invite.$token'
+import { Route as AuthOrganizationsIndexRouteImport } from './routes/_auth/organizations/index'
+import { Route as AuthOrganizationsOrgIdRouteImport } from './routes/_auth/organizations/$orgId'
 import { Route as AuthProjectsIndexRouteImport } from './routes/_auth/projects/index'
 import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
 import { Route as AuthTasksIndexRouteImport } from './routes/_auth/tasks/index'
@@ -70,6 +73,21 @@ const AuthAdminKnowledgeRoute = AuthAdminKnowledgeRouteImport.update({
   path: '/admin/knowledge',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthInviteTokenRoute = AuthInviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthOrganizationsIndexRoute = AuthOrganizationsIndexRouteImport.update({
+  id: '/organizations/',
+  path: '/organizations/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthOrganizationsOrgIdRoute = AuthOrganizationsOrgIdRouteImport.update({
+  id: '/organizations/$orgId',
+  path: '/organizations/$orgId',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthProjectsIndexRoute = AuthProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
@@ -115,9 +133,12 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AuthNotificationsRoute
   '/settings': typeof AuthSettingsRoute
   '/admin/knowledge': typeof AuthAdminKnowledgeRoute
+  '/invite/$token': typeof AuthInviteTokenRoute
+  '/organizations/$orgId': typeof AuthOrganizationsOrgIdRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/tasks/$taskId': typeof AuthTasksTaskIdRouteWithChildren
   '/tasks/new': typeof AuthTasksNewRoute
+  '/organizations/': typeof AuthOrganizationsIndexRoute
   '/projects/': typeof AuthProjectsIndexRoute
   '/tasks/': typeof AuthTasksIndexRoute
   '/tasks/$taskId/edit': typeof AuthTasksTaskIdEditRoute
@@ -132,8 +153,11 @@ export interface FileRoutesByTo {
   '/notifications': typeof AuthNotificationsRoute
   '/settings': typeof AuthSettingsRoute
   '/admin/knowledge': typeof AuthAdminKnowledgeRoute
+  '/invite/$token': typeof AuthInviteTokenRoute
+  '/organizations/$orgId': typeof AuthOrganizationsOrgIdRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/tasks/new': typeof AuthTasksNewRoute
+  '/organizations': typeof AuthOrganizationsIndexRoute
   '/projects': typeof AuthProjectsIndexRoute
   '/tasks': typeof AuthTasksIndexRoute
   '/tasks/$taskId/edit': typeof AuthTasksTaskIdEditRoute
@@ -150,9 +174,12 @@ export interface FileRoutesById {
   '/_auth/notifications': typeof AuthNotificationsRoute
   '/_auth/settings': typeof AuthSettingsRoute
   '/_auth/admin/knowledge': typeof AuthAdminKnowledgeRoute
+  '/_auth/invite/$token': typeof AuthInviteTokenRoute
+  '/_auth/organizations/$orgId': typeof AuthOrganizationsOrgIdRoute
   '/_auth/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/_auth/tasks/$taskId': typeof AuthTasksTaskIdRouteWithChildren
   '/_auth/tasks/new': typeof AuthTasksNewRoute
+  '/_auth/organizations/': typeof AuthOrganizationsIndexRoute
   '/_auth/projects/': typeof AuthProjectsIndexRoute
   '/_auth/tasks/': typeof AuthTasksIndexRoute
   '/_auth/tasks/$taskId/edit': typeof AuthTasksTaskIdEditRoute
@@ -169,9 +196,12 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/settings'
     | '/admin/knowledge'
+    | '/invite/$token'
+    | '/organizations/$orgId'
     | '/projects/$projectId'
     | '/tasks/$taskId'
     | '/tasks/new'
+    | '/organizations/'
     | '/projects/'
     | '/tasks/'
     | '/tasks/$taskId/edit'
@@ -186,8 +216,11 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/settings'
     | '/admin/knowledge'
+    | '/invite/$token'
+    | '/organizations/$orgId'
     | '/projects/$projectId'
     | '/tasks/new'
+    | '/organizations'
     | '/projects'
     | '/tasks'
     | '/tasks/$taskId/edit'
@@ -203,9 +236,12 @@ export interface FileRouteTypes {
     | '/_auth/notifications'
     | '/_auth/settings'
     | '/_auth/admin/knowledge'
+    | '/_auth/invite/$token'
+    | '/_auth/organizations/$orgId'
     | '/_auth/projects/$projectId'
     | '/_auth/tasks/$taskId'
     | '/_auth/tasks/new'
+    | '/_auth/organizations/'
     | '/_auth/projects/'
     | '/_auth/tasks/'
     | '/_auth/tasks/$taskId/edit'
@@ -285,6 +321,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthAdminKnowledgeRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/invite/$token': {
+      id: '/_auth/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof AuthInviteTokenRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/organizations/': {
+      id: '/_auth/organizations/'
+      path: '/organizations'
+      fullPath: '/organizations/'
+      preLoaderRoute: typeof AuthOrganizationsIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/organizations/$orgId': {
+      id: '/_auth/organizations/$orgId'
+      path: '/organizations/$orgId'
+      fullPath: '/organizations/$orgId'
+      preLoaderRoute: typeof AuthOrganizationsOrgIdRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/projects/': {
       id: '/_auth/projects/'
       path: '/projects'
@@ -356,9 +413,12 @@ interface AuthRouteRouteChildren {
   AuthNotificationsRoute: typeof AuthNotificationsRoute
   AuthSettingsRoute: typeof AuthSettingsRoute
   AuthAdminKnowledgeRoute: typeof AuthAdminKnowledgeRoute
+  AuthInviteTokenRoute: typeof AuthInviteTokenRoute
+  AuthOrganizationsOrgIdRoute: typeof AuthOrganizationsOrgIdRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
   AuthTasksTaskIdRoute: typeof AuthTasksTaskIdRouteWithChildren
   AuthTasksNewRoute: typeof AuthTasksNewRoute
+  AuthOrganizationsIndexRoute: typeof AuthOrganizationsIndexRoute
   AuthProjectsIndexRoute: typeof AuthProjectsIndexRoute
   AuthTasksIndexRoute: typeof AuthTasksIndexRoute
 }
@@ -368,9 +428,12 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthNotificationsRoute: AuthNotificationsRoute,
   AuthSettingsRoute: AuthSettingsRoute,
   AuthAdminKnowledgeRoute: AuthAdminKnowledgeRoute,
+  AuthInviteTokenRoute: AuthInviteTokenRoute,
+  AuthOrganizationsOrgIdRoute: AuthOrganizationsOrgIdRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
   AuthTasksTaskIdRoute: AuthTasksTaskIdRouteWithChildren,
   AuthTasksNewRoute: AuthTasksNewRoute,
+  AuthOrganizationsIndexRoute: AuthOrganizationsIndexRoute,
   AuthProjectsIndexRoute: AuthProjectsIndexRoute,
   AuthTasksIndexRoute: AuthTasksIndexRoute,
 }

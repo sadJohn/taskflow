@@ -23,6 +23,7 @@ export const PRIVATE_QUERY_KEYS: readonly QueryKey[] = [
   ['tasks'],
   ['notifications'],
   ['projects'],
+  ['organizations'],
   ['ai'],
 ]
 

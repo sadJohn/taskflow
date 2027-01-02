@@ -11,6 +11,7 @@
   "nav": {
     "tasks": "任务",
     "projects": "项目",
+    "organizations": "团体",
     "ai": "AI 助手",
     "support": "智能客服"
   },
@@ -385,7 +386,123 @@
       "user_not_found": "用户不存在",
       "member_not_found": "项目成员不存在",
       "member_exists": "该用户已是项目成员",
-      "owner_cannot_be_removed": "项目所有者不能被移除"
+      "owner_cannot_be_removed": "项目所有者不能被移除",
+      "member_must_be_org_member": "该用户不是组织成员，无法加入项目"
+    }
+  },
+  "organization": {
+    "error": {
+      "not_found": "组织不存在",
+      "member_not_found": "组织成员不存在",
+      "owner_cannot_leave": "组织所有者需先转让组织所有权或解散组织",
+      "member_owns_projects": "你在该组织内仍拥有项目，请先转让项目所有权",
+      "has_projects": "组织内仍有项目，无法解散",
+      "limit_reached": "最多只能拥有 10 个组织",
+      "invitation_invalid": "邀请链接无效或已过期"
+    }
+  },
+  "organizations": {
+    "title": "团体",
+    "description": "管理你加入或创建的团体",
+    "noDescription": "暂无简介",
+    "loadError": "加载团体失败",
+    "create": "创建团体",
+    "empty": {
+      "title": "暂无团体",
+      "hint": "点击“创建团体”开始创建，或通过邀请链接加入团体"
+    },
+    "role": {
+      "owner": "所有者",
+      "member": "成员"
+    },
+    "form": {
+      "createTitle": "创建团体",
+      "editTitle": "编辑团体",
+      "dialogHint": "填写团体信息后保存",
+      "name": "名称",
+      "namePlaceholder": "输入团体名称",
+      "description": "简介",
+      "descriptionPlaceholder": "输入团体简介（可选）",
+      "submitCreate": "创建",
+      "submitEdit": "保存"
+    },
+    "validation": {
+      "nameRequired": "请输入团体名称",
+      "nameTooLong": "名称不能超过 50 个字符",
+      "descriptionTooLong": "简介不能超过 500 个字符"
+    },
+    "toast": {
+      "saved": "团体已保存",
+      "deleted": "团体已解散",
+      "memberRemoved": "成员已移除",
+      "left": "已退出团体",
+      "transferred": "已转让所有权",
+      "invitationCreated": "邀请链接已生成",
+      "invitationRevoked": "邀请已撤销",
+      "invitationAccepted": "已加入团体"
+    },
+    "detail": {
+      "back": "返回团体列表",
+      "notFound": "团体不存在或无权访问",
+      "edit": "编辑",
+      "dissolve": "解散团体"
+    },
+    "dissolve": {
+      "title": "解散团体",
+      "description": "确定要解散“{{name}}”吗？此操作无法撤销。",
+      "confirm": "确认解散"
+    },
+    "members": {
+      "title": "成员",
+      "remove": "移除",
+      "removeTitle": "移除成员",
+      "removeDescription": "确定要将“{{name}}”（{{email}}）移出团体吗？",
+      "transfer": "转让所有权",
+      "transferTitle": "转让所有权",
+      "transferDescription": "确定要将“{{name}}”设为团体所有者吗？转让后你将变为普通成员。",
+      "transferConfirm": "确认转让",
+      "leave": "退出团体",
+      "leaveTitle": "退出团体",
+      "leaveDescription": "确定要退出“{{name}}”吗？",
+      "leaveConfirm": "确认退出",
+      "joinedAt": "加入时间"
+    },
+    "invitations": {
+      "title": "邀请链接",
+      "hint": "生成邀请链接，分享给他人加入团体",
+      "generate": "生成邀请链接",
+      "generatedLink": "新生成的邀请链接",
+      "copy": "复制",
+      "copyFailed": "复制失败，请手动复制链接",
+      "pendingTitle": "待接受的邀请",
+      "empty": "暂无待接受的邀请",
+      "createdAt": "创建时间",
+      "expiresAt": "过期时间",
+      "revoke": "撤销",
+      "copied": "链接已复制"
+    },
+    "invite": {
+      "title": "{{inviter}} 邀请你加入“{{organization}}”",
+      "someone": "某位用户",
+      "expiresAt": "邀请有效期至 {{date}}",
+      "accept": "接受邀请",
+      "back": "返回我的团体",
+      "invalidTitle": "邀请链接无效",
+      "invalidDescription": "该邀请链接无效或已过期，请向邀请人确认。",
+      "status": {
+        "expired": {
+          "title": "邀请已过期",
+          "description": "该邀请链接已过期，请联系邀请人重新生成。"
+        },
+        "accepted": {
+          "title": "邀请已被接受",
+          "description": "该邀请已被使用，如需加入团体请联系团体所有者重新邀请。"
+        },
+        "revoked": {
+          "title": "邀请已撤销",
+          "description": "该邀请已被撤销，请联系邀请人重新生成。"
+        }
+      }
     }
   },
   "projects": {

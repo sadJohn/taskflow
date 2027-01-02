@@ -11,6 +11,7 @@
   "nav": {
     "tasks": "Tasks",
     "projects": "Projects",
+    "organizations": "Organizations",
     "ai": "AI Assistant",
     "support": "Support"
   },
@@ -385,7 +386,123 @@
       "user_not_found": "User not found",
       "member_not_found": "Project member not found",
       "member_exists": "User is already a member of this project",
-      "owner_cannot_be_removed": "Project owner cannot be removed"
+      "owner_cannot_be_removed": "Project owner cannot be removed",
+      "member_must_be_org_member": "The user is not a member of the organization and cannot be added to the project"
+    }
+  },
+  "organization": {
+    "error": {
+      "not_found": "Organization not found",
+      "member_not_found": "Organization member not found",
+      "owner_cannot_leave": "The organization owner must transfer ownership or dissolve the organization first",
+      "member_owns_projects": "You still own projects in this organization. Please transfer project ownership first",
+      "has_projects": "The organization still has projects and cannot be dissolved",
+      "limit_reached": "You can own at most 10 organizations",
+      "invitation_invalid": "The invitation link is invalid or has expired"
+    }
+  },
+  "organizations": {
+    "title": "Organizations",
+    "description": "Manage the organizations you belong to",
+    "noDescription": "No description",
+    "loadError": "Failed to load organizations",
+    "create": "Create organization",
+    "empty": {
+      "title": "No organizations yet",
+      "hint": "Click “Create organization” to get started, or join one through an invitation link"
+    },
+    "role": {
+      "owner": "Owner",
+      "member": "Member"
+    },
+    "form": {
+      "createTitle": "Create organization",
+      "editTitle": "Edit organization",
+      "dialogHint": "Fill in the organization details and save",
+      "name": "Name",
+      "namePlaceholder": "Enter organization name",
+      "description": "Description",
+      "descriptionPlaceholder": "Enter a description (optional)",
+      "submitCreate": "Create",
+      "submitEdit": "Save"
+    },
+    "validation": {
+      "nameRequired": "Please enter an organization name",
+      "nameTooLong": "Name cannot exceed 50 characters",
+      "descriptionTooLong": "Description cannot exceed 500 characters"
+    },
+    "toast": {
+      "saved": "Organization saved",
+      "deleted": "Organization dissolved",
+      "memberRemoved": "Member removed",
+      "left": "You have left the organization",
+      "transferred": "Ownership transferred",
+      "invitationCreated": "Invitation link generated",
+      "invitationRevoked": "Invitation revoked",
+      "invitationAccepted": "You have joined the organization"
+    },
+    "detail": {
+      "back": "Back to organizations",
+      "notFound": "Organization not found or unavailable",
+      "edit": "Edit",
+      "dissolve": "Dissolve organization"
+    },
+    "dissolve": {
+      "title": "Dissolve organization",
+      "description": "Are you sure you want to dissolve “{{name}}”? This action cannot be undone.",
+      "confirm": "Dissolve"
+    },
+    "members": {
+      "title": "Members",
+      "remove": "Remove",
+      "removeTitle": "Remove member",
+      "removeDescription": "Remove “{{name}}” ({{email}}) from the organization?",
+      "transfer": "Transfer ownership",
+      "transferTitle": "Transfer ownership",
+      "transferDescription": "Make “{{name}}” the organization owner? You will become a regular member afterwards.",
+      "transferConfirm": "Transfer",
+      "leave": "Leave organization",
+      "leaveTitle": "Leave organization",
+      "leaveDescription": "Are you sure you want to leave “{{name}}”?",
+      "leaveConfirm": "Leave",
+      "joinedAt": "Joined"
+    },
+    "invitations": {
+      "title": "Invitation links",
+      "hint": "Generate an invitation link and share it so others can join the organization",
+      "generate": "Generate invitation link",
+      "generatedLink": "New invitation link",
+      "copy": "Copy",
+      "copyFailed": "Copy failed, please copy the link manually",
+      "pendingTitle": "Pending invitations",
+      "empty": "No pending invitations",
+      "createdAt": "Created",
+      "expiresAt": "Expires",
+      "revoke": "Revoke",
+      "copied": "Link copied"
+    },
+    "invite": {
+      "title": "{{inviter}} invited you to join “{{organization}}”",
+      "someone": "Someone",
+      "expiresAt": "Invitation valid until {{date}}",
+      "accept": "Accept invitation",
+      "back": "Back to my organizations",
+      "invalidTitle": "Invalid invitation link",
+      "invalidDescription": "This invitation link is invalid or has expired. Please confirm with the inviter.",
+      "status": {
+        "expired": {
+          "title": "Invitation expired",
+          "description": "This invitation link has expired. Ask the inviter to generate a new one."
+        },
+        "accepted": {
+          "title": "Invitation already accepted",
+          "description": "This invitation has already been used. Ask the organization owner to invite you again."
+        },
+        "revoked": {
+          "title": "Invitation revoked",
+          "description": "This invitation has been revoked. Ask the inviter to generate a new one."
+        }
+      }
     }
   },
   "projects": {
