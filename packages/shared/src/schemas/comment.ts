@@ -7,8 +7,8 @@ export const COMMENT_CONTENT_MAX_LENGTH = 2000
 export const commentSchema = z.object({
   id: z.string(),
   taskId: z.string(),
-  authorId: z.string(),
-  authorName: z.string(),
+  authorId: z.string().nullable(),
+  authorName: z.string().nullable(),
   authorImageUrl: z.string().nullable(),
   content: z.string(),
   createdAt: z.iso.datetime(),

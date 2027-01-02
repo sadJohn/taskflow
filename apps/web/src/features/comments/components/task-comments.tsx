@@ -107,34 +107,38 @@ export function TaskComments({ taskId }: { taskId: string }) {
           <>
             <ul className="space-y-3">
               <AnimatePresence mode="popLayout">
-                {comments.map((comment) => (
-                  <motion.li
-                    key={comment.id}
-                    layout="position"
-                    variants={listItemVariants}
-                    initial="hidden"
-                    animate="visible"
-                    exit="exit"
-                    className="rounded-md border p-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex items-center gap-2">
-                        <UserAvatar
-                          name={comment.authorName}
-                          imageUrl={comment.authorImageUrl}
-                          size="sm"
-                        />
-                        <span className="text-sm font-medium">{comment.authorName}</span>
-                      </span>
-                      <time className="text-xs text-muted-foreground">
-                        {formatDateTime(comment.createdAt, language)}
-                      </time>
-                    </div>
-                    <p className="mt-1.5 text-sm whitespace-pre-wrap wrap-break-word">
-                      {comment.content}
-                    </p>
-                  </motion.li>
-                ))}
+                {comments.map((comment) => {
+                  // 作者账号注销后 authorId/authorName 为 null，展示兜底文案
+                  const authorName = comment.authorName ?? t('common.deletedUser')
+                  return (
+                    <motion.li
+                      key={comment.id}
+                      layout="position"
+                      variants={listItemVariants}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      className="rounded-md border p-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex items-center gap-2">
+                          <UserAvatar
+                            name={authorName}
+                            imageUrl={comment.authorImageUrl}
+                            size="sm"
+                          />
+                          <span className="text-sm font-medium">{authorName}</span>
+                        </span>
+                        <time className="text-xs text-muted-foreground">
+                          {formatDateTime(comment.createdAt, language)}
+                        </time>
+                      </div>
+                      <p className="mt-1.5 text-sm whitespace-pre-wrap wrap-break-word">
+                        {comment.content}
+                      </p>
+                    </motion.li>
+                  )
+                })}
               </AnimatePresence>
             </ul>
             {commentsQuery.hasNextPage ? (

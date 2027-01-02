@@ -53,15 +53,19 @@ describe('task 表约束、索引与级联', () => {
     ).rejects.toMatchObject({ cause: { code: '22P02' } })
   })
 
-  it('外键拒绝不存在的用户，删除用户级联删除任务', async () => {
+  it('外键拒绝不存在的用户，删除项目任务创建者只将 userId 置空并保留任务', async () => {
     await expect(
       db.insert(task).values({ id: 't1', userId: 'missing', title: 'x' }),
     ).rejects.toMatchObject({ cause: { code: '23503' } })
 
-    await seedUser()
-    await db.insert(task).values({ id: 't2', userId: 'u1', title: 'x' })
+    await seedUser('u1')
+    await seedUser('u2')
+    await db.insert(project).values({ id: 'p1', ownerId: 'u2', name: '项目' })
+    await db.insert(task).values({ id: 't2', userId: 'u1', projectId: 'p1', title: 'x' })
     await db.delete(user).where(eq(user.id, 'u1'))
-    expect(await db.select().from(task)).toHaveLength(0)
+    const [row] = await db.select().from(task).where(eq(task.id, 't2'))
+    expect(row?.userId).toBeNull()
+    expect(row?.projectId).toBe('p1')
   })
 
   it('按查询路径建立索引', async () => {

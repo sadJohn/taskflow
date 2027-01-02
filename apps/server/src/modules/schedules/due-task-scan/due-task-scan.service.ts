@@ -31,10 +31,12 @@ export class DueTaskScanService {
       const overdue = candidate.dueAt.getTime() <= now.getTime()
       const type = overdue ? 'task_overdue' : 'task_due_soon'
       const dedupeKey = `${type}:${candidate.id}:${dueAt}`
-      const recipients =
-        candidate.assigneeId !== null && candidate.assigneeId !== candidate.userId
-          ? [candidate.userId, candidate.assigneeId]
-          : [candidate.userId]
+      // 任务创建者可能已注销（userId 为 null），跳过 null 收件人
+      const recipients: string[] = []
+      if (candidate.userId !== null) recipients.push(candidate.userId)
+      if (candidate.assigneeId !== null && candidate.assigneeId !== candidate.userId) {
+        recipients.push(candidate.assigneeId)
+      }
       for (const recipientId of recipients) {
         if (await this.notifications.exists(recipientId, dedupeKey)) continue
         const ok = await this.enqueuer.enqueue({

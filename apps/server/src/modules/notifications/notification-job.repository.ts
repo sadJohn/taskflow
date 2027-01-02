@@ -6,7 +6,7 @@ import { DATABASE } from '../database/database.constants.js'
 
 export interface NotificationTaskState {
   id: string
-  userId: string
+  userId: string | null
   assigneeId: string | null
   status: TaskStatus
   dueAt: Date | null
@@ -14,7 +14,7 @@ export interface NotificationTaskState {
 
 export interface DueTaskCandidate {
   id: string
-  userId: string
+  userId: string | null
   assigneeId: string | null
   title: string
   dueAt: Date

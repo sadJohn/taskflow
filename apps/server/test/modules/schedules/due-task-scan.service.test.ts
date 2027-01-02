@@ -158,4 +158,41 @@ describe('DueTaskScanService.run', () => {
       }),
     )
   })
+
+  it('创建者已注销（userId 为 null）时只通知负责人，不向 null 入队', async () => {
+    findDueTaskCandidatesMock.mockResolvedValue([
+      {
+        id: 't1',
+        userId: null,
+        assigneeId: 'u2',
+        title: '无主任务',
+        dueAt: new Date('2026-12-19T12:30:00.000Z'),
+      },
+    ])
+
+    const result = await service.run(now)
+
+    expect(enqueueMock).toHaveBeenCalledTimes(1)
+    expect(enqueueMock).toHaveBeenCalledWith(
+      expect.objectContaining({ recipientId: 'u2', type: 'task_due_soon', taskId: 't1' }),
+    )
+    expect(result).toEqual({ scanned: 1, enqueued: 1 })
+  })
+
+  it('创建者与负责人都为空时跳过入队', async () => {
+    findDueTaskCandidatesMock.mockResolvedValue([
+      {
+        id: 't1',
+        userId: null,
+        assigneeId: null,
+        title: '无人任务',
+        dueAt: new Date('2026-12-19T12:30:00.000Z'),
+      },
+    ])
+
+    const result = await service.run(now)
+
+    expect(enqueueMock).not.toHaveBeenCalled()
+    expect(result).toEqual({ scanned: 1, enqueued: 0 })
+  })
 })

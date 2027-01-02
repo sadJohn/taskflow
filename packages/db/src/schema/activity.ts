@@ -16,10 +16,8 @@ export const activity = pgTable(
     projectId: text('project_id').references(() => project.id, { onDelete: 'cascade' }),
     // 任务删除后保留活动记录，仅置空关联，原任务信息保存在 data 中
     taskId: text('task_id').references(() => task.id, { onDelete: 'set null' }),
-    // 操作者用户删除时级联清理其活动记录
-    actorId: text('actor_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+    // 操作者注销时仅置空，活动记录作为协作内容保留
+    actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
     type: activityTypeEnum('type').notNull(),
     data: jsonb('data').$type<ActivityData>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

@@ -12,10 +12,9 @@ export const task = pgTable(
   'task',
   {
     id: text('id').primaryKey().default(sql`uuidv7()`),
-    // 用户删除时级联清理其任务，避免残留无归属数据
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+    // 创建者注销时置空（项目任务保留，组织内容不随成员注销丢失）；
+    // 个人任务由 CHECK 约束兜底：必须有 projectId 或 userId 之一
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
     // 为空即个人任务，仅创建者可见；非空为项目任务，随项目删除级联清理
     projectId: text('project_id').references(() => project.id, { onDelete: 'cascade' }),
     // 仅项目任务可设置负责人；用户删除时置空避免阻塞账号删除
@@ -44,5 +43,10 @@ export const task = pgTable(
     index('task_description_trgm_idx').using('gin', table.description.op('gin_trgm_ops')),
     // 数据库层兜底空白标题，不能只依赖前端或服务端校验
     check('task_title_non_empty', sql`char_length(btrim(${table.title})) > 0`),
+    // 个人任务（无 projectId）必须保留创建者；项目任务允许创建者注销后为空
+    check(
+      'task_personal_requires_creator',
+      sql`${table.projectId} IS NOT NULL OR ${table.userId} IS NOT NULL`,
+    ),
   ],
 )

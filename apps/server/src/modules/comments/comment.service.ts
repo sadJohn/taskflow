@@ -72,7 +72,10 @@ export class CommentService {
         tx,
       )
       // Outbox 与评论、活动同事务写入；提交后再发布，避免在事务中做外部网络请求
-      const recipients = new Set([task.userId, ...(task.assigneeId ? [task.assigneeId] : [])])
+      // 任务创建者可能已注销（userId 为 null），收件人集合只加入非 null 用户
+      const recipients = new Set<string>()
+      if (task.userId !== null) recipients.add(task.userId)
+      if (task.assigneeId !== null) recipients.add(task.assigneeId)
       recipients.delete(userId)
       for (const recipientId of recipients) {
         const outboxId = await this.outbox.stage(tx, {

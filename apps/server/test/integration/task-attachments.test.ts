@@ -296,11 +296,15 @@ describe('TaskAttachmentService 集成', () => {
     )
   })
 
-  it('删除上传者账号后附件行级联清理', async () => {
+  it('删除上传者账号后附件行保留且 uploaderId 置空，创建者仍可删除', async () => {
     await insertProject('p7')
     await insertTask('t7', 'u1', 'p7')
-    await upload('t7', 'u2')
+    const dto = await upload('t7', 'u2')
     await db.delete(schema.user).where(eq(schema.user.id, 'u2'))
+    const rows = await attachmentRepository.listByTask('t7')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.uploaderId).toBeNull()
+    await expect(service.remove('u1', 't7', dto.id)).resolves.toBeUndefined()
     await expect(attachmentRepository.listByTask('t7')).resolves.toHaveLength(0)
   })
 

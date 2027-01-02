@@ -66,7 +66,7 @@ export const confirmTaskAttachmentUploadSchema = z.object({
 export const taskAttachmentSchema = z.object({
   id: z.string(),
   taskId: z.string(),
-  uploaderId: z.string(),
+  uploaderId: z.string().nullable(),
   originalName: z.string(),
   contentType: taskAttachmentContentTypeSchema,
   sizeBytes: z.number().int().positive(),

@@ -20,6 +20,22 @@ describe('commentSchema', () => {
     })
     expect(parsed.authorImageUrl).toBeNull()
   })
+
+  it('authorId 与 authorName 可空，作者注销后评论仍可解析', () => {
+    const parsed = commentSchema.safeParse({
+      id: 'c1',
+      taskId: 't1',
+      authorId: null,
+      authorName: null,
+      authorImageUrl: null,
+      content: 'hi',
+      createdAt: '2026-12-20T00:00:00.000Z',
+      updatedAt: '2026-12-20T00:00:00.000Z',
+    })
+    expect(parsed.success).toBe(true)
+    expect(parsed.success && parsed.data.authorId).toBeNull()
+    expect(parsed.success && parsed.data.authorName).toBeNull()
+  })
 })
 
 describe('createCommentSchema', () => {

@@ -20,7 +20,7 @@ export type TaskDueScope = z.infer<typeof taskDueScopeSchema>
 
 export const taskSchema = z.object({
   id: z.string(),
-  userId: z.string(),
+  userId: z.string().nullable(),
   title: z.string(),
   description: z.string().nullable(),
   status: taskStatusSchema,

@@ -118,11 +118,11 @@ export class TaskService {
   }
 
   private async invalidateTaskCaches(
-    userIds: string[],
+    userIds: Array<string | null>,
     projectIds: Array<string | null> = [],
   ): Promise<void> {
     try {
-      const affected = new Set(userIds)
+      const affected = new Set(userIds.filter((id): id is string => id !== null))
       const uniqueProjectIds = new Set(projectIds.filter((id): id is string => id !== null))
       for (const projectId of uniqueProjectIds) {
         for (const memberId of await this.projectService.listMemberIds(projectId)) {

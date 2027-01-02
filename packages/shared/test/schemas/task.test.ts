@@ -75,6 +75,26 @@ describe('taskSchema', () => {
       '2026-12-19T12:30:00.000Z',
     )
   })
+
+  it('userId 可空，允许创建者注销后的项目任务', () => {
+    const base = {
+      id: '0193a5b0-0000-7000-8000-000000000000',
+      userId: null,
+      title: '任务',
+      description: null,
+      status: 'todo',
+      priority: 'medium',
+      dueAt: null,
+      projectId: 'p1',
+      assigneeId: null,
+      createdAt: '2026-12-19T12:00:00.000Z',
+      updatedAt: '2026-12-19T12:00:00.000Z',
+      completedAt: null,
+    }
+    const parsed = taskSchema.safeParse(base)
+    expect(parsed.success).toBe(true)
+    expect(parsed.success && parsed.data.userId).toBeNull()
+  })
 })
 
 describe('taskListQuerySchema', () => {

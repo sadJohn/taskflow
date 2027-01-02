@@ -575,7 +575,7 @@ describe('ProjectService 项目活动流集成', () => {
       'task_created',
       'task_updated',
     ])
-    expect(result.items.every((item) => item.actorName.length > 0)).toBe(true)
+    expect(result.items.every((item) => (item.actorName?.length ?? 0) > 0)).toBe(true)
     expect(result.items.find((item) => item.type === 'task_created')).toMatchObject({
       projectId: 'p1',
       taskId: task.id,

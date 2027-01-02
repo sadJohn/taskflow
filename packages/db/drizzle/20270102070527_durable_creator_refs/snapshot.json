@@ -1,0 +1,267 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "975e4329-bf6d-4bc8-9e4b-4cb0241f6283",
+  "prevIds": [
+    "8ec42403-073d-4ca0-a54d-4e45358d205e"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "task",
+        "user_id"
+      ],
+      "writes": [
+        "s|colprop|public.task.user_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.task",
+        "n|sch|public",
+        "n|col|public.task.user_id"
+      ],
+      "sqlHash": "ae579df364c72dd3"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activity",
+        "actor_id"
+      ],
+      "writes": [
+        "s|colprop|public.activity.actor_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.activity",
+        "n|sch|public",
+        "n|col|public.activity.actor_id"
+      ],
+      "sqlHash": "d68a346016c99b02"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "comment",
+        "author_id"
+      ],
+      "writes": [
+        "s|colprop|public.comment.author_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.comment",
+        "n|sch|public",
+        "n|col|public.comment.author_id"
+      ],
+      "sqlHash": "38453791e147490a"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "task_attachment",
+        "uploader_id"
+      ],
+      "writes": [
+        "s|colprop|public.task_attachment.uploader_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.task_attachment",
+        "n|sch|public",
+        "n|col|public.task_attachment.uploader_id"
+      ],
+      "sqlHash": "9af9152cf2c5cc95"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task"
+      ],
+      "writes": [
+        "s|fk|public.task.task_user_id_user_id_fkey",
+        "n|fk|public.task.task_user_id_user_id_fkey",
+        "e|fk|public.task.task_user_id_user_id_fkey",
+        "n|con|public.task.task_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.task.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ],
+      "sqlHash": "11c6be8d022ddcba"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "activity"
+      ],
+      "writes": [
+        "s|fk|public.activity.activity_actor_id_user_id_fkey",
+        "n|fk|public.activity.activity_actor_id_user_id_fkey",
+        "e|fk|public.activity.activity_actor_id_user_id_fkey",
+        "n|con|public.activity.activity_actor_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.activity",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.activity.actor_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ],
+      "sqlHash": "9f21132fd539b1ad"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "comment"
+      ],
+      "writes": [
+        "s|fk|public.comment.comment_author_id_user_id_fkey",
+        "n|fk|public.comment.comment_author_id_user_id_fkey",
+        "e|fk|public.comment.comment_author_id_user_id_fkey",
+        "n|con|public.comment.comment_author_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.comment",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.comment.author_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ],
+      "sqlHash": "82fb55c712606edd"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_attachment"
+      ],
+      "writes": [
+        "s|fk|public.task_attachment.task_attachment_uploader_id_user_id_fkey",
+        "n|fk|public.task_attachment.task_attachment_uploader_id_user_id_fkey",
+        "e|fk|public.task_attachment.task_attachment_uploader_id_user_id_fkey",
+        "n|con|public.task_attachment.task_attachment_uploader_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_attachment",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.task_attachment.uploader_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ],
+      "sqlHash": "77daaa2b5661a94e"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "task"
+      ],
+      "writes": [
+        "s|ck|public.task.task_personal_requires_creator",
+        "n|ck|public.task.task_personal_requires_creator",
+        "e|ck|public.task.task_personal_requires_creator",
+        "n|con|public.task.task_personal_requires_creator"
+      ],
+      "reads": [
+        "n|tbl|public.task",
+        "n|sch|public",
+        "n|col|public.task.project_id",
+        "n|col|public.task.user_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task",
+        "name": "task_personal_requires_creator",
+        "value": "\"project_id\" IS NOT NULL OR \"user_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"task\",\"user_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"activity\",\"actor_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"comment\",\"author_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"task_attachment\",\"uploader_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"task\",\"task_user_id_user_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"activity\",\"activity_actor_id_user_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"comment\",\"comment_author_id_user_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"task_attachment\",\"task_attachment_uploader_id_user_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    }
+  ]
+}

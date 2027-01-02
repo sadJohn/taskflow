@@ -48,6 +48,22 @@ describe('activitySchema', () => {
     }
     expect(activitySchema.parse(dto)).toEqual(dto)
   })
+
+  it('actorId 与 actorName 可空，操作者注销后活动仍可解析', () => {
+    const parsed = activitySchema.safeParse({
+      id: 'a1',
+      projectId: null,
+      taskId: 't1',
+      actorId: null,
+      actorName: null,
+      type: 'task_created',
+      data: { taskId: 't1', title: '任务' },
+      createdAt: '2026-12-19T12:00:00.000Z',
+    })
+    expect(parsed.success).toBe(true)
+    expect(parsed.success && parsed.data.actorId).toBeNull()
+    expect(parsed.success && parsed.data.actorName).toBeNull()
+  })
 })
 
 describe('activityListQuerySchema', () => {

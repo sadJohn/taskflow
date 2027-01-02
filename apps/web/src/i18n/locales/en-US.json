@@ -698,6 +698,7 @@
     "not_found": "The requested resource was not found",
     "too_many_requests": "Too many requests, please try again later",
     "request_id": "Request ID: {{requestId}}",
+    "deletedUser": "Deleted user",
     "pagination": {
       "first": "First",
       "prev": "Previous",

@@ -11,10 +11,8 @@ export const comment = pgTable(
     taskId: text('task_id')
       .notNull()
       .references(() => task.id, { onDelete: 'cascade' }),
-    // 用户删除时级联清理其评论
-    authorId: text('author_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+    // 作者注销时仅置空，评论作为协作内容保留
+    authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
     content: text('content').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

@@ -2,7 +2,7 @@ import type { ActivityData } from '@repo/shared'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createDatabase } from '../src/client.js'
-import { activity, comment, project, task, user } from '../src/schema/index.js'
+import { activity, comment, project, task, taskAttachment, user } from '../src/schema/index.js'
 import { getTestDatabaseUrl } from './helpers/test-env.js'
 
 const { db, pool } = createDatabase(getTestDatabaseUrl())
@@ -13,7 +13,7 @@ async function seedUser(id = 'u1') {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE TABLE "activity", "comment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE "activity", "comment", "task_attachment", "task", "project_member", "project", "user" RESTART IDENTITY CASCADE`,
   )
 })
 
@@ -47,14 +47,16 @@ describe('comment 表约束与级联', () => {
     expect(await db.select().from(comment)).toHaveLength(0)
   })
 
-  it('删除用户级联删除其评论，不影响任务', async () => {
+  it('删除评论作者只将其评论 authorId 置空，评论保留', async () => {
     await seedUser('u1')
     await seedUser('u2')
     await db.insert(task).values({ id: 't1', userId: 'u1', title: '任务' })
     await db.insert(comment).values({ id: 'c1', taskId: 't1', authorId: 'u2', content: '你好' })
 
     await db.delete(user).where(eq(user.id, 'u2'))
-    expect(await db.select().from(comment)).toHaveLength(0)
+    const [row] = await db.select().from(comment).where(eq(comment.id, 'c1'))
+    expect(row?.authorId).toBeNull()
+    expect(row?.content).toBe('你好')
     expect(await db.select().from(task)).toHaveLength(1)
   })
 })
@@ -130,7 +132,7 @@ describe('activity 表约束与级联', () => {
     expect(rows.map((row) => row.id)).toEqual(['a2'])
   })
 
-  it('删除操作者用户级联删除其活动', async () => {
+  it('删除操作者只将活动 actorId 置空，活动保留', async () => {
     await seedUser('u1')
     await seedUser('u2')
     await db.insert(activity).values([
@@ -150,6 +152,79 @@ describe('activity 表约束与级联', () => {
 
     await db.delete(user).where(eq(user.id, 'u1'))
     const rows = await db.select().from(activity)
-    expect(rows.map((row) => row.id)).toEqual(['a2'])
+    expect(rows).toHaveLength(2)
+    expect(rows.find((row) => row.id === 'a1')?.actorId).toBeNull()
+    expect(rows.find((row) => row.id === 'a2')?.actorId).toBe('u2')
+  })
+})
+
+describe('task_attachment 表可空上传者', () => {
+  it('删除上传者只将 uploaderId 置空，附件行保留', async () => {
+    await seedUser('u1')
+    await seedUser('u2')
+    await db.insert(task).values({ id: 't1', userId: 'u1', title: '任务' })
+    await db.insert(taskAttachment).values({
+      id: 'ta1',
+      taskId: 't1',
+      uploaderId: 'u2',
+      objectKey: 'task-attachments/t1/u2/a.pdf',
+      originalName: 'a.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 1024,
+    })
+
+    await db.delete(user).where(eq(user.id, 'u2'))
+    const [row] = await db.select().from(taskAttachment).where(eq(taskAttachment.id, 'ta1'))
+    expect(row?.uploaderId).toBeNull()
+    expect(row?.originalName).toBe('a.pdf')
+    expect(await db.select().from(task)).toHaveLength(1)
+  })
+
+  it('删除任务仍级联删除其附件行', async () => {
+    await seedUser('u1')
+    await db.insert(task).values({ id: 't1', userId: 'u1', title: '任务' })
+    await db.insert(taskAttachment).values({
+      id: 'ta1',
+      taskId: 't1',
+      uploaderId: 'u1',
+      objectKey: 'task-attachments/t1/u1/a.pdf',
+      originalName: 'a.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 1024,
+    })
+
+    await db.delete(task).where(eq(task.id, 't1'))
+    expect(await db.select().from(taskAttachment)).toHaveLength(0)
+  })
+})
+
+describe('task 创建者可空化与个人任务 CHECK', () => {
+  it('删除项目任务创建者只将 userId 置空，任务保留', async () => {
+    await seedUser('u1')
+    await seedUser('u2')
+    await db.insert(project).values({ id: 'p1', ownerId: 'u1', name: '项目' })
+    await db.insert(task).values({ id: 't1', userId: 'u2', projectId: 'p1', title: '项目任务' })
+
+    await db.delete(user).where(eq(user.id, 'u2'))
+    const [row] = await db.select().from(task).where(eq(task.id, 't1'))
+    expect(row?.userId).toBeNull()
+    expect(row?.projectId).toBe('p1')
+  })
+
+  it('CHECK 拒绝既无项目也无创建者的个人任务', async () => {
+    await expect(
+      db.insert(task).values({ id: 't1', userId: null, projectId: null, title: '孤儿任务' }),
+    ).rejects.toMatchObject({ cause: { code: '23514' } })
+  })
+
+  it('项目任务允许创建者为空', async () => {
+    await seedUser('u1')
+    await db.insert(project).values({ id: 'p1', ownerId: 'u1', name: '项目' })
+    const [row] = await db
+      .insert(task)
+      .values({ id: 't1', userId: null, projectId: 'p1', title: '项目任务' })
+      .returning()
+    expect(row?.userId).toBeNull()
+    expect(row?.projectId).toBe('p1')
   })
 })

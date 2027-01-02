@@ -504,6 +504,16 @@ describe('TaskService.get', () => {
     expect(findAccessibleByIdMock).toHaveBeenCalledWith('missing', 'u1')
   })
 
+  it('创建者已注销（userId 为 null）的任务仍返回 DTO，userId 为 null', async () => {
+    findAccessibleByIdMock.mockResolvedValue({ ...baseRow, projectId: 'p1', userId: null })
+
+    await expect(service.get('u1', 't1')).resolves.toMatchObject({
+      id: 't1',
+      projectId: 'p1',
+      userId: null,
+    })
+  })
+
   it('命中缓存时直接返回缓存 DTO 且不访问仓储', async () => {
     const cachedDto: TaskDto = {
       id: 't1',
@@ -1233,6 +1243,27 @@ describe('TaskService 写路径缓存失效', () => {
     expect(invalidateUsersMock).toHaveBeenCalledTimes(1)
     const ids = invalidateUsersMock.mock.calls[0]?.[0] as string[]
     expect(new Set(ids)).toEqual(new Set(['u1', 'u2']))
+  })
+
+  it('创建者已注销（userId 为 null）时缓存失效列表过滤 null', async () => {
+    const orphaned = { ...baseRow, projectId: 'p1', userId: null }
+    findAccessibleByIdForUpdateMock.mockResolvedValue(orphaned)
+    updateAccessibleMock.mockResolvedValue(orphaned)
+    listMemberIdsMock.mockResolvedValue(['u1'])
+
+    await service.update('u1', 't1', { title: '改名' })
+
+    const updateIds = invalidateUsersMock.mock.calls[0]?.[0] as string[]
+    expect(updateIds).toEqual(['u1'])
+    expect(dashboardInvalidateUsersMock.mock.calls[0]?.[0]).toEqual(['u1'])
+
+    invalidateUsersMock.mockClear()
+    findAccessibleByIdMock.mockResolvedValue(orphaned)
+    deleteAccessibleMock.mockResolvedValue(true)
+
+    await service.remove('u1', 't1')
+
+    expect(invalidateUsersMock.mock.calls[0]?.[0]).toEqual(['u1'])
   })
 
   it('缓存失效抛错不影响写操作成功', async () => {

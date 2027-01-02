@@ -5,7 +5,7 @@ import { and, desc, eq, lt, or, type SQL } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export type ActivityRow = typeof schema.activity.$inferSelect
-export type ActivityWithActorRow = ActivityRow & { actorName: string }
+export type ActivityWithActorRow = ActivityRow & { actorName: string | null }
 
 export interface ActivityCursor {
   createdAt: Date
@@ -67,7 +67,7 @@ export class ActivityRepository {
     const rows = await this.db
       .select(ACTIVITY_SELECTION)
       .from(schema.activity)
-      .innerJoin(schema.user, eq(schema.user.id, schema.activity.actorId))
+      .leftJoin(schema.user, eq(schema.user.id, schema.activity.actorId))
       .where(and(where, cursorCondition))
       .orderBy(desc(schema.activity.createdAt), desc(schema.activity.id))
       // 多取一条用于判断是否还有下一页，避免额外的 count 查询

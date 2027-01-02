@@ -5,7 +5,7 @@ import { DATABASE } from '../database/database.constants.js'
 
 export type CommentRow = typeof schema.comment.$inferSelect
 export type CommentWithAuthorRow = CommentRow & {
-  authorName: string
+  authorName: string | null
   authorImage: string | null
 }
 
@@ -55,7 +55,7 @@ export class CommentRepository {
     const [row] = await executor
       .select(COMMENT_SELECTION)
       .from(schema.comment)
-      .innerJoin(schema.user, eq(schema.user.id, schema.comment.authorId))
+      .leftJoin(schema.user, eq(schema.user.id, schema.comment.authorId))
       .where(eq(schema.comment.id, id))
       .limit(1)
     return row ?? null
@@ -79,7 +79,7 @@ export class CommentRepository {
     const rows = await this.db
       .select(COMMENT_SELECTION)
       .from(schema.comment)
-      .innerJoin(schema.user, eq(schema.user.id, schema.comment.authorId))
+      .leftJoin(schema.user, eq(schema.user.id, schema.comment.authorId))
       .where(and(where, cursorCondition))
       .orderBy(desc(schema.comment.createdAt), desc(schema.comment.id))
       // 多取一条用于判断是否还有下一页，避免额外的 count 查询

@@ -301,6 +301,26 @@ describe('CommentService 通知触发', () => {
     expect(publishMock).toHaveBeenCalledWith(['outbox-1'])
   })
 
+  it('任务创建者已注销（userId 为 null）时只通知负责人，不向 null 暂存', async () => {
+    getTaskMock.mockResolvedValue({ ...task, userId: null, assigneeId: 'u2' })
+
+    await service.create('u3', 't1', { content: '进展如何' })
+
+    expect(stageMock).toHaveBeenCalledTimes(1)
+    expect(stageMock).toHaveBeenCalledWith(tx, expect.objectContaining({ recipientId: 'u2' }))
+    expect(stageMock.mock.calls.every(([_, payload]) => payload.recipientId !== null)).toBe(true)
+    expect(publishMock).toHaveBeenCalledWith(['outbox-1'])
+  })
+
+  it('任务创建者与负责人都为空时不暂存通知，提交后以空列表发布', async () => {
+    getTaskMock.mockResolvedValue({ ...task, userId: null, assigneeId: null })
+
+    await service.create('u3', 't1', { content: '无人认领' })
+
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(publishMock).toHaveBeenCalledWith([])
+  })
+
   it('Outbox 暂存抛错时 create 抛出异常且不发布', async () => {
     getTaskMock.mockResolvedValue({ ...task, userId: 'u1', assigneeId: 'u2' })
     stageMock.mockRejectedValueOnce(new Error('outbox down'))
@@ -363,6 +383,24 @@ describe('CommentService.list', () => {
         },
       ],
       nextCursor: null,
+    })
+  })
+
+  it('作者注销后评论保留，authorId / authorName / authorImageUrl 均为 null', async () => {
+    getTaskMock.mockResolvedValue(task)
+    listByTaskMock.mockResolvedValue({
+      items: [{ ...commentWithAuthor, authorId: null, authorName: null }],
+      hasMore: false,
+    })
+
+    const result = await service.list('u1', 't1', { pageSize: 20 })
+
+    expect(result.items[0]).toMatchObject({
+      id: 'c1',
+      authorId: null,
+      authorName: null,
+      authorImageUrl: null,
+      content: '你好',
     })
   })
 

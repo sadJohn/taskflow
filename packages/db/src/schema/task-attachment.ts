@@ -11,10 +11,8 @@ export const taskAttachment = pgTable(
     taskId: text('task_id')
       .notNull()
       .references(() => task.id, { onDelete: 'cascade' }),
-    // 上传者账号删除时级联清理其上传的附件行
-    uploaderId: text('uploader_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+    // 上传者注销时仅置空，附件行保留
+    uploaderId: text('uploader_id').references(() => user.id, { onDelete: 'set null' }),
     // 仅存对象 key，不存完整 URL；私有桶访问一律由服务端鉴权后签发短时预签名 URL
     objectKey: text('object_key').notNull(),
     originalName: text('original_name').notNull(),

@@ -4,6 +4,7 @@ import {
   TASK_ATTACHMENT_MAX_BYTES,
   TASK_ATTACHMENT_MAX_COUNT,
   TASK_ATTACHMENT_MAX_TOTAL_BYTES,
+  taskAttachmentSchema,
   taskAttachmentUploadRequestSchema,
 } from '../../src/schemas/task-attachment.js'
 
@@ -72,5 +73,20 @@ describe('task-attachment schema', () => {
         originalName: 'a'.repeat(256),
       }).success,
     ).toBe(false)
+  })
+
+  it('uploaderId 可空，上传者注销后附件仍可解析', () => {
+    const parsed = taskAttachmentSchema.safeParse({
+      id: 'a1',
+      taskId: 't1',
+      uploaderId: null,
+      originalName: 'a.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 1024,
+      createdAt: '2027-01-01T00:00:00.000Z',
+      canDelete: false,
+    })
+    expect(parsed.success).toBe(true)
+    expect(parsed.success && parsed.data.uploaderId).toBeNull()
   })
 })
