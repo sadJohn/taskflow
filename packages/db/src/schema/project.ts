@@ -2,6 +2,7 @@ import { PROJECT_ROLES, PROJECT_STATUSES } from '@repo/shared'
 import { sql } from 'drizzle-orm'
 import { check, index, pgEnum, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 import { user } from './auth.js'
+import { organization } from './organization.js'
 
 // 枚举值统一取自 @repo/shared，保证前后端校验与数据库约束一致
 export const projectStatusEnum = pgEnum('project_status', PROJECT_STATUSES)
@@ -16,6 +17,8 @@ export const project = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    // 为空即个人项目；归属组织时随组织迁移，组织下仍有项目时禁止删除组织
+    orgId: text('org_id').references(() => organization.id, { onDelete: 'restrict' }),
     description: text('description'),
     status: projectStatusEnum('status').default('active').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -23,6 +26,7 @@ export const project = pgTable(
   },
   (table) => [
     index('project_owner_id_idx').on(table.ownerId),
+    index('project_org_id_created_at_idx').on(table.orgId, table.createdAt),
     // 数据库层兜底空白项目名称，不能只依赖前端或服务端校验
     check('project_name_non_empty', sql`char_length(btrim(${table.name})) > 0`),
   ],
