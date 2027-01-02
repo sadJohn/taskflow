@@ -25,6 +25,7 @@ import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { createOrganizationServiceStub } from '../helpers/organization-stub.js'
+import { createOwnershipNotifier } from '../helpers/ownership-notifier-stub.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   createDashboardCacheStub,
@@ -63,6 +64,7 @@ const projectService = new ProjectService(
   idempotencyService,
   storageStub,
   createOrganizationServiceStub(),
+  createOwnershipNotifier(db),
 )
 const outboxRepository = new NotificationOutboxRepository(db)
 const outboxService = new NotificationOutboxService(outboxRepository, fakeEnqueuer)
@@ -92,7 +94,10 @@ async function createProjectWithMember() {
     'u1',
     createProjectSchema.parse({ name: 'Outbox 项目' }),
   )
-  await projectService.addMember('u1', project.id, { email: 'u2@example.com' })
+  // 直接写成员关系，避免混入 project_member_added 通知干扰本文件对任务 Outbox 的断言
+  await db
+    .insert(schema.projectMember)
+    .values({ projectId: project.id, userId: 'u2', role: 'member' })
   return project
 }
 
@@ -200,6 +205,26 @@ describe('通知 Outbox 集成', () => {
         .map((payload) => payload.type)
         .every((type) => type === 'task_commented'),
     ).toBe(true)
+  })
+
+  it('成员变更通知走 Outbox 暂存，入队失败后可由 flush 补发', async () => {
+    const project = await createProjectWithMember()
+    enqueueResult = false
+    await projectService.addMember('u1', project.id, { email: 'u3@example.com' })
+
+    const pendingRows = await outboxRows()
+    expect(pendingRows).toHaveLength(1)
+    expect(pendingRows[0]?.payload).toMatchObject({
+      recipientId: 'u3',
+      type: 'project_member_added',
+      taskId: null,
+      data: { projectTitle: 'Outbox 项目', actorId: 'u1' },
+    })
+    expect(pendingRows[0]?.publishedAt).toBeNull()
+
+    enqueueResult = true
+    await expect(outboxService.flushPending()).resolves.toEqual({ published: 1, failed: 0 })
+    expect((await outboxRows())[0]?.publishedAt).not.toBeNull()
   })
 
   it('Outbox 暂存失败使业务事务回滚', async () => {

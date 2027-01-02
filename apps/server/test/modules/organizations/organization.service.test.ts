@@ -11,6 +11,8 @@ import { CacheHelperService } from '../../../src/modules/cache/cache-helper.serv
 import type { DashboardCacheService } from '../../../src/modules/cache/dashboard-cache.service.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
+import type { NotificationOutboxService } from '../../../src/modules/notifications/outbox/notification-outbox.service.js'
+import { OwnershipNotifier } from '../../../src/modules/notifications/ownership-notifier.service.js'
 import type {
   OrganizationRepository,
   OrganizationWithRoleRow,
@@ -47,6 +49,7 @@ const {
   transferOwnershipMock,
   countOwnedProjectsMock,
   removeMemberWithProjectCleanupMock,
+  findOwnerUserIdMock,
   invalidateUsersMock,
   dashboardInvalidateUsersMock,
   invitationCreateMock,
@@ -72,6 +75,7 @@ const {
   transferOwnershipMock: vi.fn(),
   countOwnedProjectsMock: vi.fn(),
   removeMemberWithProjectCleanupMock: vi.fn(),
+  findOwnerUserIdMock: vi.fn(),
   invalidateUsersMock: vi.fn(),
   dashboardInvalidateUsersMock: vi.fn(),
   invitationCreateMock: vi.fn(),
@@ -101,6 +105,7 @@ const memberRepository = {
   transferOwnership: transferOwnershipMock,
   countOwnedProjects: countOwnedProjectsMock,
   removeMemberWithProjectCleanup: removeMemberWithProjectCleanupMock,
+  findOwnerUserId: findOwnerUserIdMock,
 } as unknown as OrganizationMemberRepository
 const invitationRepository = {
   create: invitationCreateMock,
@@ -121,6 +126,10 @@ const txStub = { id: 'tx' } as unknown as DbTransaction
 const transactions = {
   run: vi.fn(async (fn: (t: DbTransaction) => Promise<unknown>) => fn(txStub)),
 } as unknown as DatabaseTransactionService
+const ownershipOutbox = {
+  stage: vi.fn(async () => 'outbox-1'),
+  publish: vi.fn(async () => undefined),
+}
 const service = new OrganizationService(
   repository,
   memberRepository,
@@ -128,6 +137,7 @@ const service = new OrganizationService(
   new CacheHelperService(taskCache, dashboardCache),
   storageStub,
   invitationRepository,
+  new OwnershipNotifier(ownershipOutbox as unknown as NotificationOutboxService),
 )
 
 const now = new Date('2027-01-02T10:00:00.000Z')
@@ -169,6 +179,7 @@ beforeEach(() => {
     findRoleMock,
     addMemberMock,
     removeMemberMock,
+    findOwnerUserIdMock,
     transferOwnershipMock,
     countOwnedProjectsMock,
     removeMemberWithProjectCleanupMock,
@@ -184,6 +195,8 @@ beforeEach(() => {
   ]) {
     mock.mockReset()
   }
+  ownershipOutbox.stage.mockClear()
+  ownershipOutbox.publish.mockClear()
   invalidateUsersMock.mockResolvedValue(undefined)
   dashboardInvalidateUsersMock.mockResolvedValue(undefined)
   findByIdForUpdateMock.mockResolvedValue(orgRow)
@@ -493,6 +506,7 @@ describe('OrganizationService.removeMember / leave', () => {
     removeMemberWithProjectCleanupMock.mockResolvedValue({
       status: 'removed',
       affectedUserIds: ['u2', 'u1', 'u3'],
+      unassignedTaskCount: 2,
     })
 
     await service.removeMember('u1', 'o1', 'u2')
@@ -502,6 +516,16 @@ describe('OrganizationService.removeMember / leave', () => {
     expect(removeMemberWithProjectCleanupMock).toHaveBeenCalledWith('o1', 'u2', txStub)
     expect(invalidateUsersMock).toHaveBeenCalledWith(['u2', 'u1', 'u3'])
     expect(dashboardInvalidateUsersMock).toHaveBeenCalledWith(['u2', 'u1', 'u3'])
+    expect(ownershipOutbox.stage).toHaveBeenCalledWith(
+      txStub,
+      expect.objectContaining({
+        recipientId: 'u2',
+        type: 'organization_member_removed',
+        taskId: null,
+        data: { organizationName: '周末徒步', unassignedCount: 2 },
+      }),
+    )
+    expect(ownershipOutbox.publish).toHaveBeenCalledWith(['outbox-1'])
   })
 
   it('非 owner 调用 removeMember 先抛 FORBIDDEN；目标非成员抛 MEMBER_NOT_FOUND；目标为 owner 抛 OWNER_CANNOT_LEAVE', async () => {
@@ -561,9 +585,11 @@ describe('OrganizationService.removeMember / leave', () => {
     })
 
     findRoleMock.mockResolvedValue('member')
+    findOwnerUserIdMock.mockResolvedValue('u1')
     removeMemberWithProjectCleanupMock.mockResolvedValue({
       status: 'removed',
       affectedUserIds: ['u2', 'u1'],
+      unassignedTaskCount: 0,
     })
 
     await expect(service.leave('u2', 'o1')).resolves.toBeUndefined()
@@ -573,6 +599,15 @@ describe('OrganizationService.removeMember / leave', () => {
     expect(removeMemberWithProjectCleanupMock).toHaveBeenCalledWith('o1', 'u2', txStub)
     expect(invalidateUsersMock).toHaveBeenCalledWith(['u2', 'u1'])
     expect(dashboardInvalidateUsersMock).toHaveBeenCalledWith(['u2', 'u1'])
+    expect(ownershipOutbox.stage).toHaveBeenCalledWith(
+      txStub,
+      expect.objectContaining({
+        recipientId: 'u1',
+        type: 'organization_member_left',
+        data: { organizationName: '周末徒步', actorId: 'u2' },
+      }),
+    )
+    expect(ownershipOutbox.publish).toHaveBeenCalledWith(['outbox-1'])
   })
 
   it('缓存失效抛错不影响 removeMember / leave 成功', async () => {
@@ -580,6 +615,7 @@ describe('OrganizationService.removeMember / leave', () => {
     removeMemberWithProjectCleanupMock.mockResolvedValue({
       status: 'removed',
       affectedUserIds: ['u2'],
+      unassignedTaskCount: 1,
     })
     invalidateUsersMock.mockRejectedValueOnce(new Error('redis down'))
 
@@ -587,9 +623,11 @@ describe('OrganizationService.removeMember / leave', () => {
 
     findRoleMock.mockReset()
     findRoleMock.mockResolvedValue('member')
+    findOwnerUserIdMock.mockResolvedValue('u1')
     removeMemberWithProjectCleanupMock.mockResolvedValue({
       status: 'removed',
       affectedUserIds: ['u1'],
+      unassignedTaskCount: 0,
     })
     dashboardInvalidateUsersMock.mockRejectedValueOnce(new Error('redis down'))
 
@@ -637,6 +675,15 @@ describe('OrganizationService.transferOwnership', () => {
     expect(findByIdForUpdateMock).toHaveBeenCalledWith('o1', txStub)
     expect(transferOwnershipMock).toHaveBeenCalledWith('o1', 'u1', 'u2', txStub)
     expect(invalidateUsersMock).not.toHaveBeenCalled()
+    expect(ownershipOutbox.stage).toHaveBeenCalledWith(
+      txStub,
+      expect.objectContaining({
+        recipientId: 'u2',
+        type: 'organization_ownership_transferred',
+        data: { organizationName: '周末徒步', actorId: 'u1' },
+      }),
+    )
+    expect(ownershipOutbox.publish).toHaveBeenCalledWith(['outbox-1'])
   })
 })
 
@@ -936,6 +983,7 @@ describe('OrganizationService.acceptInvitation', () => {
   it('pending + 已是成员：不重复插入，仍标记 accepted 并返回现有角色', async () => {
     invitationFindRowForUpdateByTokenMock.mockResolvedValue(invitationRow())
     findRoleMock.mockResolvedValue('member')
+    findOwnerUserIdMock.mockResolvedValue('u1')
     invitationMarkAcceptedMock.mockResolvedValue(true)
     findForUserMock.mockResolvedValue({ ...ownerRow, role: 'member' })
 
@@ -947,11 +995,21 @@ describe('OrganizationService.acceptInvitation', () => {
     expect(findRoleMock).toHaveBeenCalledWith('o1', 'u2', txStub)
     expect(addMemberMock).not.toHaveBeenCalled()
     expect(invitationMarkAcceptedMock).toHaveBeenCalledWith('i1', 'u2', expect.any(Date), txStub)
+    expect(ownershipOutbox.stage).toHaveBeenCalledWith(
+      txStub,
+      expect.objectContaining({
+        recipientId: 'u1',
+        type: 'organization_member_joined',
+        data: { organizationName: '周末徒步', actorId: 'u2' },
+      }),
+    )
+    expect(ownershipOutbox.publish).toHaveBeenCalledWith(['outbox-1'])
   })
 
   it('pending + 新用户：插入成员、标记 accepted 并返回 member；addMember 并发返回 null 仍成功', async () => {
     invitationFindRowForUpdateByTokenMock.mockResolvedValue(invitationRow())
     findRoleMock.mockResolvedValue(null)
+    findOwnerUserIdMock.mockResolvedValue('u1')
     addMemberMock.mockResolvedValue(null)
     invitationMarkAcceptedMock.mockResolvedValue(true)
     findForUserMock.mockResolvedValue({ ...ownerRow, role: 'member' })

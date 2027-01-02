@@ -646,14 +646,29 @@
       "task_commented": "Task commented",
       "task_due_soon": "Task due soon",
       "task_overdue": "Task overdue",
-      "daily_summary": "Daily summary"
+      "daily_summary": "Daily summary",
+      "project_ownership_transferred": "Project ownership transferred",
+      "organization_ownership_transferred": "Organization ownership transferred",
+      "organization_member_joined": "Member joined organization",
+      "organization_member_left": "Member left organization",
+      "organization_member_removed": "Member removed from organization",
+      "project_member_added": "Added to project",
+      "project_member_removed": "Removed from project"
     },
     "body": {
       "task_assigned": "You were assigned task \"{{title}}\"",
       "task_commented": "Task \"{{title}}\" has a new comment",
       "task_due_soon": "Task \"{{title}}\" is due soon",
       "task_overdue": "Task \"{{title}}\" is overdue",
-      "daily_summary": "{{todo}} to do, {{inProgress}} in progress, {{overdue}} overdue today"
+      "daily_summary": "{{todo}} to do, {{inProgress}} in progress, {{overdue}} overdue today",
+      "project_ownership_transferred": "You are now the owner of project \"{{projectTitle}}\"",
+      "organization_ownership_transferred": "You are now the owner of organization \"{{organizationName}}\"",
+      "organization_member_joined": "A new member joined organization \"{{organizationName}}\"",
+      "organization_member_left": "A member left organization \"{{organizationName}}\"",
+      "organization_member_removed": "You were removed from organization \"{{organizationName}}\"",
+      "organization_member_removed_tasks": "You were removed from organization \"{{organizationName}}\"; {{unassignedCount}} tasks you were assigned were unassigned",
+      "project_member_added": "You were added as a member of project \"{{projectTitle}}\"",
+      "project_member_removed": "You were removed from project \"{{projectTitle}}\""
     }
   },
   "notification": {

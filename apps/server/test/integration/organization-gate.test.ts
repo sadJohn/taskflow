@@ -36,6 +36,7 @@ import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
+import { createOwnershipNotifier } from '../helpers/ownership-notifier-stub.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   createDashboardCacheStub,
@@ -61,6 +62,7 @@ const organizations = new OrganizationService(
   new CacheHelperService(disabledTaskCache, createDashboardCacheStub()),
   storageStub,
   new OrganizationInvitationRepository(db),
+  createOwnershipNotifier(db),
 )
 const activityRepository = new ActivityRepository(db)
 const projectService = new ProjectService(
@@ -72,6 +74,7 @@ const projectService = new ProjectService(
   idempotencyService,
   storageStub,
   organizations,
+  createOwnershipNotifier(db),
 )
 const outbox = {
   stage: async () => 'outbox-id',

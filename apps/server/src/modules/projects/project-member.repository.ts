@@ -50,8 +50,11 @@ export class ProjectMemberRepository {
     return rows.map((row) => row.userId)
   }
 
-  async findUserByEmail(email: string): Promise<ProjectUserRow | null> {
-    const [row] = await this.db
+  async findUserByEmail(
+    email: string,
+    executor: DbExecutor = this.db,
+  ): Promise<ProjectUserRow | null> {
+    const [row] = await executor
       .select({
         id: schema.user.id,
         name: schema.user.name,
@@ -67,9 +70,10 @@ export class ProjectMemberRepository {
   async addMember(
     projectId: string,
     userId: string,
+    executor: DbExecutor = this.db,
   ): Promise<{ projectId: string; userId: string; role: ProjectRole; joinedAt: Date } | null> {
     // 复合主键冲突时静默跳过，天然防止并发重复添加
-    const [row] = await this.db
+    const [row] = await executor
       .insert(schema.projectMember)
       .values({ projectId, userId, role: 'member' })
       .onConflictDoNothing()

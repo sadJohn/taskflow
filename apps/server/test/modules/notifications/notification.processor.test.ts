@@ -102,6 +102,30 @@ describe('isNotificationRelevant', () => {
       ),
     ).toBe(true)
   })
+
+  it('所有权与成员变更类通知不关联任务，入队即有效', () => {
+    const memberEventTypes = [
+      'project_ownership_transferred',
+      'organization_ownership_transferred',
+      'organization_member_joined',
+      'organization_member_left',
+      'organization_member_removed',
+      'project_member_added',
+      'project_member_removed',
+    ] as const
+    for (const type of memberEventTypes) {
+      const payload: NotificationJobPayload = {
+        recipientId: 'u2',
+        type,
+        taskId: null,
+        dedupeKey: `${type}:d1`,
+        data: { projectTitle: '项目', organizationName: '组织' },
+      }
+      expect(isNotificationRelevant(payload, null)).toBe(true)
+      // 这类通知误绑 taskId 时视为无效
+      expect(isNotificationRelevant({ ...payload, taskId: 't1' }, task)).toBe(false)
+    }
+  })
 })
 
 describe('NotificationProcessor.process', () => {

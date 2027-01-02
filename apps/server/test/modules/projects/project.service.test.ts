@@ -12,6 +12,8 @@ import type { DashboardCacheService } from '../../../src/modules/cache/dashboard
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
 import type { IdempotencyService } from '../../../src/modules/idempotency/idempotency.service.js'
+import type { NotificationOutboxService } from '../../../src/modules/notifications/outbox/notification-outbox.service.js'
+import { OwnershipNotifier } from '../../../src/modules/notifications/ownership-notifier.service.js'
 import type { OrganizationService } from '../../../src/modules/organizations/organization.service.js'
 import type {
   CreateProjectRecord,
@@ -107,6 +109,10 @@ const transactions = {
   run: vi.fn(async (fn: (t: DbTransaction) => Promise<unknown>) => fn(tx)),
 } as unknown as DatabaseTransactionService
 const idempotency = {} as unknown as IdempotencyService
+const ownershipOutbox = {
+  stage: vi.fn(async () => 'outbox-1'),
+  publish: vi.fn(async () => undefined),
+}
 const service = new ProjectService(
   repository,
   memberRepository,
@@ -116,9 +122,12 @@ const service = new ProjectService(
   idempotency,
   storageStub,
   organizations,
+  new OwnershipNotifier(ownershipOutbox as unknown as NotificationOutboxService),
 )
 
 beforeEach(() => {
+  ownershipOutbox.stage.mockClear()
+  ownershipOutbox.publish.mockClear()
   invalidateUsersMock.mockReset()
   dashboardInvalidateUsersMock.mockReset()
   listUserIdsByProjectMock.mockReset()
@@ -597,8 +606,8 @@ describe('ProjectService.addMember', () => {
     const dto = await service.addMember('u1', 'p1', { email: 'u2@example.com' })
 
     expect(findVisibleByIdMock).toHaveBeenCalledWith('p1', 'u1')
-    expect(findUserByEmailMock).toHaveBeenCalledWith('u2@example.com')
-    expect(addMemberMock).toHaveBeenCalledWith('p1', 'u2')
+    expect(findUserByEmailMock).toHaveBeenCalledWith('u2@example.com', tx)
+    expect(addMemberMock).toHaveBeenCalledWith('p1', 'u2', tx)
     expect(dto).toEqual({
       projectId: 'p1',
       userId: 'u2',
@@ -608,6 +617,16 @@ describe('ProjectService.addMember', () => {
       role: 'member',
       joinedAt: '2026-12-19T11:00:00.000Z',
     })
+    expect(ownershipOutbox.stage).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        recipientId: 'u2',
+        type: 'project_member_added',
+        taskId: null,
+        data: { projectTitle: '协作项目', actorId: 'u1' },
+      }),
+    )
+    expect(ownershipOutbox.publish).toHaveBeenCalledWith(['outbox-1'])
   })
 
   it('非 owner 成员添加成员抛出 403 且不查询用户', async () => {
@@ -697,7 +716,7 @@ describe('ProjectService.addMember', () => {
       messageKey: MessageKey.ProjectMemberMustBeOrgMember,
       status: HttpStatus.BAD_REQUEST,
     })
-    expect(isMemberMock).toHaveBeenCalledWith('o1', 'u2')
+    expect(isMemberMock).toHaveBeenCalledWith('o1', 'u2', tx)
     expect(addMemberMock).not.toHaveBeenCalled()
   })
 })
@@ -723,6 +742,15 @@ describe('ProjectService.removeMember', () => {
     expect(findByIdForUpdateMock.mock.invocationCallOrder[0]).toBeLessThan(
       removeMemberMock.mock.invocationCallOrder[0] ?? 0,
     )
+    expect(ownershipOutbox.stage).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        recipientId: 'u2',
+        type: 'project_member_removed',
+        data: { projectTitle: '协作项目', actorId: 'u1' },
+      }),
+    )
+    expect(ownershipOutbox.publish).toHaveBeenCalledWith(['outbox-1'])
   })
 
   it('目标为项目 owner 时抛出 409 ProjectOwnerCannotBeRemoved', async () => {
@@ -977,6 +1005,15 @@ describe('ProjectService.transferOwnership', () => {
       transferOwnershipMock.mock.invocationCallOrder[0] ?? 0,
     )
     expect(dto).toMatchObject({ id: 'p1', ownerId: 'u2', role: 'member', orgId: null })
+    expect(ownershipOutbox.stage).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        recipientId: 'u2',
+        type: 'project_ownership_transferred',
+        data: { projectTitle: '协作项目', actorId: 'u1' },
+      }),
+    )
+    expect(ownershipOutbox.publish).toHaveBeenCalledWith(['outbox-1'])
   })
 
   it('锁内重新校验调用者仍是 owner，已被并发降级时抛出 403 且不更新归属', async () => {

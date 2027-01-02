@@ -51,6 +51,7 @@ describe('getMigrationStatus', () => {
       '20270102064005_organizations',
       '20270102070527_durable_creator_refs',
       '20270102124232_project_member_one_owner',
+      '20270102143843_notification_membership_events',
     ]
     expect(status.local.map((item) => item.name)).toEqual(migrationNames)
     expect(status.applied.map((item) => item.name)).toEqual(migrationNames)

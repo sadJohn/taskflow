@@ -24,6 +24,7 @@ import { listActivityPage } from '../activities/activity-pagination.js'
 import { CacheHelperService } from '../cache/cache-helper.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
+import { OwnershipNotifier } from '../notifications/ownership-notifier.service.js'
 import { OrganizationService } from '../organizations/organization.service.js'
 import { StorageService } from '../storage/storage.service.js'
 import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
@@ -79,6 +80,7 @@ export class ProjectService {
     private readonly idempotency: IdempotencyService,
     private readonly storage: StorageService,
     private readonly organizations: OrganizationService,
+    private readonly ownershipNotifier: OwnershipNotifier,
   ) {}
 
   async create(
@@ -216,21 +218,36 @@ export class ProjectService {
     input: AddProjectMemberInput,
   ): Promise<ProjectMemberDto> {
     const project = await this.requireOwner(projectId, userId)
-    const target = await this.memberRepository.findUserByEmail(input.email)
-    if (!target) {
-      throw this.projectUserNotFound()
-    }
-    if (project.orgId !== null && !(await this.organizations.isMember(project.orgId, target.id))) {
-      throw new BusinessException(
-        ErrorCode.ProjectMemberMustBeOrgMember,
-        MessageKey.ProjectMemberMustBeOrgMember,
+    const { target, inserted, outboxId } = await this.transactions.run(async (tx) => {
+      const target = await this.memberRepository.findUserByEmail(input.email, tx)
+      if (!target) {
+        throw this.projectUserNotFound()
+      }
+      if (
+        project.orgId !== null &&
+        !(await this.organizations.isMember(project.orgId, target.id, tx))
+      ) {
+        throw new BusinessException(
+          ErrorCode.ProjectMemberMustBeOrgMember,
+          MessageKey.ProjectMemberMustBeOrgMember,
+        )
+      }
+      const inserted = await this.memberRepository.addMember(projectId, target.id, tx)
+      if (!inserted) {
+        throw new BusinessException(ErrorCode.ProjectMemberExists)
+      }
+      const outboxId = await this.ownershipNotifier.stageProjectMemberAdded(
+        tx,
+        target.id,
+        projectId,
+        project.name,
+        userId,
       )
-    }
-    const inserted = await this.memberRepository.addMember(projectId, target.id)
-    if (!inserted) {
-      throw new BusinessException(ErrorCode.ProjectMemberExists)
-    }
+      return { target, inserted, outboxId }
+    })
     await this.userCacheInvalidation.invalidateUsers([target.id])
+    // 事务提交后即时发布，失败由 outbox-relay 补偿
+    await this.ownershipNotifier.publish([outboxId])
     return {
       projectId: inserted.projectId,
       userId: inserted.userId,
@@ -245,7 +262,7 @@ export class ProjectService {
   async removeMember(userId: string, projectId: string, targetUserId: string): Promise<void> {
     await this.requireOwner(projectId, userId)
     // 与所有权转让共用项目行锁串行化：锁内重新校验调用者仍是 owner、目标仍不是 owner
-    const removed = await this.transactions.run(async (tx) => {
+    const result = await this.transactions.run(async (tx) => {
       const project = await this.repository.findByIdForUpdate(projectId, tx)
       if (!project) {
         throw this.projectNotFound()
@@ -257,13 +274,23 @@ export class ProjectService {
       if (targetUserId === project.ownerId) {
         throw new BusinessException(ErrorCode.ProjectOwnerCannotBeRemoved)
       }
-      return this.memberRepository.removeMember(projectId, targetUserId, tx)
+      const removed = await this.memberRepository.removeMember(projectId, targetUserId, tx)
+      if (!removed) {
+        throw this.projectMemberNotFound()
+      }
+      const outboxId = await this.ownershipNotifier.stageProjectMemberRemoved(
+        tx,
+        targetUserId,
+        projectId,
+        project.name,
+        userId,
+      )
+      return { outboxId }
     })
-    if (!removed) {
-      throw this.projectMemberNotFound()
-    }
     const remaining = await this.memberRepository.listUserIdsByProject(projectId)
     await this.userCacheInvalidation.invalidateUsers([targetUserId, ...remaining])
+    // 事务提交后即时发布，失败由 outbox-relay 补偿
+    await this.ownershipNotifier.publish([result.outboxId])
   }
 
   async listActivities(
@@ -295,7 +322,7 @@ export class ProjectService {
         throw new BusinessException(ErrorCode.Forbidden)
       }
       if (input.userId === locked.ownerId) {
-        return { ...locked, role: 'owner' as const }
+        return { dto: toProjectDto({ ...locked, role: 'owner' }), outboxIds: [] }
       }
       const targetRole = await this.memberRepository.findMemberRole(projectId, input.userId, tx)
       if (targetRole === null) {
@@ -306,8 +333,17 @@ export class ProjectService {
         throw this.projectNotFound()
       }
       await this.memberRepository.transferOwnership(projectId, locked.ownerId, input.userId, tx)
-      return { ...row, role: 'member' as const }
+      const outboxId = await this.ownershipNotifier.stageProjectOwnershipTransferred(
+        tx,
+        input.userId,
+        projectId,
+        row.name,
+        userId,
+      )
+      return { dto: toProjectDto({ ...row, role: 'member' }), outboxIds: [outboxId] }
     })
-    return toProjectDto(updated)
+    // 事务提交后即时发布，失败由 outbox-relay 补偿
+    await this.ownershipNotifier.publish(updated.outboxIds)
+    return updated.dto
   }
 }

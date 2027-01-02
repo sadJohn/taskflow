@@ -12,6 +12,18 @@ export function isNotificationRelevant(
   if (payload.type === 'daily_summary') {
     return payload.taskId === null
   }
+  // 所有权变更与成员变更类通知不关联任务，入队即有效
+  if (
+    payload.type === 'project_ownership_transferred' ||
+    payload.type === 'organization_ownership_transferred' ||
+    payload.type === 'organization_member_joined' ||
+    payload.type === 'organization_member_left' ||
+    payload.type === 'organization_member_removed' ||
+    payload.type === 'project_member_added' ||
+    payload.type === 'project_member_removed'
+  ) {
+    return payload.taskId === null
+  }
   if (task === null || payload.taskId === null) {
     return false
   }

@@ -7,8 +7,8 @@ import { useLanguage } from '@/hooks/use-language'
 import { listItemVariants } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
+  getNotificationBodyKey,
   getNotificationBodyParams,
-  NOTIFICATION_BODY_KEYS,
   NOTIFICATION_TYPE_LABEL_KEYS,
 } from '../notification-format'
 
@@ -66,10 +66,7 @@ export function NotificationListItem({
             <span
               className={cn('block text-sm wrap-break-word', !unread && 'text-muted-foreground')}
             >
-              {t(
-                NOTIFICATION_BODY_KEYS[notification.type],
-                getNotificationBodyParams(notification),
-              )}
+              {t(getNotificationBodyKey(notification), getNotificationBodyParams(notification))}
             </span>
           </span>
         </button>

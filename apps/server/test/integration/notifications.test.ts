@@ -40,6 +40,7 @@ import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { createOrganizationServiceStub } from '../helpers/organization-stub.js'
+import { createOwnershipNotifier } from '../helpers/ownership-notifier-stub.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   clearRedisPrefix,
@@ -100,6 +101,7 @@ const projectService = new ProjectService(
   idempotencyService,
   storageStub,
   createOrganizationServiceStub(),
+  createOwnershipNotifier(db),
 )
 const taskService = new TaskService(
   new TaskRepository(db),

@@ -85,4 +85,25 @@ describe('notificationJobPayloadSchema', () => {
       notificationJobPayloadSchema.safeParse({ ...payload, type: 'unknown_type' }).success,
     ).toBe(false)
   })
+
+  it('所有权与成员变更类通知类型可解析，且负载不关联任务', () => {
+    for (const type of [
+      'project_ownership_transferred',
+      'organization_ownership_transferred',
+      'organization_member_joined',
+      'organization_member_left',
+      'organization_member_removed',
+      'project_member_added',
+      'project_member_removed',
+    ] as const) {
+      const memberPayload = {
+        recipientId: 'u2',
+        type,
+        taskId: null,
+        dedupeKey: `${type}:o1:u2:${Date.now()}`,
+        data: { projectTitle: '项目', organizationName: '组织', unassignedCount: 2, actorId: 'u1' },
+      }
+      expect(notificationJobPayloadSchema.parse(memberPayload).type).toBe(type)
+    }
+  })
 })

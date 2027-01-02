@@ -31,6 +31,7 @@ import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { TaskAttachmentService } from '../../src/modules/tasks/task-attachment.service.js'
 import { createOrganizationServiceStub } from '../helpers/organization-stub.js'
+import { createOwnershipNotifier } from '../helpers/ownership-notifier-stub.js'
 import {
   createDashboardCacheStub,
   dropScopedTestDatabase,
@@ -93,6 +94,7 @@ const projectService = new ProjectService(
   idempotencyService,
   storage,
   createOrganizationServiceStub(),
+  createOwnershipNotifier(db),
 )
 const taskRepository = new TaskRepository(db)
 const attachmentRepository = new TaskAttachmentRepository(db)

@@ -11,6 +11,13 @@ export const NOTIFICATION_TYPES = [
   'task_due_soon',
   'task_overdue',
   'daily_summary',
+  'project_ownership_transferred',
+  'organization_ownership_transferred',
+  'organization_member_joined',
+  'organization_member_left',
+  'organization_member_removed',
+  'project_member_added',
+  'project_member_removed',
 ] as const
 
 export const notificationTypeSchema = z.enum(NOTIFICATION_TYPES)
@@ -29,6 +36,10 @@ export const notificationDataSchema = z.object({
   dueAt: z.iso.datetime().optional(),
   date: z.iso.date().optional(),
   summary: notificationSummarySchema.optional(),
+  // 所有权变更与成员移除类通知的上下文（无关联任务，taskId 为 null）
+  projectTitle: z.string().min(1).optional(),
+  organizationName: z.string().min(1).optional(),
+  unassignedCount: z.number().int().nonnegative().optional(),
 })
 
 export const notificationDtoSchema = z.object({

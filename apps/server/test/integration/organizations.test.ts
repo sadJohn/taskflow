@@ -16,6 +16,7 @@ import { OrganizationService } from '../../src/modules/organizations/organizatio
 import { OrganizationInvitationRepository } from '../../src/modules/organizations/organization-invitation.repository.js'
 import { OrganizationMemberRepository } from '../../src/modules/organizations/organization-member.repository.js'
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
+import { createOwnershipNotifier } from '../helpers/ownership-notifier-stub.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   createDashboardCacheStub,
@@ -43,6 +44,7 @@ const service = new OrganizationService(
   new CacheHelperService(disabledTaskCache, createDashboardCacheStub()),
   storageStub,
   invitationRepository,
+  createOwnershipNotifier(db),
 )
 
 async function addOrgProject(orgId: string, projectId: string, ownerId: string): Promise<void> {

@@ -15,7 +15,13 @@ export interface OrganizationMemberRow {
 }
 
 export type OrganizationMemberRemoval =
-  { status: 'removed'; affectedUserIds: string[] } | { status: 'owns_projects' }
+  | {
+      status: 'removed'
+      affectedUserIds: string[]
+      /** 被移除者名下被置空负责人的任务数，用于触发移除通知 */
+      unassignedTaskCount: number
+    }
+  | { status: 'owns_projects' }
 
 @Injectable()
 export class OrganizationMemberRepository {
@@ -54,6 +60,20 @@ export class OrganizationMemberRepository {
       )
       .limit(1)
     return row?.role ?? null
+  }
+
+  async findOwnerUserId(orgId: string, executor: DbExecutor = this.db): Promise<string | null> {
+    const [row] = await executor
+      .select({ userId: schema.organizationMember.userId })
+      .from(schema.organizationMember)
+      .where(
+        and(
+          eq(schema.organizationMember.orgId, orgId),
+          eq(schema.organizationMember.role, 'owner'),
+        ),
+      )
+      .limit(1)
+    return row?.userId ?? null
   }
 
   async addMember(
@@ -162,6 +182,7 @@ export class OrganizationMemberRepository {
     const projectIds = projectRows.map((row) => row.projectId)
 
     let remainingUserIds: string[] = []
+    let unassignedTaskCount = 0
     if (projectIds.length > 0) {
       // 先按 project_id, id 排序锁定项目任务行，与任务分配/更新事务串行化；否则分配事务可能基于删除前快照通过成员校验后写入负责人
       await executor
@@ -171,10 +192,12 @@ export class OrganizationMemberRepository {
         .orderBy(asc(schema.task.projectId), asc(schema.task.id))
         .for('update')
 
-      await executor
+      const unassignedRows = await executor
         .update(schema.task)
         .set({ assigneeId: null, updatedAt: new Date() })
         .where(and(inArray(schema.task.projectId, projectIds), eq(schema.task.assigneeId, userId)))
+        .returning({ id: schema.task.id })
+      unassignedTaskCount = unassignedRows.length
 
       const remainingRows = await executor
         .selectDistinct({ userId: schema.projectMember.userId })
@@ -208,6 +231,10 @@ export class OrganizationMemberRepository {
         ),
       )
 
-    return { status: 'removed', affectedUserIds: [...new Set([userId, ...remainingUserIds])] }
+    return {
+      status: 'removed',
+      affectedUserIds: [...new Set([userId, ...remainingUserIds])],
+      unassignedTaskCount,
+    }
   }
 }

@@ -148,7 +148,8 @@ describe('PostgreSQL 基础能力', () => {
     expect(migrationNames).toContain('20270102064005_organizations')
     expect(migrationNames).toContain('20270102070527_durable_creator_refs')
     expect(migrationNames).toContain('20270102124232_project_member_one_owner')
-    expect(migrationNames).toHaveLength(21)
+    expect(migrationNames).toContain('20270102143843_notification_membership_events')
+    expect(migrationNames).toHaveLength(22)
   })
 
   it('重复执行迁移幂等且保留已有数据', async () => {

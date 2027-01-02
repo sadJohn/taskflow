@@ -19,6 +19,7 @@ import {
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { CacheHelperService } from '../cache/cache-helper.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
+import { OwnershipNotifier } from '../notifications/ownership-notifier.service.js'
 import { StorageService } from '../storage/storage.service.js'
 import type {
   OrganizationRow,
@@ -76,6 +77,7 @@ export class OrganizationService {
     private readonly cacheHelper: CacheHelperService,
     private readonly storage: StorageService,
     private readonly invitationRepository: OrganizationInvitationRepository,
+    private readonly ownershipNotifier: OwnershipNotifier,
   ) {}
 
   private organizationNotFound(): BusinessException {
@@ -200,7 +202,7 @@ export class OrganizationService {
   }
 
   async removeMember(userId: string, orgId: string, targetUserId: string): Promise<void> {
-    const removal = await this.transactions.run(async (tx) => {
+    const result = await this.transactions.run(async (tx) => {
       // 全局锁序：organization → project → task → project_member → organization_member
       // 锁 organization 行串行化所有成员/所有权变更，锁内重新校验调用者与目标角色
       const organization = await this.repository.findByIdForUpdate(orgId, tx)
@@ -232,13 +234,22 @@ export class OrganizationService {
       if (result.status === 'owns_projects') {
         throw this.memberOwnsProjects()
       }
-      return result
+      const outboxId = await this.ownershipNotifier.stageOrganizationMemberRemoved(
+        tx,
+        targetUserId,
+        orgId,
+        organization.name,
+        result.unassignedTaskCount,
+      )
+      return { removal: result, outboxId }
     })
-    await this.cacheHelper.invalidateUsers(removal.affectedUserIds)
+    await this.cacheHelper.invalidateUsers(result.removal.affectedUserIds)
+    // 事务提交后即时发布，失败由 outbox-relay 补偿
+    await this.ownershipNotifier.publish([result.outboxId])
   }
 
   async leave(userId: string, orgId: string): Promise<void> {
-    const removal = await this.transactions.run(async (tx) => {
+    const result = await this.transactions.run(async (tx) => {
       // 与 transferOwnership 共用 organization 行锁：锁内重新校验角色，避免在被提升为 owner 后仍退出
       const organization = await this.repository.findByIdForUpdate(orgId, tx)
       if (!organization) {
@@ -251,13 +262,28 @@ export class OrganizationService {
       if (role === 'owner') {
         throw this.ownerCannotLeave()
       }
-      const result = await this.memberRepository.removeMemberWithProjectCleanup(orgId, userId, tx)
-      if (result.status === 'owns_projects') {
+      const ownerUserId = await this.memberRepository.findOwnerUserId(orgId, tx)
+      const removal = await this.memberRepository.removeMemberWithProjectCleanup(orgId, userId, tx)
+      if (removal.status === 'owns_projects') {
         throw this.memberOwnsProjects()
       }
-      return result
+      const outboxIds: string[] = []
+      if (ownerUserId !== null && ownerUserId !== userId) {
+        outboxIds.push(
+          await this.ownershipNotifier.stageOrganizationMemberLeft(
+            tx,
+            ownerUserId,
+            orgId,
+            organization.name,
+            userId,
+          ),
+        )
+      }
+      return { removal, outboxIds }
     })
-    await this.cacheHelper.invalidateUsers(removal.affectedUserIds)
+    await this.cacheHelper.invalidateUsers(result.removal.affectedUserIds)
+    // 事务提交后即时发布，失败由 outbox-relay 补偿
+    await this.ownershipNotifier.publish(result.outboxIds)
   }
 
   async transferOwnership(
@@ -265,7 +291,7 @@ export class OrganizationService {
     orgId: string,
     input: TransferOwnershipInput,
   ): Promise<OrganizationDto> {
-    return this.transactions.run(async (tx) => {
+    const result = await this.transactions.run(async (tx) => {
       // 锁 organization 行：并发转让/退出/移除/注销在其上串行化，避免出现零 owner 或部分唯一索引 500
       const organization = await this.repository.findByIdForUpdate(orgId, tx)
       if (!organization) {
@@ -283,11 +309,27 @@ export class OrganizationService {
         throw this.memberNotFound()
       }
       if (input.userId === userId) {
-        return toOrganizationDto({ ...organization, role: 'owner' })
+        return {
+          dto: toOrganizationDto({ ...organization, role: 'owner' }),
+          outboxIds: [],
+        }
       }
       await this.memberRepository.transferOwnership(orgId, userId, input.userId, tx)
-      return toOrganizationDto({ ...organization, role: 'member' })
+      const outboxId = await this.ownershipNotifier.stageOrganizationOwnershipTransferred(
+        tx,
+        input.userId,
+        orgId,
+        organization.name,
+        userId,
+      )
+      return {
+        dto: toOrganizationDto({ ...organization, role: 'member' }),
+        outboxIds: [outboxId],
+      }
     })
+    // 事务提交后即时发布，失败由 outbox-relay 补偿
+    await this.ownershipNotifier.publish(result.outboxIds)
+    return result.dto
   }
 
   async createInvitation(userId: string, orgId: string): Promise<OrganizationInvitationDto> {
@@ -338,7 +380,7 @@ export class OrganizationService {
   }
 
   async acceptInvitation(userId: string, token: string): Promise<OrganizationDto> {
-    return this.transactions.run(async (tx) => {
+    const result = await this.transactions.run(async (tx) => {
       const row = await this.invitationRepository.findRowForUpdateByToken(token, tx)
       if (!row) {
         throw this.invitationInvalid()
@@ -351,7 +393,7 @@ export class OrganizationService {
         if (!organization) {
           throw this.invitationInvalid()
         }
-        return toOrganizationDto(organization)
+        return { dto: toOrganizationDto(organization), outboxIds: [] }
       }
       if (status !== 'pending') {
         throw this.invitationInvalid()
@@ -372,7 +414,26 @@ export class OrganizationService {
       if (!organization) {
         throw this.invitationInvalid()
       }
-      return toOrganizationDto({ ...organization, role: existingRole ?? 'member' })
+      const ownerUserId = await this.memberRepository.findOwnerUserId(row.orgId, tx)
+      const outboxIds: string[] = []
+      if (ownerUserId !== null && ownerUserId !== userId) {
+        outboxIds.push(
+          await this.ownershipNotifier.stageOrganizationMemberJoined(
+            tx,
+            ownerUserId,
+            row.orgId,
+            organization.name,
+            userId,
+          ),
+        )
+      }
+      return {
+        dto: toOrganizationDto({ ...organization, role: existingRole ?? 'member' }),
+        outboxIds,
+      }
     })
+    // 事务提交后即时发布，失败由 outbox-relay 补偿
+    await this.ownershipNotifier.publish(result.outboxIds)
+    return result.dto
   }
 }

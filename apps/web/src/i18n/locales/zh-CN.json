@@ -646,14 +646,29 @@
       "task_commented": "任务评论",
       "task_due_soon": "任务即将到期",
       "task_overdue": "任务已逾期",
-      "daily_summary": "每日摘要"
+      "daily_summary": "每日摘要",
+      "project_ownership_transferred": "项目所有权转让",
+      "organization_ownership_transferred": "组织所有权转让",
+      "organization_member_joined": "成员加入组织",
+      "organization_member_left": "成员退出组织",
+      "organization_member_removed": "成员被移出组织",
+      "project_member_added": "加入项目",
+      "project_member_removed": "移出项目"
     },
     "body": {
       "task_assigned": "你被分配了任务“{{title}}”",
       "task_commented": "任务“{{title}}”有新评论",
       "task_due_soon": "任务“{{title}}”即将到期",
       "task_overdue": "任务“{{title}}”已逾期",
-      "daily_summary": "今日待办 {{todo}} 项，进行中 {{inProgress}} 项，逾期 {{overdue}} 项"
+      "daily_summary": "今日待办 {{todo}} 项，进行中 {{inProgress}} 项，逾期 {{overdue}} 项",
+      "project_ownership_transferred": "你已成为项目“{{projectTitle}}”的所有者",
+      "organization_ownership_transferred": "你已成为组织“{{organizationName}}”的所有者",
+      "organization_member_joined": "有新成员加入了组织“{{organizationName}}”",
+      "organization_member_left": "有成员退出了组织“{{organizationName}}”",
+      "organization_member_removed": "你已被移出组织“{{organizationName}}”",
+      "organization_member_removed_tasks": "你已被移出组织“{{organizationName}}”，其中 {{unassignedCount}} 个原由你负责的任务已清空负责人",
+      "project_member_added": "你已被添加为项目“{{projectTitle}}”的成员",
+      "project_member_removed": "你已被移出项目“{{projectTitle}}”"
     }
   },
   "notification": {

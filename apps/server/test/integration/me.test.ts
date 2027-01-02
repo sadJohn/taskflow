@@ -16,6 +16,7 @@ import { OrganizationService } from '../../src/modules/organizations/organizatio
 import { OrganizationInvitationRepository } from '../../src/modules/organizations/organization-invitation.repository.js'
 import { OrganizationMemberRepository } from '../../src/modules/organizations/organization-member.repository.js'
 import type { StorageService } from '../../src/modules/storage/storage.service.js'
+import { createOwnershipNotifier } from '../helpers/ownership-notifier-stub.js'
 import {
   createDashboardCacheStub,
   dropScopedTestDatabase,
@@ -56,6 +57,7 @@ const organizations = new OrganizationService(
   new CacheHelperService(taskCacheFake as TaskCacheService, createDashboardCacheStub()),
   storageFake,
   new OrganizationInvitationRepository(db),
+  createOwnershipNotifier(db),
 )
 
 beforeAll(async () => {
