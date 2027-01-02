@@ -5,6 +5,7 @@ import { ErrorCode, MessageKey, ORGANIZATION_INVITATION_TTL_MS } from '@repo/sha
 import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { BusinessException } from '../../src/common/exceptions/business.exception.js'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
 import { CacheHelperService } from '../../src/modules/cache/cache-helper.service.js'
 import { SingleflightService } from '../../src/modules/cache/singleflight.service.js'
@@ -277,10 +278,12 @@ describe('OrganizationService 成员退出与清理集成', () => {
       { projectId: 'p1', userId: 'u3', role: 'member' },
     ])
 
-    const affected = await transactions.run((tx) =>
+    const removed = await transactions.run((tx) =>
       memberRepository.removeMemberWithProjectCleanup(org.id, 'u2', tx),
     )
 
+    expect(removed.status).toBe('removed')
+    const affected = removed.status === 'removed' ? removed.affectedUserIds : []
     expect(new Set(affected)).toEqual(new Set(['u2', 'u1', 'u3']))
   })
 
@@ -611,5 +614,87 @@ describe('OrganizationService 邀请链接集成', () => {
       messageKey: MessageKey.OrganizationInvitationInvalid,
       status: HttpStatus.NOT_FOUND,
     })
+  })
+})
+
+describe('OrganizationService 并发成员与所有权变更', () => {
+  it('并发转让组织所有权与目标成员退出：组织始终有且仅有一个 owner，失败方为干净业务异常', async () => {
+    const org = await service.create('u1', { name: '组' })
+    await memberRepository.addMember(org.id, 'u2')
+
+    const results = await Promise.allSettled([
+      service.transferOwnership('u1', org.id, { userId: 'u2' }),
+      service.leave('u2', org.id),
+    ])
+    const fulfilled = results.filter((result) => result.status === 'fulfilled')
+    const rejected = results.filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    )
+    expect(fulfilled).toHaveLength(1)
+    expect(rejected).toHaveLength(1)
+    expect(rejected[0]?.reason).toBeInstanceOf(BusinessException)
+    const reason = rejected[0]?.reason as BusinessException
+    expect([
+      ErrorCode.OrganizationOwnerCannotLeave,
+      ErrorCode.OrganizationMemberNotFound,
+    ]).toContain(reason.code)
+
+    const members = await db
+      .select({
+        userId: schema.organizationMember.userId,
+        role: schema.organizationMember.role,
+      })
+      .from(schema.organizationMember)
+      .where(eq(schema.organizationMember.orgId, org.id))
+    const owners = members.filter((row) => row.role === 'owner')
+    expect(owners).toHaveLength(1)
+
+    if (results[0]?.status === 'fulfilled') {
+      // 转让获胜：u2 成为 owner，退出因 OWNER_CANNOT_LEAVE 失败
+      expect(owners[0]?.userId).toBe('u2')
+      expect(members.find((row) => row.userId === 'u1')?.role).toBe('member')
+      expect(members.find((row) => row.userId === 'u2')?.role).toBe('owner')
+      expect(reason.code).toBe(ErrorCode.OrganizationOwnerCannotLeave)
+    } else {
+      // 退出获胜：u2 已离开组织，转让因目标不再是成员失败，u1 仍为唯一 owner
+      expect(owners[0]?.userId).toBe('u1')
+      expect(members.some((row) => row.userId === 'u2')).toBe(false)
+      expect(reason.code).toBe(ErrorCode.OrganizationMemberNotFound)
+    }
+  })
+
+  it('并发双人转让组织所有权：仅一人成功，失败方为干净业务异常，组织仅一个 owner', async () => {
+    const org = await service.create('u1', { name: '组' })
+    await memberRepository.addMember(org.id, 'u2')
+    await memberRepository.addMember(org.id, 'u3')
+
+    const results = await Promise.allSettled([
+      service.transferOwnership('u1', org.id, { userId: 'u2' }),
+      service.transferOwnership('u1', org.id, { userId: 'u3' }),
+    ])
+    const fulfilled = results.filter((result) => result.status === 'fulfilled')
+    const rejected = results.filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    )
+    expect(fulfilled).toHaveLength(1)
+    expect(rejected).toHaveLength(1)
+    expect(rejected[0]?.reason).toBeInstanceOf(BusinessException)
+    expect(rejected[0]?.reason).toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+
+    const rows = await db
+      .select({
+        userId: schema.organizationMember.userId,
+        role: schema.organizationMember.role,
+      })
+      .from(schema.organizationMember)
+      .where(eq(schema.organizationMember.orgId, org.id))
+    const owners = rows.filter((row) => row.role === 'owner')
+    expect(owners).toHaveLength(1)
+    expect(['u2', 'u3']).toContain(owners[0]?.userId)
+    expect(rows.find((row) => row.userId === 'u1')?.role).toBe('member')
   })
 })

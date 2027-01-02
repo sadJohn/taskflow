@@ -16,6 +16,7 @@ const listUsersByIdsMock = vi.fn()
 const deleteByIdMock = vi.fn()
 const isOrganizationOwnerMock = vi.fn()
 const ownsOrganizationProjectMock = vi.fn()
+const lockOwnershipRowsForUserMock = vi.fn()
 const deletePersonalTasksMock = vi.fn()
 const transactionRunMock = vi.fn()
 const toPublicUrlMock = vi.fn()
@@ -41,6 +42,7 @@ function createService(): MeService {
       deleteById: deleteByIdMock,
       isOrganizationOwner: isOrganizationOwnerMock,
       ownsOrganizationProject: ownsOrganizationProjectMock,
+      lockOwnershipRowsForUser: lockOwnershipRowsForUserMock,
       deletePersonalTasks: deletePersonalTasksMock,
     } as unknown as MeRepository,
     {
@@ -66,6 +68,7 @@ describe('MeService', () => {
     deleteByIdMock.mockReset()
     isOrganizationOwnerMock.mockReset()
     ownsOrganizationProjectMock.mockReset()
+    lockOwnershipRowsForUserMock.mockReset()
     deletePersonalTasksMock.mockReset()
     transactionRunMock.mockReset()
     toPublicUrlMock.mockReset()
@@ -75,6 +78,7 @@ describe('MeService', () => {
     invalidateUsersMock.mockReset()
     isOrganizationOwnerMock.mockResolvedValue(false)
     ownsOrganizationProjectMock.mockResolvedValue(false)
+    lockOwnershipRowsForUserMock.mockResolvedValue(undefined)
     deletePersonalTasksMock.mockResolvedValue(undefined)
   })
 
@@ -309,7 +313,7 @@ describe('MeService', () => {
     expect(invalidateUsersMock).not.toHaveBeenCalled()
   })
 
-  it('组织所有者注销被拒，不检查项目所有权也不进入删除事务', async () => {
+  it('组织所有者注销被拒：事务内锁行复核后不删除任何数据', async () => {
     const service = createService()
     findByIdMock.mockResolvedValue({
       id: 'u1',
@@ -324,13 +328,16 @@ describe('MeService', () => {
       code: ErrorCode.OrganizationOwnerCannotLeave,
       messageKey: MessageKey.OrganizationOwnerCannotLeave,
     })
+    expect(transactionRunMock).toHaveBeenCalledTimes(1)
+    expect(lockOwnershipRowsForUserMock).toHaveBeenCalledWith('u1', txStub)
+    expect(isOrganizationOwnerMock).toHaveBeenCalledWith('u1', txStub)
     expect(ownsOrganizationProjectMock).not.toHaveBeenCalled()
-    expect(transactionRunMock).not.toHaveBeenCalled()
+    expect(listCoMemberIdsMock).not.toHaveBeenCalled()
     expect(deletePersonalTasksMock).not.toHaveBeenCalled()
     expect(deleteByIdMock).not.toHaveBeenCalled()
   })
 
-  it('拥有组织项目的成员注销被拒，不进入删除事务', async () => {
+  it('拥有组织项目的成员注销被拒：锁内复核项目所有权后不删除任何数据', async () => {
     const service = createService()
     findByIdMock.mockResolvedValue({
       id: 'u1',
@@ -345,13 +352,16 @@ describe('MeService', () => {
       code: ErrorCode.OrganizationMemberOwnsProjects,
       messageKey: MessageKey.OrganizationMemberOwnsProjects,
     })
+    expect(transactionRunMock).toHaveBeenCalledTimes(1)
+    expect(lockOwnershipRowsForUserMock).toHaveBeenCalledWith('u1', txStub)
+    expect(isOrganizationOwnerMock).toHaveBeenCalledWith('u1', txStub)
+    expect(ownsOrganizationProjectMock).toHaveBeenCalledWith('u1', txStub)
     expect(listCoMemberIdsMock).not.toHaveBeenCalled()
-    expect(transactionRunMock).not.toHaveBeenCalled()
     expect(deletePersonalTasksMock).not.toHaveBeenCalled()
     expect(deleteByIdMock).not.toHaveBeenCalled()
   })
 
-  it('普通成员注销在同一事务内先删个人任务再删用户，成功后清理头像与缓存', async () => {
+  it('普通成员注销在同一事务内锁行复核、读取共同成员并先删个人任务再删用户，成功后清理头像与缓存', async () => {
     const service = createService()
     const order: string[] = []
     findByIdMock.mockResolvedValue({
@@ -360,16 +370,19 @@ describe('MeService', () => {
       name: 'A',
       image: 'avatars/u1/a.webp',
     })
-    isOrganizationOwnerMock.mockImplementation(async () => {
-      order.push('isOrganizationOwner')
+    lockOwnershipRowsForUserMock.mockImplementation(async (_userId: string, executor: unknown) => {
+      order.push(`lockOwnershipRowsForUser:${executor === txStub}`)
+    })
+    isOrganizationOwnerMock.mockImplementation(async (_userId: string, executor: unknown) => {
+      order.push(`isOrganizationOwner:${executor === txStub}`)
       return false
     })
-    ownsOrganizationProjectMock.mockImplementation(async () => {
-      order.push('ownsOrganizationProject')
+    ownsOrganizationProjectMock.mockImplementation(async (_userId: string, executor: unknown) => {
+      order.push(`ownsOrganizationProject:${executor === txStub}`)
       return false
     })
-    listCoMemberIdsMock.mockImplementation(async () => {
-      order.push('listCoMemberIds')
+    listCoMemberIdsMock.mockImplementation(async (_userId: string, executor: unknown) => {
+      order.push(`listCoMemberIds:${executor === txStub}`)
       return ['u2']
     })
     transactionRunMock.mockImplementation(async (fn: (tx: typeof txStub) => Promise<unknown>) => {
@@ -388,10 +401,11 @@ describe('MeService', () => {
     await expect(service.deleteAccount('u1', { confirmEmail: 'a@b.com' })).resolves.toBeNull()
 
     expect(order).toEqual([
-      'isOrganizationOwner',
-      'ownsOrganizationProject',
-      'listCoMemberIds',
       'transaction',
+      'lockOwnershipRowsForUser:true',
+      'isOrganizationOwner:true',
+      'ownsOrganizationProject:true',
+      'listCoMemberIds:true',
       'deletePersonalTasks:true',
       'deleteById:true',
     ])

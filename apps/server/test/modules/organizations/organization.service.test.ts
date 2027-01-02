@@ -35,6 +35,7 @@ const {
   createWithOwnerMock,
   listByUserMock,
   findForUserMock,
+  findByIdForUpdateMock,
   countOwnedByUserMock,
   countProjectsMock,
   updateByIdMock,
@@ -59,6 +60,7 @@ const {
   createWithOwnerMock: vi.fn(),
   listByUserMock: vi.fn(),
   findForUserMock: vi.fn(),
+  findByIdForUpdateMock: vi.fn(),
   countOwnedByUserMock: vi.fn(),
   countProjectsMock: vi.fn(),
   updateByIdMock: vi.fn(),
@@ -85,6 +87,7 @@ const repository = {
   createWithOwner: createWithOwnerMock,
   listByUser: listByUserMock,
   findForUser: findForUserMock,
+  findByIdForUpdate: findByIdForUpdateMock,
   countOwnedByUser: countOwnedByUserMock,
   countProjects: countProjectsMock,
   updateById: updateByIdMock,
@@ -129,13 +132,17 @@ const service = new OrganizationService(
 
 const now = new Date('2027-01-02T10:00:00.000Z')
 
-const ownerRow: OrganizationWithRoleRow = {
+const orgRow = {
   id: 'o1',
   name: '周末徒步',
   description: null,
-  role: 'owner',
   createdAt: now,
   updatedAt: now,
+}
+
+const ownerRow: OrganizationWithRoleRow = {
+  ...orgRow,
+  role: 'owner',
 }
 
 const memberRow: OrganizationMemberRow = {
@@ -153,6 +160,7 @@ beforeEach(() => {
     createWithOwnerMock,
     listByUserMock,
     findForUserMock,
+    findByIdForUpdateMock,
     countOwnedByUserMock,
     countProjectsMock,
     updateByIdMock,
@@ -178,6 +186,7 @@ beforeEach(() => {
   }
   invalidateUsersMock.mockResolvedValue(undefined)
   dashboardInvalidateUsersMock.mockResolvedValue(undefined)
+  findByIdForUpdateMock.mockResolvedValue(orgRow)
   countOwnedByUserMock.mockResolvedValue(0)
   countProjectsMock.mockResolvedValue(0)
   countOwnedProjectsMock.mockResolvedValue(0)
@@ -460,7 +469,6 @@ describe('OrganizationService.removeMember / leave', () => {
     })
 
     // removeMember(self) → ORGANIZATION_OWNER_CANNOT_LEAVE
-    findForUserMock.mockResolvedValue(ownerRow)
     await expect(service.removeMember('u1', 'o1', 'u1')).rejects.toMatchObject({
       code: ErrorCode.OrganizationOwnerCannotLeave,
       messageKey: MessageKey.OrganizationOwnerCannotLeave,
@@ -468,93 +476,121 @@ describe('OrganizationService.removeMember / leave', () => {
     })
     expect(removeMemberWithProjectCleanupMock).not.toHaveBeenCalled()
 
-    // member leave 且 countOwnedProjects > 0 → ORGANIZATION_MEMBER_OWNS_PROJECTS
+    // member leave 且锁内复核拥有组织项目 → ORGANIZATION_MEMBER_OWNS_PROJECTS
+    findRoleMock.mockReset()
     findRoleMock.mockResolvedValue('member')
-    countOwnedProjectsMock.mockResolvedValue(1)
+    removeMemberWithProjectCleanupMock.mockResolvedValue({ status: 'owns_projects' })
     await expect(service.leave('u2', 'o1')).rejects.toMatchObject({
       code: ErrorCode.OrganizationMemberOwnsProjects,
       messageKey: MessageKey.OrganizationMemberOwnsProjects,
       status: HttpStatus.CONFLICT,
     })
-    expect(removeMemberWithProjectCleanupMock).not.toHaveBeenCalled()
+    expect(removeMemberWithProjectCleanupMock).toHaveBeenCalledWith('o1', 'u2', txStub)
 
-    // 正常移除：removeMemberWithProjectCleanup 返回受影响用户 → taskCache/dashboardCache.invalidateUsers 被调用
-    countOwnedProjectsMock.mockResolvedValue(0)
-    findRoleMock.mockResolvedValue('member')
-    removeMemberWithProjectCleanupMock.mockResolvedValue(['u2', 'u1', 'u3'])
+    // 正常移除：锁内校验调用者 owner / 目标 member，清理返回受影响用户 → taskCache/dashboardCache.invalidateUsers 被调用
+    findRoleMock.mockReset()
+    findRoleMock.mockResolvedValueOnce('owner').mockResolvedValueOnce('member')
+    removeMemberWithProjectCleanupMock.mockResolvedValue({
+      status: 'removed',
+      affectedUserIds: ['u2', 'u1', 'u3'],
+    })
 
     await service.removeMember('u1', 'o1', 'u2')
 
+    expect(findByIdForUpdateMock).toHaveBeenCalledWith('o1', txStub)
+    expect(findRoleMock).toHaveBeenCalledWith('o1', 'u1', txStub)
     expect(removeMemberWithProjectCleanupMock).toHaveBeenCalledWith('o1', 'u2', txStub)
     expect(invalidateUsersMock).toHaveBeenCalledWith(['u2', 'u1', 'u3'])
     expect(dashboardInvalidateUsersMock).toHaveBeenCalledWith(['u2', 'u1', 'u3'])
   })
 
   it('非 owner 调用 removeMember 先抛 FORBIDDEN；目标非成员抛 MEMBER_NOT_FOUND；目标为 owner 抛 OWNER_CANNOT_LEAVE', async () => {
-    findForUserMock.mockResolvedValue({ ...ownerRow, role: 'member' })
+    findRoleMock.mockResolvedValue('member')
     await expect(service.removeMember('u2', 'o1', 'u3')).rejects.toMatchObject({
       code: ErrorCode.Forbidden,
       status: HttpStatus.FORBIDDEN,
     })
-    expect(findRoleMock).not.toHaveBeenCalled()
+    // 仅查询调用者角色一次，不进入目标校验
+    expect(findRoleMock).toHaveBeenCalledTimes(1)
+    expect(removeMemberWithProjectCleanupMock).not.toHaveBeenCalled()
 
-    findForUserMock.mockResolvedValue(ownerRow)
-    findRoleMock.mockResolvedValue(null)
+    findRoleMock.mockReset()
+    findRoleMock.mockResolvedValueOnce('owner').mockResolvedValueOnce(null)
     await expect(service.removeMember('u1', 'o1', 'u9')).rejects.toMatchObject({
       code: ErrorCode.OrganizationMemberNotFound,
       messageKey: MessageKey.OrganizationMemberNotFound,
       status: HttpStatus.NOT_FOUND,
     })
+    expect(removeMemberWithProjectCleanupMock).not.toHaveBeenCalled()
 
-    findRoleMock.mockResolvedValue('owner')
-    await expect(service.removeMember('u1', 'o1', 'u1')).rejects.toMatchObject({
+    findRoleMock.mockReset()
+    findRoleMock.mockResolvedValueOnce('owner').mockResolvedValueOnce('owner')
+    await expect(service.removeMember('u1', 'o1', 'u2')).rejects.toMatchObject({
       code: ErrorCode.OrganizationOwnerCannotLeave,
     })
     expect(removeMemberWithProjectCleanupMock).not.toHaveBeenCalled()
   })
 
   it('移除拥有组织项目的成员被拒', async () => {
-    findForUserMock.mockResolvedValue(ownerRow)
-    findRoleMock.mockResolvedValue('member')
-    countOwnedProjectsMock.mockResolvedValue(2)
+    findRoleMock.mockResolvedValueOnce('owner').mockResolvedValueOnce('member')
+    removeMemberWithProjectCleanupMock.mockResolvedValue({ status: 'owns_projects' })
 
     await expect(service.removeMember('u1', 'o1', 'u2')).rejects.toMatchObject({
       code: ErrorCode.OrganizationMemberOwnsProjects,
       messageKey: MessageKey.OrganizationMemberOwnsProjects,
       status: HttpStatus.CONFLICT,
     })
-    expect(removeMemberWithProjectCleanupMock).not.toHaveBeenCalled()
+    expect(removeMemberWithProjectCleanupMock).toHaveBeenCalledWith('o1', 'u2', txStub)
+    expect(invalidateUsersMock).not.toHaveBeenCalled()
   })
 
-  it('leave：非成员抛 NOT_FOUND；成员正常退出在事务内清理并失效受影响缓存', async () => {
+  it('leave：非成员/组织不存在抛 NOT_FOUND；成员正常退出在事务内清理并失效受影响缓存', async () => {
     findRoleMock.mockResolvedValue(null)
     await expect(service.leave('u9', 'o1')).rejects.toMatchObject({
       code: ErrorCode.OrganizationNotFound,
       messageKey: MessageKey.OrganizationNotFound,
       status: HttpStatus.NOT_FOUND,
     })
+    expect(removeMemberWithProjectCleanupMock).not.toHaveBeenCalled()
+
+    findByIdForUpdateMock.mockResolvedValueOnce(null)
+    await expect(service.leave('u2', 'o1')).rejects.toMatchObject({
+      code: ErrorCode.OrganizationNotFound,
+      messageKey: MessageKey.OrganizationNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
 
     findRoleMock.mockResolvedValue('member')
-    countOwnedProjectsMock.mockResolvedValue(0)
-    removeMemberWithProjectCleanupMock.mockResolvedValue(['u2', 'u1'])
+    removeMemberWithProjectCleanupMock.mockResolvedValue({
+      status: 'removed',
+      affectedUserIds: ['u2', 'u1'],
+    })
 
     await expect(service.leave('u2', 'o1')).resolves.toBeUndefined()
 
+    expect(findByIdForUpdateMock).toHaveBeenCalledWith('o1', txStub)
+    expect(findRoleMock).toHaveBeenCalledWith('o1', 'u2', txStub)
     expect(removeMemberWithProjectCleanupMock).toHaveBeenCalledWith('o1', 'u2', txStub)
     expect(invalidateUsersMock).toHaveBeenCalledWith(['u2', 'u1'])
     expect(dashboardInvalidateUsersMock).toHaveBeenCalledWith(['u2', 'u1'])
   })
 
   it('缓存失效抛错不影响 removeMember / leave 成功', async () => {
-    findForUserMock.mockResolvedValue(ownerRow)
-    findRoleMock.mockResolvedValue('member')
-    countOwnedProjectsMock.mockResolvedValue(0)
-    removeMemberWithProjectCleanupMock.mockResolvedValue(['u2'])
+    findRoleMock.mockResolvedValueOnce('owner').mockResolvedValueOnce('member')
+    removeMemberWithProjectCleanupMock.mockResolvedValue({
+      status: 'removed',
+      affectedUserIds: ['u2'],
+    })
     invalidateUsersMock.mockRejectedValueOnce(new Error('redis down'))
 
     await expect(service.removeMember('u1', 'o1', 'u2')).resolves.toBeUndefined()
 
-    removeMemberWithProjectCleanupMock.mockResolvedValue(['u1'])
+    findRoleMock.mockReset()
+    findRoleMock.mockResolvedValue('member')
+    removeMemberWithProjectCleanupMock.mockResolvedValue({
+      status: 'removed',
+      affectedUserIds: ['u1'],
+    })
     dashboardInvalidateUsersMock.mockRejectedValueOnce(new Error('redis down'))
 
     await expect(service.leave('u1', 'o1')).resolves.toBeUndefined()
@@ -564,15 +600,16 @@ describe('OrganizationService.removeMember / leave', () => {
 describe('OrganizationService.transferOwnership', () => {
   it('转让所有权：目标必须是组织成员；成功后旧 owner 变为 member；目标是自己幂等', async () => {
     // 非 owner → FORBIDDEN
-    findForUserMock.mockResolvedValue({ ...ownerRow, role: 'member' })
+    findRoleMock.mockResolvedValue('member')
     await expect(service.transferOwnership('u2', 'o1', { userId: 'u1' })).rejects.toMatchObject({
       code: ErrorCode.Forbidden,
       status: HttpStatus.FORBIDDEN,
     })
+    expect(transferOwnershipMock).not.toHaveBeenCalled()
 
-    // findRole 返回 null → OrganizationMemberNotFound
-    findForUserMock.mockResolvedValue(ownerRow)
-    findRoleMock.mockResolvedValue(null)
+    // 目标非成员 → OrganizationMemberNotFound
+    findRoleMock.mockReset()
+    findRoleMock.mockResolvedValueOnce('owner').mockResolvedValueOnce(null)
     await expect(service.transferOwnership('u1', 'o1', { userId: 'u9' })).rejects.toMatchObject({
       code: ErrorCode.OrganizationMemberNotFound,
       messageKey: MessageKey.OrganizationMemberNotFound,
@@ -581,7 +618,8 @@ describe('OrganizationService.transferOwnership', () => {
     expect(transferOwnershipMock).not.toHaveBeenCalled()
 
     // 目标是自己 → 幂等返回当前组织 DTO
-    findRoleMock.mockResolvedValue('owner')
+    findRoleMock.mockReset()
+    findRoleMock.mockResolvedValueOnce('owner').mockResolvedValueOnce('owner')
     await expect(service.transferOwnership('u1', 'o1', { userId: 'u1' })).resolves.toMatchObject({
       id: 'o1',
       role: 'owner',
@@ -589,12 +627,14 @@ describe('OrganizationService.transferOwnership', () => {
     expect(transferOwnershipMock).not.toHaveBeenCalled()
 
     // 正常转让调用 transferOwnership 于事务内，返回 dto.role === 'member'
-    findRoleMock.mockResolvedValue('member')
+    findRoleMock.mockReset()
+    findRoleMock.mockResolvedValueOnce('owner').mockResolvedValueOnce('member')
     await expect(service.transferOwnership('u1', 'o1', { userId: 'u2' })).resolves.toMatchObject({
       id: 'o1',
       name: '周末徒步',
       role: 'member',
     })
+    expect(findByIdForUpdateMock).toHaveBeenCalledWith('o1', txStub)
     expect(transferOwnershipMock).toHaveBeenCalledWith('o1', 'u1', 'u2', txStub)
     expect(invalidateUsersMock).not.toHaveBeenCalled()
   })

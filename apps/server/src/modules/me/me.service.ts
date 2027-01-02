@@ -78,24 +78,25 @@ export class MeService {
     if (user.email.toLowerCase() !== input.confirmEmail) {
       throw new BusinessException(ErrorCode.ConfirmationMismatch)
     }
-    // 组织 owner 需先转让所有权或解散组织；拥有组织项目的成员需先转让项目所有权
-    if (await this.repository.isOrganizationOwner(userId)) {
-      throw new BusinessException(
-        ErrorCode.OrganizationOwnerCannotLeave,
-        MessageKey.OrganizationOwnerCannotLeave,
-      )
-    }
-    if (await this.repository.ownsOrganizationProject(userId)) {
-      throw new BusinessException(
-        ErrorCode.OrganizationMemberOwnsProjects,
-        MessageKey.OrganizationMemberOwnsProjects,
-      )
-    }
-
-    const coMemberIds = await this.repository.listCoMemberIds(userId)
-    const deleted = await this.transactions.run(async (tx) => {
+    // 组织 owner / 组织项目所有权的校验移入删除事务并在锁内复核，避免并发转让后误删唯一 owner 或组织项目
+    const { deleted, coMemberIds } = await this.transactions.run(async (tx) => {
+      await this.repository.lockOwnershipRowsForUser(userId, tx)
+      if (await this.repository.isOrganizationOwner(userId, tx)) {
+        throw new BusinessException(
+          ErrorCode.OrganizationOwnerCannotLeave,
+          MessageKey.OrganizationOwnerCannotLeave,
+        )
+      }
+      if (await this.repository.ownsOrganizationProject(userId, tx)) {
+        throw new BusinessException(
+          ErrorCode.OrganizationMemberOwnsProjects,
+          MessageKey.OrganizationMemberOwnsProjects,
+        )
+      }
+      const coMemberIds = await this.repository.listCoMemberIds(userId, tx)
       await this.repository.deletePersonalTasks(userId, tx)
-      return this.repository.deleteById(userId, tx)
+      const deleted = await this.repository.deleteById(userId, tx)
+      return { deleted, coMemberIds }
     })
     if (!deleted) {
       throw this.unauthorized()

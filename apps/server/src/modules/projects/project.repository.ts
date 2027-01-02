@@ -156,13 +156,17 @@ export class ProjectRepository {
     return row ?? null
   }
 
-  /** 锁定项目行，用于所有权转让/成员移除事务内串行化，避免并发写入破坏归属与成员一致性 */
+  /**
+   * 锁定项目行，用于所有权转让/成员移除事务内串行化，避免并发写入破坏归属与成员一致性。
+   * 使用 FOR NO KEY UPDATE：与同类的项目写锁互斥，但不阻塞并发任务写入 activity 时对 project 的 FK KEY SHARE 锁，
+   * 避免「project → task」与「task → activity FK(project)」交叉造成死锁（见全局锁序说明）。
+   */
   async findByIdForUpdate(projectId: string, executor: DbExecutor): Promise<ProjectRow | null> {
     const [row] = await executor
       .select()
       .from(schema.project)
       .where(eq(schema.project.id, projectId))
-      .for('update')
+      .for('no key update')
     return row ?? null
   }
 

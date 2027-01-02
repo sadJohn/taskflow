@@ -89,6 +89,27 @@ export class OrganizationService {
     )
   }
 
+  private ownerCannotLeave(): BusinessException {
+    return new BusinessException(
+      ErrorCode.OrganizationOwnerCannotLeave,
+      MessageKey.OrganizationOwnerCannotLeave,
+    )
+  }
+
+  private memberNotFound(): BusinessException {
+    return new BusinessException(
+      ErrorCode.OrganizationMemberNotFound,
+      MessageKey.OrganizationMemberNotFound,
+    )
+  }
+
+  private memberOwnsProjects(): BusinessException {
+    return new BusinessException(
+      ErrorCode.OrganizationMemberOwnsProjects,
+      MessageKey.OrganizationMemberOwnsProjects,
+    )
+  }
+
   private async requireOwner(orgId: string, userId: string): Promise<OrganizationWithRoleRow> {
     const organization = await this.repository.findForUser(orgId, userId)
     if (!organization) {
@@ -179,43 +200,64 @@ export class OrganizationService {
   }
 
   async removeMember(userId: string, orgId: string, targetUserId: string): Promise<void> {
-    await this.requireOwner(orgId, userId)
-    if (targetUserId === userId) {
-      throw new BusinessException(ErrorCode.OrganizationOwnerCannotLeave)
-    }
-    const targetRole = await this.memberRepository.findRole(orgId, targetUserId)
-    if (!targetRole) {
-      throw new BusinessException(ErrorCode.OrganizationMemberNotFound)
-    }
-    if (targetRole === 'owner') {
-      throw new BusinessException(ErrorCode.OrganizationOwnerCannotLeave)
-    }
-    const ownedProjects = await this.memberRepository.countOwnedProjects(orgId, targetUserId)
-    if (ownedProjects > 0) {
-      throw new BusinessException(ErrorCode.OrganizationMemberOwnsProjects)
-    }
-    const affectedUserIds = await this.transactions.run((tx) =>
-      this.memberRepository.removeMemberWithProjectCleanup(orgId, targetUserId, tx),
-    )
-    await this.cacheHelper.invalidateUsers(affectedUserIds)
+    const removal = await this.transactions.run(async (tx) => {
+      // 全局锁序：organization → project → task → project_member → organization_member
+      // 锁 organization 行串行化所有成员/所有权变更，锁内重新校验调用者与目标角色
+      const organization = await this.repository.findByIdForUpdate(orgId, tx)
+      if (!organization) {
+        throw this.organizationNotFound()
+      }
+      const callerRole = await this.memberRepository.findRole(orgId, userId, tx)
+      if (callerRole === null) {
+        throw this.organizationNotFound()
+      }
+      if (callerRole !== 'owner') {
+        throw new BusinessException(ErrorCode.Forbidden)
+      }
+      if (targetUserId === userId) {
+        throw this.ownerCannotLeave()
+      }
+      const targetRole = await this.memberRepository.findRole(orgId, targetUserId, tx)
+      if (!targetRole) {
+        throw this.memberNotFound()
+      }
+      if (targetRole === 'owner') {
+        throw this.ownerCannotLeave()
+      }
+      const result = await this.memberRepository.removeMemberWithProjectCleanup(
+        orgId,
+        targetUserId,
+        tx,
+      )
+      if (result.status === 'owns_projects') {
+        throw this.memberOwnsProjects()
+      }
+      return result
+    })
+    await this.cacheHelper.invalidateUsers(removal.affectedUserIds)
   }
 
   async leave(userId: string, orgId: string): Promise<void> {
-    const role = await this.memberRepository.findRole(orgId, userId)
-    if (!role) {
-      throw this.organizationNotFound()
-    }
-    if (role === 'owner') {
-      throw new BusinessException(ErrorCode.OrganizationOwnerCannotLeave)
-    }
-    const ownedProjects = await this.memberRepository.countOwnedProjects(orgId, userId)
-    if (ownedProjects > 0) {
-      throw new BusinessException(ErrorCode.OrganizationMemberOwnsProjects)
-    }
-    const affectedUserIds = await this.transactions.run((tx) =>
-      this.memberRepository.removeMemberWithProjectCleanup(orgId, userId, tx),
-    )
-    await this.cacheHelper.invalidateUsers(affectedUserIds)
+    const removal = await this.transactions.run(async (tx) => {
+      // 与 transferOwnership 共用 organization 行锁：锁内重新校验角色，避免在被提升为 owner 后仍退出
+      const organization = await this.repository.findByIdForUpdate(orgId, tx)
+      if (!organization) {
+        throw this.organizationNotFound()
+      }
+      const role = await this.memberRepository.findRole(orgId, userId, tx)
+      if (!role) {
+        throw this.organizationNotFound()
+      }
+      if (role === 'owner') {
+        throw this.ownerCannotLeave()
+      }
+      const result = await this.memberRepository.removeMemberWithProjectCleanup(orgId, userId, tx)
+      if (result.status === 'owns_projects') {
+        throw this.memberOwnsProjects()
+      }
+      return result
+    })
+    await this.cacheHelper.invalidateUsers(removal.affectedUserIds)
   }
 
   async transferOwnership(
@@ -223,18 +265,29 @@ export class OrganizationService {
     orgId: string,
     input: TransferOwnershipInput,
   ): Promise<OrganizationDto> {
-    const organization = await this.requireOwner(orgId, userId)
-    const targetRole = await this.memberRepository.findRole(orgId, input.userId)
-    if (!targetRole) {
-      throw new BusinessException(ErrorCode.OrganizationMemberNotFound)
-    }
-    if (input.userId === userId) {
-      return this.get(userId, orgId)
-    }
-    await this.transactions.run((tx) =>
-      this.memberRepository.transferOwnership(orgId, userId, input.userId, tx),
-    )
-    return toOrganizationDto({ ...organization, role: 'member' })
+    return this.transactions.run(async (tx) => {
+      // 锁 organization 行：并发转让/退出/移除/注销在其上串行化，避免出现零 owner 或部分唯一索引 500
+      const organization = await this.repository.findByIdForUpdate(orgId, tx)
+      if (!organization) {
+        throw this.organizationNotFound()
+      }
+      const callerRole = await this.memberRepository.findRole(orgId, userId, tx)
+      if (callerRole === null) {
+        throw this.organizationNotFound()
+      }
+      if (callerRole !== 'owner') {
+        throw new BusinessException(ErrorCode.Forbidden)
+      }
+      const targetRole = await this.memberRepository.findRole(orgId, input.userId, tx)
+      if (!targetRole) {
+        throw this.memberNotFound()
+      }
+      if (input.userId === userId) {
+        return toOrganizationDto({ ...organization, role: 'owner' })
+      }
+      await this.memberRepository.transferOwnership(orgId, userId, input.userId, tx)
+      return toOrganizationDto({ ...organization, role: 'member' })
+    })
   }
 
   async createInvitation(userId: string, orgId: string): Promise<OrganizationInvitationDto> {

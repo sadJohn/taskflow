@@ -4,13 +4,20 @@ import { ErrorCode, MessageKey } from '@repo/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { BusinessException } from '../../src/common/exceptions/business.exception.js'
 import type { ConfigService } from '../../src/config/config.service.js'
+import { CacheHelperService } from '../../src/modules/cache/cache-helper.service.js'
 import type { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import { MeRepository } from '../../src/modules/me/me.repository.js'
 import { MeService } from '../../src/modules/me/me.service.js'
+import { OrganizationRepository } from '../../src/modules/organizations/organization.repository.js'
+import { OrganizationService } from '../../src/modules/organizations/organization.service.js'
+import { OrganizationInvitationRepository } from '../../src/modules/organizations/organization-invitation.repository.js'
+import { OrganizationMemberRepository } from '../../src/modules/organizations/organization-member.repository.js'
 import type { StorageService } from '../../src/modules/storage/storage.service.js'
 import {
+  createDashboardCacheStub,
   dropScopedTestDatabase,
   loadScopedTestDatabaseUrl,
   recreateScopedTestDatabase,
@@ -41,6 +48,14 @@ const service = new MeService(
     get: () => [],
   } as unknown as ConfigService,
   transactions,
+)
+const organizations = new OrganizationService(
+  new OrganizationRepository(db),
+  new OrganizationMemberRepository(db),
+  transactions,
+  new CacheHelperService(taskCacheFake as TaskCacheService, createDashboardCacheStub()),
+  storageFake,
+  new OrganizationInvitationRepository(db),
 )
 
 beforeAll(async () => {
@@ -513,5 +528,75 @@ describe('MeService 注销账号的组织感知', () => {
     await expect(repository.findById('o1')).resolves.toBeNull()
     await expect(db.select().from(schema.organization)).resolves.toEqual([])
     await expect(db.select().from(schema.organizationMember)).resolves.toEqual([])
+  })
+
+  it('注销账号与组织所有权转让并发：组织始终有且仅有一个 owner，失败方为干净业务异常', async () => {
+    await db.insert(schema.user).values([
+      { id: 'u1', name: 'U1', email: 'u1@example.com' },
+      { id: 'u2', name: 'U2', email: 'u2@example.com' },
+    ])
+    await db.insert(schema.organization).values({ id: 'org1', name: '组织一' })
+    await db.insert(schema.organizationMember).values([
+      { orgId: 'org1', userId: 'u1', role: 'owner' },
+      { orgId: 'org1', userId: 'u2', role: 'member' },
+    ])
+    await db.insert(schema.project).values({
+      id: 'op1',
+      ownerId: 'u1',
+      name: '组织项目',
+      orgId: 'org1',
+    })
+    await db.insert(schema.projectMember).values([
+      { projectId: 'op1', userId: 'u1', role: 'owner' },
+      { projectId: 'op1', userId: 'u2', role: 'member' },
+    ])
+
+    const results = await Promise.allSettled([
+      organizations.transferOwnership('u1', 'org1', { userId: 'u2' }),
+      service.deleteAccount('u2', { confirmEmail: 'u2@example.com' }),
+    ])
+    const fulfilled = results.filter((result) => result.status === 'fulfilled')
+    const rejected = results.filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    )
+    expect(fulfilled).toHaveLength(1)
+    expect(rejected).toHaveLength(1)
+    expect(rejected[0]?.reason).toBeInstanceOf(BusinessException)
+    const reason = rejected[0]?.reason as BusinessException
+    expect([
+      ErrorCode.OrganizationOwnerCannotLeave,
+      ErrorCode.OrganizationMemberNotFound,
+    ]).toContain(reason.code)
+
+    const orgMembers = await db
+      .select()
+      .from(schema.organizationMember)
+      .where(eq(schema.organizationMember.orgId, 'org1'))
+    const owners = orgMembers.filter((row) => row.role === 'owner')
+    expect(owners).toHaveLength(1)
+
+    const users = await db.select().from(schema.user)
+    if (results[1]?.status === 'fulfilled') {
+      // 注销获胜：u2 在锁内未成为 owner，已被删除；u1 仍为组织唯一 owner
+      expect(users.map((row) => row.id)).toEqual(['u1'])
+      expect(owners[0]?.userId).toBe('u1')
+      expect(reason.code).toBe(ErrorCode.OrganizationMemberNotFound)
+    } else {
+      // 转让获胜：u2 成为 owner，注销在锁内复核时被拒，用户仍存在
+      expect(users.map((row) => row.id).sort()).toEqual(['u1', 'u2'])
+      expect(owners[0]?.userId).toBe('u2')
+      expect(reason.code).toBe(ErrorCode.OrganizationOwnerCannotLeave)
+    }
+
+    // 项目归属与 project_member owner 行一致，无悬空 owner_id
+    const [projectRow] = await db.select().from(schema.project).where(eq(schema.project.id, 'op1'))
+    expect(projectRow?.ownerId).toBe('u1')
+    const projectMembers = await db
+      .select()
+      .from(schema.projectMember)
+      .where(eq(schema.projectMember.projectId, 'op1'))
+    expect(projectMembers.filter((row) => row.role === 'owner').map((row) => row.userId)).toEqual([
+      'u1',
+    ])
   })
 })

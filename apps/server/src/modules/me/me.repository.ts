@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { type Database, type DbExecutor, schema } from '@repo/db'
-import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export interface MeProfileRow {
@@ -94,12 +94,12 @@ export class MeRepository {
       .where(inArray(schema.user.id, userIds))
   }
 
-  async listCoMemberIds(userId: string): Promise<string[]> {
+  async listCoMemberIds(userId: string, executor: DbExecutor = this.db): Promise<string[]> {
     const userProjectIds = this.db
       .select({ projectId: schema.projectMember.projectId })
       .from(schema.projectMember)
       .where(eq(schema.projectMember.userId, userId))
-    const rows = await this.db
+    const rows = await executor
       .selectDistinct({ userId: schema.projectMember.userId })
       .from(schema.projectMember)
       .where(
@@ -111,8 +111,8 @@ export class MeRepository {
     return rows.map((row) => row.userId)
   }
 
-  async isOrganizationOwner(userId: string): Promise<boolean> {
-    const [row] = await this.db
+  async isOrganizationOwner(userId: string, executor: DbExecutor = this.db): Promise<boolean> {
+    const [row] = await executor
       .select({ userId: schema.organizationMember.userId })
       .from(schema.organizationMember)
       .where(
@@ -125,13 +125,44 @@ export class MeRepository {
     return row !== undefined
   }
 
-  async ownsOrganizationProject(userId: string): Promise<boolean> {
-    const [row] = await this.db
+  async ownsOrganizationProject(userId: string, executor: DbExecutor = this.db): Promise<boolean> {
+    const [row] = await executor
       .select({ id: schema.project.id })
       .from(schema.project)
       .where(and(eq(schema.project.ownerId, userId), isNotNull(schema.project.orgId)))
       .limit(1)
     return row !== undefined
+  }
+
+  /**
+   * 注销事务内锁定与归属校验相关的行，串行化并发转让/移除。
+   * 全局锁序：organization（按 id 排序）→ project（按 id 排序）；项目侧事务不获取 organization 锁，故无环。
+   */
+  async lockOwnershipRowsForUser(userId: string, executor: DbExecutor): Promise<void> {
+    const userOrgIds = this.db
+      .select({ orgId: schema.organizationMember.orgId })
+      .from(schema.organizationMember)
+      .where(eq(schema.organizationMember.userId, userId))
+
+    await executor
+      .select({ id: schema.organization.id })
+      .from(schema.organization)
+      .where(inArray(schema.organization.id, userOrgIds))
+      .orderBy(asc(schema.organization.id))
+      .for('update')
+
+    // 项目行使用 FOR NO KEY UPDATE：与项目所有权转让/移除成员互斥，且不阻塞任务写入 activity 的 FK KEY SHARE 锁
+    await executor
+      .select({ id: schema.project.id })
+      .from(schema.project)
+      .where(
+        and(
+          isNotNull(schema.project.orgId),
+          or(eq(schema.project.ownerId, userId), inArray(schema.project.orgId, userOrgIds)),
+        ),
+      )
+      .orderBy(asc(schema.project.id))
+      .for('no key update')
   }
 
   /**

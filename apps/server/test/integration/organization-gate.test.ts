@@ -13,6 +13,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { BusinessException } from '../../src/common/exceptions/business.exception.js'
 import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
 import { CacheHelperService } from '../../src/modules/cache/cache-helper.service.js'
@@ -499,5 +500,76 @@ describe('组织门禁贯穿项目/任务/仪表盘', () => {
         ),
       )
     expect(ownerMembership).toHaveLength(1)
+  })
+
+  it('组织移除成员与项目转让给该成员并发：项目始终有且仅有一个成为成员的 owner', async () => {
+    const orgId = await seedOrganization()
+    await addOrgMember(orgId, 'u2')
+    const project = await projectService.create(
+      'u1',
+      createProjectSchema.parse({ name: '组织项目', orgId }),
+    )
+    await projectService.addMember('u1', project.id, { email: 'u2@example.com' })
+    await taskService.create(
+      'u1',
+      createTaskSchema.parse({ title: '组织任务', projectId: project.id, assigneeId: 'u2' }),
+    )
+
+    const results = await Promise.allSettled([
+      projectService.transferOwnership('u1', project.id, { userId: 'u2' }),
+      organizations.removeMember('u1', orgId, 'u2'),
+    ])
+    const fulfilled = results.filter((result) => result.status === 'fulfilled')
+    const rejected = results.filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    )
+    // 两个操作不可能同时成功：转让成功后 u2 拥有组织项目，移除必须被拒
+    expect(fulfilled).toHaveLength(1)
+    expect(rejected).toHaveLength(1)
+    expect(rejected[0]?.reason).toBeInstanceOf(BusinessException)
+    const reason = rejected[0]?.reason as BusinessException
+    expect([MessageKey.OrganizationMemberOwnsProjects, MessageKey.ProjectMemberNotFound]).toContain(
+      reason.messageKey,
+    )
+
+    const [projectRow] = await db
+      .select()
+      .from(schema.project)
+      .where(eq(schema.project.id, project.id))
+    const projectMembers = await db
+      .select()
+      .from(schema.projectMember)
+      .where(eq(schema.projectMember.projectId, project.id))
+    const projectOwners = projectMembers.filter((row) => row.role === 'owner')
+    // 项目 owner_id 必须对应 project_member 的唯一 owner 行
+    expect(projectOwners).toHaveLength(1)
+    expect(projectOwners[0]?.userId).toBe(projectRow?.ownerId)
+
+    const orgMembers = await db
+      .select()
+      .from(schema.organizationMember)
+      .where(eq(schema.organizationMember.orgId, orgId))
+    expect(orgMembers.filter((row) => row.role === 'owner')).toHaveLength(1)
+
+    if (results[1]?.status === 'fulfilled') {
+      // 组织移除获胜：u2 不再有组织与项目成员身份，项目仍归 u1 且存在 owner 行
+      expect(orgMembers.some((row) => row.userId === 'u2')).toBe(false)
+      expect(projectMembers.some((row) => row.userId === 'u2')).toBe(false)
+      expect(projectRow?.ownerId).toBe('u1')
+      expect(projectOwners[0]?.userId).toBe('u1')
+      expect(reason.messageKey).toBe(MessageKey.ProjectMemberNotFound)
+    } else {
+      // 项目转让获胜：u2 成为项目 owner 且仍在组织中，组织移除因 owns projects 被拒
+      expect(orgMembers.some((row) => row.userId === 'u2')).toBe(true)
+      expect(projectRow?.ownerId).toBe('u2')
+      expect(projectOwners[0]?.userId).toBe('u2')
+      expect(reason.messageKey).toBe(MessageKey.OrganizationMemberOwnsProjects)
+    }
+
+    // 任务负责人只能指向项目成员（移除成功则已被置空，转让成功则仍为 u2）
+    const [taskRow] = await db.select().from(schema.task)
+    if (taskRow?.assigneeId) {
+      expect(projectMembers.some((row) => row.userId === taskRow.assigneeId)).toBe(true)
+    }
   })
 })

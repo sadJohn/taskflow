@@ -96,6 +96,20 @@ export class OrganizationRepository {
     return Number(row?.total ?? 0)
   }
 
+  /**
+   * 锁定组织行，用于串行化组织成员与所有权变更。
+   * 全局锁序：organization → project → task → project_member → organization_member；
+   * 项目侧事务（所有权转让/移除成员/任务分配）只从 project 开始加锁且不获取 organization 锁，因此无环。
+   */
+  async findByIdForUpdate(orgId: string, executor: DbExecutor): Promise<OrganizationRow | null> {
+    const [row] = await executor
+      .select()
+      .from(schema.organization)
+      .where(eq(schema.organization.id, orgId))
+      .for('update')
+    return row ?? null
+  }
+
   async countProjects(orgId: string): Promise<number> {
     const [row] = await this.db
       .select({ total: sql<number>`count(*)::int` })

@@ -14,6 +14,9 @@ export interface OrganizationMemberRow {
   joinedAt: Date
 }
 
+export type OrganizationMemberRemoval =
+  { status: 'removed'; affectedUserIds: string[] } | { status: 'owns_projects' }
+
 @Injectable()
 export class OrganizationMemberRepository {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
@@ -78,6 +81,8 @@ export class OrganizationMemberRepository {
         and(
           eq(schema.organizationMember.orgId, orgId),
           eq(schema.organizationMember.userId, userId),
+          // 兜底不允许删除 owner 行，保证组织始终保留唯一 owner
+          ne(schema.organizationMember.role, 'owner'),
         ),
       )
       .returning({ userId: schema.organizationMember.userId })
@@ -126,13 +131,29 @@ export class OrganizationMemberRepository {
 
   /**
    * 将用户移出组织，并清理其在组织内项目中的成员行与任务负责人。
+   * 调用方事务需先持有 organization 行锁；本方法按全局锁序继续锁定 project → task → project_member → organization_member。
    * 返回需要失效缓存的用户 id：被移除者本人与受影响项目中的其余成员。
+   * 若锁内复核发现成员已拥有组织项目（如并发转让抢先提交），返回 owns_projects 且不做任何修改。
    */
   async removeMemberWithProjectCleanup(
     orgId: string,
     userId: string,
     executor: DbExecutor,
-  ): Promise<string[]> {
+  ): Promise<OrganizationMemberRemoval> {
+    // 按 id 顺序以 FOR NO KEY UPDATE 锁定组织下全部项目行，与项目所有权转让/移除成员事务串行化，
+    // 同时不阻塞并发任务写入 activity 对 project 的 FK KEY SHARE 锁（避免与任务事务交叉死锁）
+    await executor
+      .select({ id: schema.project.id })
+      .from(schema.project)
+      .where(eq(schema.project.orgId, orgId))
+      .orderBy(asc(schema.project.id))
+      .for('no key update')
+
+    // 锁内复核项目所有权，避免「移除成员」与「项目转让给该成员」交错导致项目无 owner
+    if ((await this.countOwnedProjects(orgId, userId, executor)) > 0) {
+      return { status: 'owns_projects' }
+    }
+
     const projectRows = await executor
       .selectDistinct({ projectId: schema.projectMember.projectId })
       .from(schema.projectMember)
@@ -142,7 +163,7 @@ export class OrganizationMemberRepository {
 
     let remainingUserIds: string[] = []
     if (projectIds.length > 0) {
-      // 先按 project_id 排序锁定项目任务行，与任务分配事务串行化；否则分配事务可能基于删除前快照通过成员校验后写入负责人
+      // 先按 project_id, id 排序锁定项目任务行，与任务分配/更新事务串行化；否则分配事务可能基于删除前快照通过成员校验后写入负责人
       await executor
         .select({ id: schema.task.id })
         .from(schema.task)
@@ -176,15 +197,17 @@ export class OrganizationMemberRepository {
         )
     }
 
+    // 兜底禁止删除 owner 行：调用方已在 organization 行锁内校验目标非 owner
     await executor
       .delete(schema.organizationMember)
       .where(
         and(
           eq(schema.organizationMember.orgId, orgId),
           eq(schema.organizationMember.userId, userId),
+          ne(schema.organizationMember.role, 'owner'),
         ),
       )
 
-    return [...new Set([userId, ...remainingUserIds])]
+    return { status: 'removed', affectedUserIds: [...new Set([userId, ...remainingUserIds])] }
   }
 }
