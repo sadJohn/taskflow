@@ -1352,7 +1352,7 @@ Outbox 不应成为项目最开始的必选架构。
 
 - [x] `DELETE /api/me`：服务端要求明确确认信息（不接受无条件删除），并纳入敏感操作限流（3 次 / 分钟）。
 - [x] 注销语义已按组织场景调整（完整语义见 18.13）：组织 owner 与拥有组织项目的用户被拦截并提示先转让或解散；其余用户在同一事务内先删除其个人任务（`project_id IS NULL`）再删除用户行，个人项目随 `project.owner_id` 级联清理，组织内项目、任务、评论与活动记录保留并将创建者引用置空，随后使当前会话失效、清理 Cookie 并尽力删除头像对象（失败仅告警）。
-- [x] 设置页提供危险区域与二次确认弹窗，明确告知注销的影响范围（个人任务与个人项目会被删除，组织内内容保留但创建者显示为「已注销用户」）；组织 owner 或组织项目 owner 注销被拦截时展示对应错误提示；成功后清理前端私有查询缓存并跳转登录页。
+- [x] 设置页提供危险区域与二次确认弹窗，明确告知注销的影响范围（个人任务与个人项目会被删除，组织内内容保留，评论与活动的作者显示为「已注销用户」）；组织 owner 或组织项目 owner 注销被拦截时展示对应错误提示；成功后清理前端私有查询缓存并跳转登录页。
 - [x] 验证并测试注销结果（组织感知阻断、个人数据清理、组织内容保留且创建者置空）、会话失效与重复注销行为。
 
 ## P8.6.5 GitHub 登录
@@ -1698,14 +1698,14 @@ Outbox 不应成为项目最开始的必选架构。
 
 - `task.user_id`：可空，`ON DELETE SET NULL`；`CHECK task_personal_requires_creator (project_id IS NOT NULL OR user_id IS NOT NULL)` 保证个人任务必须有创建者，项目任务允许创建者为空。
 - `comment.author_id`、`activity.actor_id`、`task_attachment.uploader_id`：可空，`ON DELETE SET NULL`。
-- `task.assignee_id`：可空，`ON DELETE SET NULL`（负责人随成员退出 / 被移除 / 注销置空）。
+- `task.assignee_id`：不在本次迁移内，早已是可空 `ON DELETE SET NULL`（负责人随成员退出 / 被移除 / 注销置空）。
 - 其余引用保持原行为：`project.owner_id`、`organization_invitation.inviter_id`、`organization_member.user_id` 为 `ON DELETE CASCADE`，`organization_invitation.accepted_by_user_id` 为 `ON DELETE SET NULL`。
 
 账号注销（`DELETE /api/me`）语义：
 
-- 前置拦截：当前用户是任一组织 owner 时返回 `409 ORGANIZATION_OWNER_CANNOT_LEAVE`；拥有任一组织项目（`project.org_id IS NOT NULL` 且 `owner_id = 当前用户`）时返回 `409 ORGANIZATION_MEMBER_OWNS_PROJECTS`，需先转让所有权或解散组织 / 转交项目。
+- 前置拦截：当前用户是任一组织 owner 时返回 `409 ORGANIZATION_OWNER_CANNOT_LEAVE`；拥有任一组织项目（`project.org_id IS NOT NULL` 且 `owner_id = 当前用户`）时返回 `409 ORGANIZATION_MEMBER_OWNS_PROJECTS`；两类情况都需先转让所有权（组织 owner 转让组织所有权或解散组织，组织项目 owner 转让项目所有权）。
 - 删除过程在单个事务内完成：先删除该用户的个人任务（`project_id IS NULL`；否则删除用户置空 `user_id` 会触发 `task_personal_requires_creator`），再删除 `user` 行；个人项目及其任务随 `project.owner_id` 级联删除，通知、会话、账号、组织 / 项目成员关系随外键级联清理。
-- 组织内容保留：组织内项目、任务、评论、活动与附件不随成员注销删除，创建者 / 作者 / 操作者 / 上传者引用置空；API 对可空创建者字段（`task.userId`、`comment.authorId` / `authorName` / `authorImageUrl`、`activity.actorId` / `actorName`、`taskAttachment.uploaderId`）返回 `null`，前端将评论与活动记录中的空作者展示为「已注销用户」。
+- 组织内容保留：组织内项目、任务、评论、活动与附件不随成员注销删除，创建者 / 作者 / 操作者 / 上传者引用置空；API 对可空创建者字段（`task.userId`、`comment.authorId` / `authorName` / `authorImageUrl`、`activity.actorId` / `actorName`、`taskAttachment.uploaderId`）返回 `null`，前端仅在评论与活动记录中将空作者展示为「已注销用户」（任务不展示创建者）。
 - 事务提交后尽力删除头像对象（失败仅告警），并递增共同项目成员的缓存版本。
 
 ## 18.14 数据库设计约定
@@ -1755,8 +1755,8 @@ Outbox 不应成为项目最开始的必选架构。
 - 创建项目时 `orgId` 缺省 / `null` 为个人项目；传组织 ID 要求调用者是该组织成员（否则 `404 ORGANIZATION_NOT_FOUND`）。`orgId` 仅创建时写入，PATCH 不可修改（不支持组织间迁移）。
 - 项目列表 `orgId` 查询参数：缺省返回全部可见项目；`personal` 只返回个人项目（`org_id IS NULL`）；传组织 ID 要求调用者为该组织成员（否则 `404 ORGANIZATION_NOT_FOUND`）并只返回该组织项目。
 - 添加项目成员：目标邮箱须对应已注册用户（否则 `404`）；组织项目要求目标同时是组织成员（否则 `400 PROJECT_MEMBER_MUST_BE_ORG_MEMBER`）；重复添加返回 `409 PROJECT_MEMBER_EXISTS`；该接口纳入按 IP 限流（10 次 / 分钟）。
-- 移除项目成员：仅项目 owner 可操作，不能移除项目 owner（`409 PROJECT_OWNER_CANNOT_BE_REMOVED`）、不能移除非成员（`404 PROJECT_MEMBER_NOT_FOUND`）；移除与转让所有权都先锁项目行并在锁内重新校验调用者仍是 owner，避免并发下出现两个 owner 或归属指向非成员。
-- 转让项目所有权：`POST /api/projects/:id/transfer-ownership`（body `{ userId }`），目标必须是项目成员（否则 `404 PROJECT_MEMBER_NOT_FOUND`），原 owner 降为 `member`、目标成为 `owner`；自转让直接返回当前项目。
+- 移除项目成员：仅项目 owner 可操作，不能移除项目 owner（`409 PROJECT_OWNER_CANNOT_BE_REMOVED`）、不能移除非成员（`404 NOT_FOUND`，`project.error.member_not_found`）；移除与转让所有权都先锁项目行并在锁内重新校验调用者仍是 owner，避免并发下出现两个 owner 或归属指向非成员。
+- 转让项目所有权：`POST /api/projects/:id/transfer-ownership`（body `{ userId }`），目标必须是项目成员（否则 `404 NOT_FOUND`，`project.error.member_not_found`），原 owner 降为 `member`、目标成为 `owner`；自转让直接返回当前项目。
 
 ## 19.3 HTTP 状态码
 

@@ -204,7 +204,7 @@
     },
     "delete": {
       "title": "Delete account",
-      "description": "Deleting your account is permanent. Your personal tasks and personal projects (including their tasks) will be deleted and cannot be recovered; tasks, comments, and activity you created in organizations are kept, with the creator shown as \"Deleted user\".",
+      "description": "Deleting your account is permanent. Your personal tasks and personal projects (including their tasks) will be deleted and cannot be recovered; comments and activities you created in organizations are kept, with the author shown as \"Deleted user\".",
       "button": "Delete account",
       "confirmTitle": "Confirm account deletion",
       "confirmHint": "This action cannot be undone. Enter your current email to confirm.",
