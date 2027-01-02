@@ -1,10 +1,16 @@
+import { randomBytes } from 'node:crypto'
 import { Injectable } from '@nestjs/common'
 import type { DbExecutor } from '@repo/db'
 import {
   type CreateOrganizationInput,
   ErrorCode,
+  MessageKey,
+  ORGANIZATION_INVITATION_TOKEN_BYTES,
+  ORGANIZATION_INVITATION_TTL_MS,
   ORGANIZATION_MAX_OWNED_PER_USER,
   type OrganizationDto,
+  type OrganizationInvitationDto,
+  type OrganizationInvitationPreviewDto,
   type OrganizationMemberDto,
   type OrganizationRole,
   type TransferOwnershipInput,
@@ -20,6 +26,11 @@ import type {
   UpdateOrganizationRecord,
 } from './organization.repository.js'
 import { OrganizationRepository } from './organization.repository.js'
+import {
+  resolveInvitationStatus,
+  toOrganizationInvitationDto,
+} from './organization-invitation.mapper.js'
+import { OrganizationInvitationRepository } from './organization-invitation.repository.js'
 import type { OrganizationMemberRow } from './organization-member.repository.js'
 import { OrganizationMemberRepository } from './organization-member.repository.js'
 
@@ -64,10 +75,18 @@ export class OrganizationService {
     private readonly transactions: DatabaseTransactionService,
     private readonly cacheHelper: CacheHelperService,
     private readonly storage: StorageService,
+    private readonly invitationRepository: OrganizationInvitationRepository,
   ) {}
 
   private organizationNotFound(): BusinessException {
     return new BusinessException(ErrorCode.OrganizationNotFound)
+  }
+
+  private invitationInvalid(): BusinessException {
+    return new BusinessException(
+      ErrorCode.OrganizationInvitationInvalid,
+      MessageKey.OrganizationInvitationInvalid,
+    )
   }
 
   private async requireOwner(orgId: string, userId: string): Promise<OrganizationWithRoleRow> {
@@ -216,5 +235,91 @@ export class OrganizationService {
       this.memberRepository.transferOwnership(orgId, userId, input.userId, tx),
     )
     return toOrganizationDto({ ...organization, role: 'member' })
+  }
+
+  async createInvitation(userId: string, orgId: string): Promise<OrganizationInvitationDto> {
+    await this.requireOwner(orgId, userId)
+    const now = new Date()
+    const token = randomBytes(ORGANIZATION_INVITATION_TOKEN_BYTES).toString('base64url')
+    const expiresAt = new Date(now.getTime() + ORGANIZATION_INVITATION_TTL_MS)
+    const row = await this.invitationRepository.create({
+      orgId,
+      inviterId: userId,
+      token,
+      expiresAt,
+    })
+    return toOrganizationInvitationDto({ ...row, inviterName: null }, now)
+  }
+
+  async listInvitations(userId: string, orgId: string): Promise<OrganizationInvitationDto[]> {
+    await this.requireOwner(orgId, userId)
+    const now = new Date()
+    const rows = await this.invitationRepository.listPendingByOrg(orgId, now)
+    return rows.map((row) => toOrganizationInvitationDto(row, now))
+  }
+
+  async revokeInvitation(userId: string, invitationId: string): Promise<void> {
+    const invitation = await this.invitationRepository.findById(invitationId)
+    if (!invitation) {
+      throw this.invitationInvalid()
+    }
+    await this.requireOwner(invitation.orgId, userId)
+    const revoked = await this.invitationRepository.markRevoked(invitationId)
+    if (!revoked) {
+      throw this.invitationInvalid()
+    }
+  }
+
+  async previewInvitation(token: string): Promise<OrganizationInvitationPreviewDto> {
+    const row = await this.invitationRepository.findByToken(token)
+    if (!row) {
+      throw this.invitationInvalid()
+    }
+    return {
+      organizationId: row.orgId,
+      organizationName: row.organizationName,
+      inviterName: row.inviterName,
+      status: resolveInvitationStatus(row),
+      expiresAt: row.expiresAt.toISOString(),
+    }
+  }
+
+  async acceptInvitation(userId: string, token: string): Promise<OrganizationDto> {
+    return this.transactions.run(async (tx) => {
+      const row = await this.invitationRepository.findRowForUpdateByToken(token, tx)
+      if (!row) {
+        throw this.invitationInvalid()
+      }
+      const now = new Date()
+      const status = resolveInvitationStatus(row, now)
+
+      if (status === 'accepted' && row.acceptedByUserId === userId) {
+        const organization = await this.repository.findForUser(row.orgId, userId, tx)
+        if (!organization) {
+          throw this.invitationInvalid()
+        }
+        return toOrganizationDto(organization)
+      }
+      if (status !== 'pending') {
+        throw this.invitationInvalid()
+      }
+
+      const existingRole = await this.memberRepository.findRole(row.orgId, userId, tx)
+      if (!existingRole) {
+        // 并发加入时 onConflictDoNothing 返回 null，同样视为成功
+        await this.memberRepository.addMember(row.orgId, userId, tx)
+      }
+      const accepted = await this.invitationRepository.markAccepted(row.id, userId, now, tx)
+      if (!accepted) {
+        // 不可达：findRowForUpdateByToken 的行锁保证检查到 markAccepted 之间无人能改此行，
+        // 过期判断也基于同一个 now。此分支为防御性兜底，防止未来锁策略变更导致静默脏写。
+        throw this.invitationInvalid()
+      }
+      const organization = await this.repository.findForUser(row.orgId, userId, tx)
+      if (!organization) {
+        throw this.invitationInvalid()
+      }
+      return toOrganizationDto({ ...organization, role: existingRole ?? 'member' })
+    })
   }
 }

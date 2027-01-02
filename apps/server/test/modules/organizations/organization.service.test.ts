@@ -1,6 +1,11 @@
 import { HttpStatus } from '@nestjs/common'
 import type { DbTransaction } from '@repo/db'
-import { ErrorCode, MessageKey } from '@repo/shared'
+import {
+  ErrorCode,
+  MessageKey,
+  ORGANIZATION_INVITATION_TTL_MS,
+  type OrganizationInvitationDto,
+} from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CacheHelperService } from '../../../src/modules/cache/cache-helper.service.js'
 import type { DashboardCacheService } from '../../../src/modules/cache/dashboard-cache.service.js'
@@ -11,6 +16,15 @@ import type {
   OrganizationWithRoleRow,
 } from '../../../src/modules/organizations/organization.repository.js'
 import { OrganizationService } from '../../../src/modules/organizations/organization.service.js'
+import {
+  resolveInvitationStatus,
+  toOrganizationInvitationDto,
+} from '../../../src/modules/organizations/organization-invitation.mapper.js'
+import type {
+  OrganizationInvitationRepository,
+  OrganizationInvitationRow,
+  OrganizationInvitationWithMetaRow,
+} from '../../../src/modules/organizations/organization-invitation.repository.js'
 import type {
   OrganizationMemberRepository,
   OrganizationMemberRow,
@@ -34,6 +48,13 @@ const {
   removeMemberWithProjectCleanupMock,
   invalidateUsersMock,
   dashboardInvalidateUsersMock,
+  invitationCreateMock,
+  invitationFindByTokenMock,
+  invitationFindRowForUpdateByTokenMock,
+  invitationFindByIdMock,
+  invitationListPendingByOrgMock,
+  invitationMarkAcceptedMock,
+  invitationMarkRevokedMock,
 } = vi.hoisted(() => ({
   createWithOwnerMock: vi.fn(),
   listByUserMock: vi.fn(),
@@ -51,6 +72,13 @@ const {
   removeMemberWithProjectCleanupMock: vi.fn(),
   invalidateUsersMock: vi.fn(),
   dashboardInvalidateUsersMock: vi.fn(),
+  invitationCreateMock: vi.fn(),
+  invitationFindByTokenMock: vi.fn(),
+  invitationFindRowForUpdateByTokenMock: vi.fn(),
+  invitationFindByIdMock: vi.fn(),
+  invitationListPendingByOrgMock: vi.fn(),
+  invitationMarkAcceptedMock: vi.fn(),
+  invitationMarkRevokedMock: vi.fn(),
 }))
 
 const repository = {
@@ -71,6 +99,15 @@ const memberRepository = {
   countOwnedProjects: countOwnedProjectsMock,
   removeMemberWithProjectCleanup: removeMemberWithProjectCleanupMock,
 } as unknown as OrganizationMemberRepository
+const invitationRepository = {
+  create: invitationCreateMock,
+  findByToken: invitationFindByTokenMock,
+  findRowForUpdateByToken: invitationFindRowForUpdateByTokenMock,
+  findById: invitationFindByIdMock,
+  listPendingByOrg: invitationListPendingByOrgMock,
+  markAccepted: invitationMarkAcceptedMock,
+  markRevoked: invitationMarkRevokedMock,
+} as unknown as OrganizationInvitationRepository
 const taskCache = {
   invalidateUsers: invalidateUsersMock,
 } as unknown as TaskCacheService
@@ -87,6 +124,7 @@ const service = new OrganizationService(
   transactions,
   new CacheHelperService(taskCache, dashboardCache),
   storageStub,
+  invitationRepository,
 )
 
 const now = new Date('2027-01-02T10:00:00.000Z')
@@ -128,6 +166,13 @@ beforeEach(() => {
     removeMemberWithProjectCleanupMock,
     invalidateUsersMock,
     dashboardInvalidateUsersMock,
+    invitationCreateMock,
+    invitationFindByTokenMock,
+    invitationFindRowForUpdateByTokenMock,
+    invitationFindByIdMock,
+    invitationListPendingByOrgMock,
+    invitationMarkAcceptedMock,
+    invitationMarkRevokedMock,
   ]) {
     mock.mockReset()
   }
@@ -552,5 +597,348 @@ describe('OrganizationService.transferOwnership', () => {
     })
     expect(transferOwnershipMock).toHaveBeenCalledWith('o1', 'u1', 'u2', txStub)
     expect(invalidateUsersMock).not.toHaveBeenCalled()
+  })
+})
+
+function invitationRow(
+  overrides: Partial<OrganizationInvitationRow> = {},
+): OrganizationInvitationRow {
+  return {
+    id: 'i1',
+    orgId: 'o1',
+    inviterId: 'u1',
+    token: 'tok-1',
+    expiresAt: new Date(Date.now() + 60_000),
+    acceptedAt: null,
+    acceptedByUserId: null,
+    revokedAt: null,
+    createdAt: now,
+    ...overrides,
+  }
+}
+
+function invitationMetaRow(
+  overrides: Partial<OrganizationInvitationWithMetaRow> = {},
+): OrganizationInvitationWithMetaRow {
+  return {
+    ...invitationRow(),
+    organizationName: '周末徒步',
+    inviterName: 'User 1',
+    ...overrides,
+  }
+}
+
+const invitationInvalidMatch = {
+  code: ErrorCode.OrganizationInvitationInvalid,
+  messageKey: MessageKey.OrganizationInvitationInvalid,
+  status: HttpStatus.NOT_FOUND,
+}
+
+describe('organization-invitation.mapper', () => {
+  it('resolveInvitationStatus：accepted 优先于 revoked / expired；expired 边界为 <= now', () => {
+    const fixedNow = new Date('2027-01-02T10:00:00.000Z')
+
+    expect(
+      resolveInvitationStatus(
+        invitationRow({ expiresAt: new Date('2027-01-02T10:00:00.000Z') }),
+        fixedNow,
+      ),
+    ).toBe('expired')
+    expect(
+      resolveInvitationStatus(
+        invitationRow({ expiresAt: new Date('2027-01-02T10:00:00.001Z') }),
+        fixedNow,
+      ),
+    ).toBe('pending')
+    expect(
+      resolveInvitationStatus(
+        invitationRow({ revokedAt: fixedNow, expiresAt: new Date('2026-01-01T00:00:00.000Z') }),
+        fixedNow,
+      ),
+    ).toBe('revoked')
+    expect(
+      resolveInvitationStatus(
+        invitationRow({
+          acceptedAt: fixedNow,
+          revokedAt: fixedNow,
+          expiresAt: new Date('2026-01-01T00:00:00.000Z'),
+        }),
+        fixedNow,
+      ),
+    ).toBe('accepted')
+  })
+
+  it('toOrganizationInvitationDto 输出 ISO 时间、状态与邀请人名称', () => {
+    const fixedNow = new Date('2027-01-02T10:00:00.000Z')
+    const row = invitationRow({
+      token: 'tok-1',
+      expiresAt: new Date('2027-01-09T10:00:00.000Z'),
+      createdAt: new Date('2027-01-02T09:00:00.000Z'),
+    })
+
+    expect(toOrganizationInvitationDto({ ...row, inviterName: 'User 1' }, fixedNow)).toEqual({
+      id: 'i1',
+      orgId: 'o1',
+      token: 'tok-1',
+      status: 'pending',
+      expiresAt: '2027-01-09T10:00:00.000Z',
+      createdAt: '2027-01-02T09:00:00.000Z',
+      inviterId: 'u1',
+      inviterName: 'User 1',
+    })
+  })
+})
+
+describe('OrganizationService 邀请管理（创建/列表/撤销）', () => {
+  it('仅 owner 可创建/列出邀请；token 为 43 位 base64url，7 天后过期', async () => {
+    findForUserMock.mockResolvedValue({ ...ownerRow, role: 'member' })
+    await expect(service.createInvitation('u2', 'o1')).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    await expect(service.listInvitations('u2', 'o1')).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    expect(invitationCreateMock).not.toHaveBeenCalled()
+    expect(invitationListPendingByOrgMock).not.toHaveBeenCalled()
+
+    findForUserMock.mockResolvedValue(ownerRow)
+    invitationCreateMock.mockImplementation(
+      async (input: { orgId: string; inviterId: string; token: string; expiresAt: Date }) =>
+        invitationRow({ ...input, createdAt: new Date() }),
+    )
+
+    const before = Date.now()
+    const created = await service.createInvitation('u1', 'o1')
+    const after = Date.now()
+
+    expect(invitationCreateMock).toHaveBeenCalledTimes(1)
+    const input = invitationCreateMock.mock.calls[0]?.[0] as {
+      orgId: string
+      inviterId: string
+      token: string
+      expiresAt: Date
+    }
+    expect(input.orgId).toBe('o1')
+    expect(input.inviterId).toBe('u1')
+    expect(input.token).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(input.expiresAt.getTime()).toBeGreaterThanOrEqual(
+      before + ORGANIZATION_INVITATION_TTL_MS,
+    )
+    expect(input.expiresAt.getTime()).toBeLessThanOrEqual(after + ORGANIZATION_INVITATION_TTL_MS)
+    expect(created).toMatchObject({
+      id: 'i1',
+      orgId: 'o1',
+      token: input.token,
+      status: 'pending',
+      inviterId: 'u1',
+      inviterName: null,
+    })
+    expect(created.expiresAt).toBe(input.expiresAt.toISOString())
+  })
+
+  it('listInvitations 仅映射待接受邀请并按 createdAt desc 返回', async () => {
+    findForUserMock.mockResolvedValue(ownerRow)
+    const older = invitationMetaRow({
+      id: 'i1',
+      token: 'tok-1',
+      createdAt: new Date('2027-01-02T09:00:00.000Z'),
+    })
+    const newer = invitationMetaRow({
+      id: 'i2',
+      token: 'tok-2',
+      inviterName: null,
+      createdAt: new Date('2027-01-02T10:00:00.000Z'),
+    })
+    invitationListPendingByOrgMock.mockResolvedValue([newer, older])
+
+    const result = await service.listInvitations('u1', 'o1')
+
+    expect(invitationListPendingByOrgMock).toHaveBeenCalledWith('o1', expect.any(Date))
+    const expected: OrganizationInvitationDto[] = [
+      {
+        id: 'i2',
+        orgId: 'o1',
+        token: 'tok-2',
+        status: 'pending',
+        expiresAt: newer.expiresAt.toISOString(),
+        createdAt: '2027-01-02T10:00:00.000Z',
+        inviterId: 'u1',
+        inviterName: null,
+      },
+      {
+        id: 'i1',
+        orgId: 'o1',
+        token: 'tok-1',
+        status: 'pending',
+        expiresAt: older.expiresAt.toISOString(),
+        createdAt: '2027-01-02T09:00:00.000Z',
+        inviterId: 'u1',
+        inviterName: 'User 1',
+      },
+    ]
+    expect(result).toEqual(expected)
+  })
+
+  it('撤销邀请：不存在抛 INVITATION_INVALID，非成员 NOT_FOUND，非 owner FORBIDDEN，已接受/已撤销不可撤销', async () => {
+    invitationFindByIdMock.mockResolvedValue(null)
+    await expect(service.revokeInvitation('u1', 'i1')).rejects.toMatchObject(invitationInvalidMatch)
+
+    invitationFindByIdMock.mockResolvedValue(invitationRow())
+    findForUserMock.mockResolvedValue(null)
+    await expect(service.revokeInvitation('u3', 'i1')).rejects.toMatchObject({
+      code: ErrorCode.OrganizationNotFound,
+      messageKey: MessageKey.OrganizationNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    findForUserMock.mockResolvedValue({ ...ownerRow, role: 'member' })
+    await expect(service.revokeInvitation('u2', 'i1')).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    expect(invitationMarkRevokedMock).not.toHaveBeenCalled()
+
+    findForUserMock.mockResolvedValue(ownerRow)
+    invitationMarkRevokedMock.mockResolvedValue(false)
+    await expect(service.revokeInvitation('u1', 'i1')).rejects.toMatchObject(invitationInvalidMatch)
+
+    invitationMarkRevokedMock.mockResolvedValue(true)
+    await expect(service.revokeInvitation('u1', 'i1')).resolves.toBeUndefined()
+    expect(invitationMarkRevokedMock).toHaveBeenLastCalledWith('i1')
+  })
+})
+
+describe('OrganizationService.previewInvitation', () => {
+  it('返回组织名、邀请人、状态与过期时间；不存在抛 INVITATION_INVALID', async () => {
+    invitationFindByTokenMock.mockResolvedValue(null)
+    await expect(service.previewInvitation('missing')).rejects.toMatchObject(invitationInvalidMatch)
+
+    const expired = invitationMetaRow({
+      token: 'tok-expired',
+      expiresAt: new Date(Date.now() - 60_000),
+      organizationName: '周末徒步',
+      inviterName: 'User 1',
+    })
+    invitationFindByTokenMock.mockResolvedValue(expired)
+    await expect(service.previewInvitation('tok-expired')).resolves.toEqual({
+      organizationId: 'o1',
+      organizationName: '周末徒步',
+      inviterName: 'User 1',
+      status: 'expired',
+      expiresAt: expired.expiresAt.toISOString(),
+    })
+    expect(invitationFindByTokenMock).toHaveBeenCalledWith('tok-expired')
+
+    invitationFindByTokenMock.mockResolvedValue(
+      invitationMetaRow({ token: 'tok-pending', inviterName: null }),
+    )
+    await expect(service.previewInvitation('tok-pending')).resolves.toMatchObject({
+      status: 'pending',
+      inviterName: null,
+    })
+  })
+})
+
+describe('OrganizationService.acceptInvitation', () => {
+  it('token 不存在、已过期、已撤销、被他人接受均抛 INVITATION_INVALID', async () => {
+    invitationFindRowForUpdateByTokenMock.mockResolvedValue(null)
+    await expect(service.acceptInvitation('u2', 'missing')).rejects.toMatchObject(
+      invitationInvalidMatch,
+    )
+    expect(invitationFindRowForUpdateByTokenMock).toHaveBeenLastCalledWith('missing', txStub)
+
+    invitationFindRowForUpdateByTokenMock.mockResolvedValue(
+      invitationRow({ expiresAt: new Date(Date.now() - 60_000) }),
+    )
+    await expect(service.acceptInvitation('u2', 'tok-1')).rejects.toMatchObject(
+      invitationInvalidMatch,
+    )
+
+    invitationFindRowForUpdateByTokenMock.mockResolvedValue(
+      invitationRow({ revokedAt: new Date() }),
+    )
+    await expect(service.acceptInvitation('u2', 'tok-1')).rejects.toMatchObject(
+      invitationInvalidMatch,
+    )
+
+    invitationFindRowForUpdateByTokenMock.mockResolvedValue(
+      invitationRow({ acceptedAt: new Date(), acceptedByUserId: 'u3' }),
+    )
+    await expect(service.acceptInvitation('u2', 'tok-1')).rejects.toMatchObject(
+      invitationInvalidMatch,
+    )
+
+    expect(addMemberMock).not.toHaveBeenCalled()
+    expect(invitationMarkAcceptedMock).not.toHaveBeenCalled()
+  })
+
+  it('已接受且接受者本人幂等返回组织 DTO；若已退出组织则 INVITATION_INVALID', async () => {
+    invitationFindRowForUpdateByTokenMock.mockResolvedValue(
+      invitationRow({ acceptedAt: new Date(), acceptedByUserId: 'u2' }),
+    )
+    findForUserMock.mockResolvedValue({ ...ownerRow, role: 'member' })
+
+    await expect(service.acceptInvitation('u2', 'tok-1')).resolves.toMatchObject({
+      id: 'o1',
+      role: 'member',
+    })
+    expect(findForUserMock).toHaveBeenCalledWith('o1', 'u2', txStub)
+    expect(addMemberMock).not.toHaveBeenCalled()
+    expect(invitationMarkAcceptedMock).not.toHaveBeenCalled()
+
+    findForUserMock.mockResolvedValue(null)
+    await expect(service.acceptInvitation('u2', 'tok-1')).rejects.toMatchObject(
+      invitationInvalidMatch,
+    )
+  })
+
+  it('pending + 已是成员：不重复插入，仍标记 accepted 并返回现有角色', async () => {
+    invitationFindRowForUpdateByTokenMock.mockResolvedValue(invitationRow())
+    findRoleMock.mockResolvedValue('member')
+    invitationMarkAcceptedMock.mockResolvedValue(true)
+    findForUserMock.mockResolvedValue({ ...ownerRow, role: 'member' })
+
+    await expect(service.acceptInvitation('u2', 'tok-1')).resolves.toMatchObject({
+      id: 'o1',
+      role: 'member',
+    })
+
+    expect(findRoleMock).toHaveBeenCalledWith('o1', 'u2', txStub)
+    expect(addMemberMock).not.toHaveBeenCalled()
+    expect(invitationMarkAcceptedMock).toHaveBeenCalledWith('i1', 'u2', expect.any(Date), txStub)
+  })
+
+  it('pending + 新用户：插入成员、标记 accepted 并返回 member；addMember 并发返回 null 仍成功', async () => {
+    invitationFindRowForUpdateByTokenMock.mockResolvedValue(invitationRow())
+    findRoleMock.mockResolvedValue(null)
+    addMemberMock.mockResolvedValue(null)
+    invitationMarkAcceptedMock.mockResolvedValue(true)
+    findForUserMock.mockResolvedValue({ ...ownerRow, role: 'member' })
+
+    await expect(service.acceptInvitation('u2', 'tok-1')).resolves.toEqual({
+      id: 'o1',
+      name: '周末徒步',
+      description: null,
+      role: 'member',
+      createdAt: '2027-01-02T10:00:00.000Z',
+      updatedAt: '2027-01-02T10:00:00.000Z',
+    })
+
+    expect(addMemberMock).toHaveBeenCalledTimes(1)
+    expect(addMemberMock).toHaveBeenCalledWith('o1', 'u2', txStub)
+    expect(invitationMarkAcceptedMock).toHaveBeenCalledWith('i1', 'u2', expect.any(Date), txStub)
+  })
+
+  it('pending 但 markAccepted 返回 false（并发抢先接受）抛 INVITATION_INVALID 触发回滚', async () => {
+    invitationFindRowForUpdateByTokenMock.mockResolvedValue(invitationRow())
+    findRoleMock.mockResolvedValue(null)
+    addMemberMock.mockResolvedValue({ joinedAt: new Date() })
+    invitationMarkAcceptedMock.mockResolvedValue(false)
+
+    await expect(service.acceptInvitation('u2', 'tok-1')).rejects.toMatchObject(
+      invitationInvalidMatch,
+    )
+    expect(findForUserMock).not.toHaveBeenCalled()
   })
 })

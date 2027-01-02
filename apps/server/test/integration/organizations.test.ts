@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { HttpStatus } from '@nestjs/common'
 import { createDatabase, schema } from '@repo/db'
-import { ErrorCode, MessageKey } from '@repo/shared'
+import { ErrorCode, MessageKey, ORGANIZATION_INVITATION_TTL_MS } from '@repo/shared'
 import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -12,6 +12,7 @@ import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
 import { OrganizationRepository } from '../../src/modules/organizations/organization.repository.js'
 import { OrganizationService } from '../../src/modules/organizations/organization.service.js'
+import { OrganizationInvitationRepository } from '../../src/modules/organizations/organization-invitation.repository.js'
 import { OrganizationMemberRepository } from '../../src/modules/organizations/organization-member.repository.js'
 import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { storageStub } from '../helpers/storage-stub.js'
@@ -26,6 +27,7 @@ const databaseUrl = loadScopedTestDatabaseUrl('organizations')
 const { db, pool } = createDatabase(databaseUrl)
 const repository = new OrganizationRepository(db)
 const memberRepository = new OrganizationMemberRepository(db)
+const invitationRepository = new OrganizationInvitationRepository(db)
 const transactions = new DatabaseTransactionService(db)
 const disabledTaskCache = new TaskCacheService(
   new CacheService(
@@ -39,6 +41,7 @@ const service = new OrganizationService(
   transactions,
   new CacheHelperService(disabledTaskCache, createDashboardCacheStub()),
   storageStub,
+  invitationRepository,
 )
 
 async function addOrgProject(orgId: string, projectId: string, ownerId: string): Promise<void> {
@@ -389,5 +392,224 @@ describe('OrganizationService 转让所有权与解散组织集成', () => {
 
     expect(await db.select().from(schema.organization)).toHaveLength(0)
     expect(await db.select().from(schema.organizationMember)).toHaveLength(0)
+  })
+})
+
+describe('OrganizationService 邀请链接集成', () => {
+  it('创建邀请 → 预览 → 接受成为成员；重复接受幂等；他人复用被拒', async () => {
+    const org = await service.create('u1', { name: '徒步社' })
+    const before = Date.now()
+    const invitation = await service.createInvitation('u1', org.id)
+    const after = Date.now()
+
+    expect(invitation).toMatchObject({
+      orgId: org.id,
+      inviterId: 'u1',
+      inviterName: null,
+      status: 'pending',
+    })
+    expect(invitation.token).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(invitation.id).toMatch(/^[0-9a-f-]{36}$/)
+    const expiresAt = new Date(invitation.expiresAt).getTime()
+    expect(expiresAt).toBeGreaterThanOrEqual(before + ORGANIZATION_INVITATION_TTL_MS)
+    expect(expiresAt).toBeLessThanOrEqual(after + ORGANIZATION_INVITATION_TTL_MS)
+
+    const preview = await service.previewInvitation(invitation.token)
+    expect(preview).toEqual({
+      organizationId: org.id,
+      organizationName: '徒步社',
+      inviterName: 'User 1',
+      status: 'pending',
+      expiresAt: invitation.expiresAt,
+    })
+
+    const accepted = await service.acceptInvitation('u2', invitation.token)
+    expect(accepted).toMatchObject({ id: org.id, name: '徒步社', role: 'member' })
+    expect(await service.isMember(org.id, 'u2')).toBe(true)
+
+    const [invitationRow] = await db
+      .select()
+      .from(schema.organizationInvitation)
+      .where(eq(schema.organizationInvitation.id, invitation.id))
+    expect(invitationRow?.acceptedByUserId).toBe('u2')
+    expect(invitationRow?.acceptedAt).not.toBeNull()
+
+    const members = await service.listMembers('u1', org.id)
+    expect(members.map((member) => member.userId).sort()).toEqual(['u1', 'u2'])
+    await expect(service.previewInvitation(invitation.token)).resolves.toMatchObject({
+      status: 'accepted',
+    })
+
+    // 同一用户再次接受幂等
+    await expect(service.acceptInvitation('u2', invitation.token)).resolves.toMatchObject({
+      id: org.id,
+      role: 'member',
+    })
+
+    // 第二个新用户复用同一 token 被拒
+    await expect(service.acceptInvitation('u3', invitation.token)).rejects.toMatchObject({
+      code: ErrorCode.OrganizationInvitationInvalid,
+      messageKey: MessageKey.OrganizationInvitationInvalid,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(await service.isMember(org.id, 'u3')).toBe(false)
+  })
+
+  it('接受者已是成员时不重复插入成员行，仍标记 accepted', async () => {
+    const org = await service.create('u1', { name: '组' })
+    await memberRepository.addMember(org.id, 'u2')
+    const invitation = await service.createInvitation('u1', org.id)
+
+    await expect(service.acceptInvitation('u2', invitation.token)).resolves.toMatchObject({
+      id: org.id,
+      role: 'member',
+    })
+
+    const memberRows = await db
+      .select()
+      .from(schema.organizationMember)
+      .where(eq(schema.organizationMember.orgId, org.id))
+    expect(memberRows).toHaveLength(2)
+    const [invitationRow] = await db
+      .select()
+      .from(schema.organizationInvitation)
+      .where(eq(schema.organizationInvitation.id, invitation.id))
+    expect(invitationRow?.acceptedByUserId).toBe('u2')
+  })
+
+  it('撤销后的邀请不可接受且不进入待接受列表；已接受不可撤销', async () => {
+    const org = await service.create('u1', { name: '组' })
+    const invitation = await service.createInvitation('u1', org.id)
+    await expect(service.listInvitations('u1', org.id)).resolves.toMatchObject([
+      { id: invitation.id, token: invitation.token, status: 'pending', inviterName: 'User 1' },
+    ])
+
+    await expect(service.revokeInvitation('u1', invitation.id)).resolves.toBeUndefined()
+    await expect(service.previewInvitation(invitation.token)).resolves.toMatchObject({
+      status: 'revoked',
+    })
+    await expect(service.acceptInvitation('u2', invitation.token)).rejects.toMatchObject({
+      code: ErrorCode.OrganizationInvitationInvalid,
+      messageKey: MessageKey.OrganizationInvitationInvalid,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(await service.isMember(org.id, 'u2')).toBe(false)
+    await expect(service.listInvitations('u1', org.id)).resolves.toEqual([])
+    await expect(service.revokeInvitation('u1', invitation.id)).rejects.toMatchObject({
+      code: ErrorCode.OrganizationInvitationInvalid,
+    })
+
+    const acceptedInvitation = await service.createInvitation('u1', org.id)
+    await service.acceptInvitation('u2', acceptedInvitation.token)
+    await expect(service.revokeInvitation('u1', acceptedInvitation.id)).rejects.toMatchObject({
+      code: ErrorCode.OrganizationInvitationInvalid,
+    })
+    await expect(service.listInvitations('u1', org.id)).resolves.toEqual([])
+  })
+
+  it('过期邀请接受被拒且不进入待接受列表', async () => {
+    const org = await service.create('u1', { name: '组' })
+    const invitation = await service.createInvitation('u1', org.id)
+    await db
+      .update(schema.organizationInvitation)
+      .set({ expiresAt: new Date(Date.now() - 1_000) })
+      .where(eq(schema.organizationInvitation.id, invitation.id))
+
+    await expect(service.previewInvitation(invitation.token)).resolves.toMatchObject({
+      status: 'expired',
+    })
+    await expect(service.acceptInvitation('u2', invitation.token)).rejects.toMatchObject({
+      code: ErrorCode.OrganizationInvitationInvalid,
+      messageKey: MessageKey.OrganizationInvitationInvalid,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(await service.isMember(org.id, 'u2')).toBe(false)
+    await expect(service.listInvitations('u1', org.id)).resolves.toEqual([])
+  })
+
+  it('并发接受同一邀请仅一人成功，成员只新增对应一人', async () => {
+    const org = await service.create('u1', { name: '组' })
+    const invitation = await service.createInvitation('u1', org.id)
+
+    const results = await Promise.allSettled([
+      service.acceptInvitation('u2', invitation.token),
+      service.acceptInvitation('u3', invitation.token),
+    ])
+    const fulfilled = results.filter(
+      (
+        result,
+      ): result is PromiseFulfilledResult<Awaited<ReturnType<typeof service.acceptInvitation>>> =>
+        result.status === 'fulfilled',
+    )
+    const rejected = results.filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    )
+    expect(fulfilled).toHaveLength(1)
+    expect(rejected).toHaveLength(1)
+    expect(rejected[0]?.reason).toMatchObject({
+      code: ErrorCode.OrganizationInvitationInvalid,
+      messageKey: MessageKey.OrganizationInvitationInvalid,
+      status: HttpStatus.NOT_FOUND,
+    })
+
+    const winnerId = results[0]?.status === 'fulfilled' ? 'u2' : 'u3'
+    const loserId = winnerId === 'u2' ? 'u3' : 'u2'
+    expect(fulfilled[0]?.value).toMatchObject({ id: org.id, role: 'member' })
+
+    const memberRows = await db
+      .select({ userId: schema.organizationMember.userId })
+      .from(schema.organizationMember)
+      .where(eq(schema.organizationMember.orgId, org.id))
+    expect(memberRows.map((row) => row.userId).sort()).toEqual(['u1', winnerId].sort())
+    expect(await service.isMember(org.id, loserId)).toBe(false)
+
+    const [invitationRow] = await db
+      .select()
+      .from(schema.organizationInvitation)
+      .where(eq(schema.organizationInvitation.id, invitation.id))
+    expect(invitationRow?.acceptedByUserId).toBe(winnerId)
+  })
+
+  it('仅 owner 可创建/列出/撤销邀请；非成员访问邀请端点抛 ORGANIZATION_NOT_FOUND', async () => {
+    const org = await service.create('u1', { name: '组' })
+    await memberRepository.addMember(org.id, 'u2')
+    const invitation = await service.createInvitation('u1', org.id)
+
+    await expect(service.createInvitation('u2', org.id)).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    await expect(service.listInvitations('u2', org.id)).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    await expect(service.revokeInvitation('u2', invitation.id)).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    await expect(service.listInvitations('u1', org.id)).resolves.toHaveLength(1)
+
+    for (const action of [
+      () => service.createInvitation('u3', org.id),
+      () => service.listInvitations('u3', org.id),
+      () => service.revokeInvitation('u3', invitation.id),
+    ]) {
+      await expect(action()).rejects.toMatchObject({
+        code: ErrorCode.OrganizationNotFound,
+        messageKey: MessageKey.OrganizationNotFound,
+        status: HttpStatus.NOT_FOUND,
+      })
+    }
+
+    await expect(service.previewInvitation('not-a-real-token')).rejects.toMatchObject({
+      code: ErrorCode.OrganizationInvitationInvalid,
+      messageKey: MessageKey.OrganizationInvitationInvalid,
+      status: HttpStatus.NOT_FOUND,
+    })
+    await expect(service.revokeInvitation('u1', 'missing-invitation-id')).rejects.toMatchObject({
+      code: ErrorCode.OrganizationInvitationInvalid,
+      messageKey: MessageKey.OrganizationInvitationInvalid,
+      status: HttpStatus.NOT_FOUND,
+    })
   })
 })

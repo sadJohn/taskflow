@@ -4,12 +4,18 @@ import { DatabaseModule } from '../database/database.module.js'
 import { OrganizationController } from './organization.controller.js'
 import { OrganizationRepository } from './organization.repository.js'
 import { OrganizationService } from './organization.service.js'
+import { OrganizationInvitationRepository } from './organization-invitation.repository.js'
 import { OrganizationMemberRepository } from './organization-member.repository.js'
 
 @Module({
   imports: [DatabaseModule, CacheModule],
   controllers: [OrganizationController],
-  providers: [OrganizationRepository, OrganizationMemberRepository, OrganizationService],
+  providers: [
+    OrganizationRepository,
+    OrganizationMemberRepository,
+    OrganizationInvitationRepository,
+    OrganizationService,
+  ],
   exports: [OrganizationService],
 })
 export class OrganizationModule {}
