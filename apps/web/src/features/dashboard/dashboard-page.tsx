@@ -111,7 +111,8 @@ export function DashboardPage() {
         <>
           <DashboardStats summary={data.summary} />
           <div className="grid gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2">
+            {/* 外层占位 div 需允许卡片撑满，否则趋势卡片不会随网格行高拉伸，底部会与状态卡片错位 */}
+            <div className="flex lg:col-span-2">
               <DashboardTrendCard
                 trend={data.trend}
                 trendDays={trendDays}

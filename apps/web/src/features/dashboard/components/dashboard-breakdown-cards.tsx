@@ -35,13 +35,13 @@ export function DashboardStatusCard({ breakdown }: { breakdown: DashboardStatusB
   const total = breakdown.reduce((sum, item) => sum + item.count, 0)
 
   return (
-    <Card>
+    <Card className="flex h-full flex-col">
       <CardHeader>
         <CardTitle className="text-base">{t('dashboard.charts.status.title')}</CardTitle>
         <CardDescription>{t('dashboard.charts.status.description')}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="relative h-52 w-full">
+      <CardContent className="flex flex-1 flex-col">
+        <div className="relative h-52 w-full shrink-0">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -68,7 +68,7 @@ export function DashboardStatusCard({ breakdown }: { breakdown: DashboardStatusB
             </span>
           </div>
         </div>
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 flex flex-1 flex-col justify-around gap-2">
           {breakdown.map((item) => (
             <div key={item.status} className="flex items-center justify-between text-sm">
               <span className="flex items-center gap-2 text-muted-foreground">

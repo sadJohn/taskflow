@@ -33,7 +33,8 @@ export function DashboardTrendCard({
   const hasData = trend.some((point) => point.created > 0 || point.completed > 0)
 
   return (
-    <Card>
+    <Card className="flex h-full w-full flex-col">
+      {/* 与同排卡片等高：内容区纵向撑开，图表吃掉剩余高度，保证底部对齐 */}
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
         <div className="space-y-1.5">
           <CardTitle className="text-base">{t('dashboard.charts.trend.title')}</CardTitle>
@@ -58,7 +59,7 @@ export function DashboardTrendCard({
           ))}
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col">
         <div className="mb-2 flex items-center gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span
@@ -78,7 +79,7 @@ export function DashboardTrendCard({
           </span>
         </div>
         <div
-          className={cn('h-64 w-full transition-opacity', isFetching && 'opacity-60')}
+          className={cn('min-h-64 w-full flex-1 transition-opacity', isFetching && 'opacity-60')}
           role="img"
           aria-label={t('dashboard.charts.trend.title')}
         >
