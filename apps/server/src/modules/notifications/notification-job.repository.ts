@@ -99,7 +99,9 @@ export class NotificationJobRepository {
         and(
           openTask,
           isNotNull(schema.task.assigneeId),
-          ne(schema.task.assigneeId, schema.task.userId),
+          // 创建者注销后 user_id 为 null，`<>` 会因三值逻辑把负责人行过滤掉；
+          // IS DISTINCT FROM 将 null 视为与负责人不同，与 NOT NULL 时代语义一致
+          sql`${schema.task.assigneeId} IS DISTINCT FROM ${schema.task.userId}`,
         ),
       )
       .groupBy(schema.task.assigneeId)
