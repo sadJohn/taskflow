@@ -318,7 +318,7 @@ export function TaskForm({ task, defaultProjectId, onCancel, onSubmitted }: Task
           </Card>
         </div>
 
-        <div className="min-w-0 space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-[4.25rem] lg:max-h-[calc(100vh-5.25rem)] lg:self-start lg:overflow-y-auto">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('tasks.detail.properties')}</CardTitle>
