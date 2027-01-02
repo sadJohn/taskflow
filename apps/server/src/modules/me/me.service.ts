@@ -5,6 +5,7 @@ import {
   type ConfirmAvatarUploadInput,
   type DeleteAccountInput,
   ErrorCode,
+  MessageKey,
   type UpdateProfileInput,
   type UserProfileDto,
   type UserSummary,
@@ -13,6 +14,7 @@ import { BusinessException } from '../../common/exceptions/business.exception.js
 import { isAdminEmail } from '../../config/admin-emails.js'
 import { ConfigService } from '../../config/config.service.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
+import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { StorageService } from '../storage/storage.service.js'
 import type { MeProfileRow, MeUserRow } from './me.repository.js'
 import { MeRepository } from './me.repository.js'
@@ -26,6 +28,7 @@ export class MeService {
     private readonly storage: StorageService,
     private readonly taskCache: TaskCacheService,
     private readonly config: ConfigService,
+    private readonly transactions: DatabaseTransactionService,
   ) {}
 
   async getProfile(userId: string): Promise<UserProfileDto> {
@@ -75,9 +78,25 @@ export class MeService {
     if (user.email.toLowerCase() !== input.confirmEmail) {
       throw new BusinessException(ErrorCode.ConfirmationMismatch)
     }
+    // 组织 owner 需先转让所有权或解散组织；拥有组织项目的成员需先转让项目所有权
+    if (await this.repository.isOrganizationOwner(userId)) {
+      throw new BusinessException(
+        ErrorCode.OrganizationOwnerCannotLeave,
+        MessageKey.OrganizationOwnerCannotLeave,
+      )
+    }
+    if (await this.repository.ownsOrganizationProject(userId)) {
+      throw new BusinessException(
+        ErrorCode.OrganizationMemberOwnsProjects,
+        MessageKey.OrganizationMemberOwnsProjects,
+      )
+    }
 
     const coMemberIds = await this.repository.listCoMemberIds(userId)
-    const deleted = await this.repository.deleteById(userId)
+    const deleted = await this.transactions.run(async (tx) => {
+      await this.repository.deletePersonalTasks(userId, tx)
+      return this.repository.deleteById(userId, tx)
+    })
     if (!deleted) {
       throw this.unauthorized()
     }

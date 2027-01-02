@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { type Database, schema } from '@repo/db'
-import { and, eq, inArray, isNotNull, ne } from 'drizzle-orm'
+import { type Database, type DbExecutor, schema } from '@repo/db'
+import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
 
 export interface MeProfileRow {
@@ -111,8 +111,42 @@ export class MeRepository {
     return rows.map((row) => row.userId)
   }
 
-  async deleteById(userId: string): Promise<boolean> {
-    const rows = await this.db
+  async isOrganizationOwner(userId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ userId: schema.organizationMember.userId })
+      .from(schema.organizationMember)
+      .where(
+        and(
+          eq(schema.organizationMember.userId, userId),
+          eq(schema.organizationMember.role, 'owner'),
+        ),
+      )
+      .limit(1)
+    return row !== undefined
+  }
+
+  async ownsOrganizationProject(userId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: schema.project.id })
+      .from(schema.project)
+      .where(and(eq(schema.project.ownerId, userId), isNotNull(schema.project.orgId)))
+      .limit(1)
+    return row !== undefined
+  }
+
+  /**
+   * 清理用户个人任务（project_id 为空）：数据库 CHECK 约束要求个人任务必须有创建者，
+   * 必须先于删除用户执行，否则删除用户会因置空 user_id 违反约束而失败。
+   * 任务下的评论、附件等由外键级联清理。
+   */
+  async deletePersonalTasks(userId: string, executor: DbExecutor = this.db): Promise<void> {
+    await executor
+      .delete(schema.task)
+      .where(and(isNull(schema.task.projectId), eq(schema.task.userId, userId)))
+  }
+
+  async deleteById(userId: string, executor: DbExecutor = this.db): Promise<boolean> {
+    const rows = await executor
       .delete(schema.user)
       .where(eq(schema.user.id, userId))
       .returning({ id: schema.user.id })

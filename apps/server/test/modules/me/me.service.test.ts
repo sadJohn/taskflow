@@ -1,6 +1,8 @@
+import { ErrorCode, MessageKey } from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConfigService } from '../../../src/config/config.service.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
+import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
 import type { MeRepository } from '../../../src/modules/me/me.repository.js'
 import { MeService } from '../../../src/modules/me/me.service.js'
 import type { StorageService } from '../../../src/modules/storage/storage.service.js'
@@ -12,13 +14,22 @@ const updateImageMock = vi.fn()
 const listCoMemberIdsMock = vi.fn()
 const listUsersByIdsMock = vi.fn()
 const deleteByIdMock = vi.fn()
+const isOrganizationOwnerMock = vi.fn()
+const ownsOrganizationProjectMock = vi.fn()
+const deletePersonalTasksMock = vi.fn()
+const transactionRunMock = vi.fn()
 const toPublicUrlMock = vi.fn()
 const createUploadUrlMock = vi.fn()
 const verifyAvatarObjectMock = vi.fn()
 const tryDeleteObjectMock = vi.fn()
 const invalidateUsersMock = vi.fn()
 
+const txStub = { __tx: true }
+
 function createService(): MeService {
+  transactionRunMock.mockImplementation(async (fn: (tx: typeof txStub) => Promise<unknown>) =>
+    fn(txStub),
+  )
   return new MeService(
     {
       findProfileById: findProfileByIdMock,
@@ -28,6 +39,9 @@ function createService(): MeService {
       listCoMemberIds: listCoMemberIdsMock,
       listUsersByIds: listUsersByIdsMock,
       deleteById: deleteByIdMock,
+      isOrganizationOwner: isOrganizationOwnerMock,
+      ownsOrganizationProject: ownsOrganizationProjectMock,
+      deletePersonalTasks: deletePersonalTasksMock,
     } as unknown as MeRepository,
     {
       toPublicUrl: toPublicUrlMock,
@@ -37,6 +51,7 @@ function createService(): MeService {
     } as unknown as StorageService,
     { invalidateUsers: invalidateUsersMock } as unknown as TaskCacheService,
     { get: () => ['admin@example.com'] } as unknown as ConfigService,
+    { run: transactionRunMock } as unknown as DatabaseTransactionService,
   )
 }
 
@@ -49,11 +64,18 @@ describe('MeService', () => {
     listCoMemberIdsMock.mockReset()
     listUsersByIdsMock.mockReset()
     deleteByIdMock.mockReset()
+    isOrganizationOwnerMock.mockReset()
+    ownsOrganizationProjectMock.mockReset()
+    deletePersonalTasksMock.mockReset()
+    transactionRunMock.mockReset()
     toPublicUrlMock.mockReset()
     createUploadUrlMock.mockReset()
     verifyAvatarObjectMock.mockReset()
     tryDeleteObjectMock.mockReset()
     invalidateUsersMock.mockReset()
+    isOrganizationOwnerMock.mockResolvedValue(false)
+    ownsOrganizationProjectMock.mockResolvedValue(false)
+    deletePersonalTasksMock.mockResolvedValue(undefined)
   })
 
   it('getProfile 返回完整资料并解析头像 URL', async () => {
@@ -285,6 +307,97 @@ describe('MeService', () => {
     })
     expect(tryDeleteObjectMock).not.toHaveBeenCalled()
     expect(invalidateUsersMock).not.toHaveBeenCalled()
+  })
+
+  it('组织所有者注销被拒，不检查项目所有权也不进入删除事务', async () => {
+    const service = createService()
+    findByIdMock.mockResolvedValue({
+      id: 'u1',
+      email: 'u1@example.com',
+      name: 'A',
+      image: null,
+    })
+    isOrganizationOwnerMock.mockResolvedValue(true)
+    await expect(
+      service.deleteAccount('u1', { confirmEmail: 'u1@example.com' }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.OrganizationOwnerCannotLeave,
+      messageKey: MessageKey.OrganizationOwnerCannotLeave,
+    })
+    expect(ownsOrganizationProjectMock).not.toHaveBeenCalled()
+    expect(transactionRunMock).not.toHaveBeenCalled()
+    expect(deletePersonalTasksMock).not.toHaveBeenCalled()
+    expect(deleteByIdMock).not.toHaveBeenCalled()
+  })
+
+  it('拥有组织项目的成员注销被拒，不进入删除事务', async () => {
+    const service = createService()
+    findByIdMock.mockResolvedValue({
+      id: 'u1',
+      email: 'u1@example.com',
+      name: 'A',
+      image: null,
+    })
+    ownsOrganizationProjectMock.mockResolvedValue(true)
+    await expect(
+      service.deleteAccount('u1', { confirmEmail: 'u1@example.com' }),
+    ).rejects.toMatchObject({
+      code: ErrorCode.OrganizationMemberOwnsProjects,
+      messageKey: MessageKey.OrganizationMemberOwnsProjects,
+    })
+    expect(listCoMemberIdsMock).not.toHaveBeenCalled()
+    expect(transactionRunMock).not.toHaveBeenCalled()
+    expect(deletePersonalTasksMock).not.toHaveBeenCalled()
+    expect(deleteByIdMock).not.toHaveBeenCalled()
+  })
+
+  it('普通成员注销在同一事务内先删个人任务再删用户，成功后清理头像与缓存', async () => {
+    const service = createService()
+    const order: string[] = []
+    findByIdMock.mockResolvedValue({
+      id: 'u1',
+      email: 'a@b.com',
+      name: 'A',
+      image: 'avatars/u1/a.webp',
+    })
+    isOrganizationOwnerMock.mockImplementation(async () => {
+      order.push('isOrganizationOwner')
+      return false
+    })
+    ownsOrganizationProjectMock.mockImplementation(async () => {
+      order.push('ownsOrganizationProject')
+      return false
+    })
+    listCoMemberIdsMock.mockImplementation(async () => {
+      order.push('listCoMemberIds')
+      return ['u2']
+    })
+    transactionRunMock.mockImplementation(async (fn: (tx: typeof txStub) => Promise<unknown>) => {
+      order.push('transaction')
+      return fn(txStub)
+    })
+    deletePersonalTasksMock.mockImplementation(async (_userId: string, executor: unknown) => {
+      order.push(`deletePersonalTasks:${executor === txStub}`)
+    })
+    deleteByIdMock.mockImplementation(async (_userId: string, executor: unknown) => {
+      order.push(`deleteById:${executor === txStub}`)
+      return true
+    })
+    invalidateUsersMock.mockResolvedValue(undefined)
+
+    await expect(service.deleteAccount('u1', { confirmEmail: 'a@b.com' })).resolves.toBeNull()
+
+    expect(order).toEqual([
+      'isOrganizationOwner',
+      'ownsOrganizationProject',
+      'listCoMemberIds',
+      'transaction',
+      'deletePersonalTasks:true',
+      'deleteById:true',
+    ])
+    expect(transactionRunMock).toHaveBeenCalledTimes(1)
+    expect(tryDeleteObjectMock).toHaveBeenCalledWith('avatars/u1/a.webp')
+    expect(invalidateUsersMock).toHaveBeenCalledWith(['u2'])
   })
 
   it('listUserSummaries 只返回共同成员的摘要，不含 email，按传入顺序排列', async () => {
