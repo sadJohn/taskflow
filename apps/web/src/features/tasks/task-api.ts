@@ -14,6 +14,8 @@ export function toTaskListSearchParams(query: TaskListQuery): URLSearchParams {
   if (query.status) params.set('status', query.status)
   if (query.priority) params.set('priority', query.priority)
   if (query.projectId) params.set('projectId', query.projectId)
+  if (query.dueScope) params.set('dueScope', query.dueScope)
+  if (query.timezone) params.set('timezone', query.timezone)
 
   const keyword = query.q?.trim()
   if (keyword) params.set('q', keyword)

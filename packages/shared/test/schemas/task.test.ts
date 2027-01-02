@@ -115,6 +115,21 @@ describe('taskListQuerySchema', () => {
     expect(taskListQuerySchema.safeParse({ projectId: 123 }).success).toBe(false)
   })
 
+  it('解析截止快捷筛选与 IANA 时区', () => {
+    const parsed = taskListQuerySchema.parse({
+      dueScope: 'due_soon',
+      timezone: 'Asia/Shanghai',
+    })
+    expect(parsed.dueScope).toBe('due_soon')
+    expect(parsed.timezone).toBe('Asia/Shanghai')
+    expect(taskListQuerySchema.parse({})).not.toHaveProperty('dueScope')
+  })
+
+  it('拒绝非法 dueScope 与时区', () => {
+    expect(taskListQuerySchema.safeParse({ dueScope: 'tomorrow' }).success).toBe(false)
+    expect(taskListQuerySchema.safeParse({ timezone: 'Mars/Base' }).success).toBe(false)
+  })
+
   it('拒绝非法状态、优先级、排序字段、排序方向与超长关键词', () => {
     expect(taskListQuerySchema.safeParse({ status: 'done' }).success).toBe(false)
     expect(taskListQuerySchema.safeParse({ priority: 'p0' }).success).toBe(false)

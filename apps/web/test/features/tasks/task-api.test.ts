@@ -56,6 +56,19 @@ describe('toTaskListSearchParams', () => {
     })
     expect(params.get('projectId')).toBe('p1')
   })
+
+  it('输出截止快捷筛选 dueScope 与时区参数', () => {
+    const params = toTaskListSearchParams({
+      page: 1,
+      pageSize: 5,
+      dueScope: 'due_soon',
+      timezone: 'Asia/Shanghai',
+      sortBy: 'dueAt',
+      sortOrder: 'asc',
+    })
+    expect(params.get('dueScope')).toBe('due_soon')
+    expect(params.get('timezone')).toBe('Asia/Shanghai')
+  })
 })
 
 describe('listTasks', () => {

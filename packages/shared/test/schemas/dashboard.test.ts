@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  DASHBOARD_DEFAULT_TREND_DAYS,
-  dashboardQuerySchema,
-  isValidTimeZone,
-} from '../../src/schemas/dashboard.js'
+import { DASHBOARD_DEFAULT_TREND_DAYS, dashboardQuerySchema } from '../../src/schemas/dashboard.js'
+import { isValidTimeZone } from '../../src/utils/timezone.js'
 
 describe('isValidTimeZone', () => {
   it('接受合法 IANA 时区与 UTC，拒绝非法时区', () => {

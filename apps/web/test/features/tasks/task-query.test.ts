@@ -52,5 +52,7 @@ describe('isSameTaskListQuery', () => {
     expect(isSameTaskListQuery(base, { ...base, q: '其他' })).toBe(false)
     expect(isSameTaskListQuery(base, { ...base, page: 2 })).toBe(false)
     expect(isSameTaskListQuery(base, { ...base, projectId: 'p1' })).toBe(false)
+    expect(isSameTaskListQuery(base, { ...base, dueScope: 'overdue' })).toBe(false)
+    expect(isSameTaskListQuery(base, { ...base, timezone: 'Asia/Shanghai' })).toBe(false)
   })
 })

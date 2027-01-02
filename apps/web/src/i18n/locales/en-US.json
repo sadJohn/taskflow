@@ -233,7 +233,9 @@
       "allStatuses": "All statuses",
       "allPriorities": "All priorities",
       "reset": "Reset",
-      "pageSize": "Items per page"
+      "pageSize": "Items per page",
+      "dueScope": "Due range",
+      "allDueScopes": "All due dates"
     },
     "sort": {
       "createdAt": "Created at",
@@ -346,6 +348,10 @@
       "deleteDescription": "Are you sure you want to delete \"{{name}}\"? This cannot be undone.",
       "deleteConfirm": "Delete",
       "deleteSuccess": "Attachment deleted"
+    },
+    "dueScope": {
+      "overdue": "Overdue",
+      "due_soon": "Due within 7 days"
     }
   },
   "task": {

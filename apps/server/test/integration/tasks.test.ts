@@ -1495,3 +1495,70 @@ it('按 dueFrom / dueTo 闭区间过滤任务并排除无截止时间任务', as
   expect(result.total).toBe(2)
   expect(result.items.map((item) => item.title)).toEqual(['范围内', '边界'])
 })
+
+it('dueScope 筛选与仪表盘已逾期 / 7 天内到端口径一致', async () => {
+  const now = Date.now()
+  const hour = 3_600_000
+  const day = 24 * hour
+  await db.insert(schema.task).values([
+    {
+      userId: 'u1',
+      title: '已逾期',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: new Date(now - day),
+    },
+    {
+      userId: 'u1',
+      title: '已逾期但已完成',
+      status: 'completed',
+      priority: 'medium',
+      dueAt: new Date(now - day),
+      completedAt: new Date(now - hour),
+    },
+    {
+      userId: 'u1',
+      title: '明天到期',
+      status: 'in_progress',
+      priority: 'medium',
+      dueAt: new Date(now + day),
+    },
+    {
+      userId: 'u1',
+      title: '已完成且明天到期',
+      status: 'completed',
+      priority: 'medium',
+      dueAt: new Date(now + day),
+      completedAt: new Date(now - hour),
+    },
+    {
+      userId: 'u1',
+      title: '超出 7 天',
+      status: 'todo',
+      priority: 'medium',
+      dueAt: new Date(now + 10 * day),
+    },
+    { userId: 'u1', title: '无截止', status: 'todo', priority: 'medium', dueAt: null },
+  ])
+
+  const overdue = await service.list('u1', {
+    page: 1,
+    pageSize: 20,
+    sortBy: 'dueAt',
+    sortOrder: 'asc',
+    dueScope: 'overdue',
+  })
+  expect(overdue.total).toBe(1)
+  expect(overdue.items.map((item) => item.title)).toEqual(['已逾期'])
+
+  const dueSoon = await service.list('u1', {
+    page: 1,
+    pageSize: 20,
+    sortBy: 'dueAt',
+    sortOrder: 'asc',
+    dueScope: 'due_soon',
+    timezone: 'Asia/Shanghai',
+  })
+  expect(dueSoon.total).toBe(1)
+  expect(dueSoon.items.map((item) => item.title)).toEqual(['明天到期'])
+})

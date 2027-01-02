@@ -1,13 +1,16 @@
-import type { DashboardSummary, TaskStatus } from '@repo/shared'
+import type { DashboardSummary, TaskDueScope, TaskStatus } from '@repo/shared'
 import { Link } from '@tanstack/react-router'
 import { CalendarClock, CirclePlay, ListTodo, type LucideIcon, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AnimatedNumber } from '@/components/animated-number'
 import { cn } from '@/lib/utils'
+import { resolveBrowserTimezone } from '../dashboard-format'
 
 interface TaskListSearch {
   status?: TaskStatus
+  dueScope?: TaskDueScope
+  timezone?: string
   sortBy?: 'dueAt'
   sortOrder?: 'asc' | 'desc'
 }
@@ -61,6 +64,7 @@ function StatCard({
 
 export function DashboardStats({ summary }: { summary: DashboardSummary }) {
   const { t } = useTranslation()
+  const timezone = resolveBrowserTimezone()
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -98,7 +102,7 @@ export function DashboardStats({ summary }: { summary: DashboardSummary }) {
         label={t('dashboard.summary.overdue')}
         value={summary.overdue}
         to="/tasks"
-        search={{ sortBy: 'dueAt', sortOrder: 'asc' }}
+        search={{ dueScope: 'overdue', sortBy: 'dueAt', sortOrder: 'asc' }}
         tone={summary.overdue > 0 ? 'destructive' : 'default'}
         hint={t('dashboard.summary.dueToday', { n: summary.dueToday })}
       />
@@ -107,7 +111,7 @@ export function DashboardStats({ summary }: { summary: DashboardSummary }) {
         label={t('dashboard.summary.dueNext7Days')}
         value={summary.dueNext7Days}
         to="/tasks"
-        search={{ sortBy: 'dueAt', sortOrder: 'asc' }}
+        search={{ dueScope: 'due_soon', timezone, sortBy: 'dueAt', sortOrder: 'asc' }}
         hint={t('dashboard.summary.assignedToMe', { n: summary.assignedToMe })}
       />
     </div>

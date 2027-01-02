@@ -50,13 +50,15 @@ function TasksPage() {
     })
   }
 
-  const hasFilters = Boolean(query.status || query.priority || query.q)
+  const hasFilters = Boolean(query.status || query.priority || query.q || query.dueScope)
   const resetFilters = () => {
     updateSearch({
       ...DEFAULT_TASK_LIST_QUERY,
       status: undefined,
       priority: undefined,
       q: undefined,
+      dueScope: undefined,
+      timezone: undefined,
     })
   }
 

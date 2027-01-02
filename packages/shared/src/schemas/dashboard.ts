@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isValidTimeZone } from '../utils/timezone.js'
 import { taskPrioritySchema, taskStatusSchema } from './task.js'
 
 export const DASHBOARD_DEFAULT_TREND_DAYS = 7
@@ -8,16 +9,6 @@ export const DASHBOARD_TREND_DAY_OPTIONS = [7, 14, 30] as const
 
 export const DASHBOARD_TOP_PROJECT_LIMIT = 5
 export const DASHBOARD_UPCOMING_LIMIT = 6
-
-/** 校验 IANA 时区名；不依赖 Intl.supportedValuesOf，以兼容 UTC 等常见别名 */
-export function isValidTimeZone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value })
-    return true
-  } catch {
-    return false
-  }
-}
 
 export const dashboardQuerySchema = z.object({
   timezone: z

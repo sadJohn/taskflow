@@ -3,6 +3,7 @@ import { type Database, schema } from '@repo/db'
 import type { TaskPriority, TaskStatus } from '@repo/shared'
 import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
+import { dueSoonTaskCondition, overdueTaskCondition } from '../tasks/task-due-filter.js'
 import { visibleTaskCondition } from '../tasks/task-visibility.js'
 
 export interface DashboardSummaryRow {
@@ -65,6 +66,9 @@ export class DashboardRepository {
     const localToday = sql`(now() AT TIME ZONE ${tz})::date`
     const dueLocalDate = sql`(${schema.task.dueAt} AT TIME ZONE ${tz})::date`
     const isOpen = sql`${schema.task.status} <> 'completed'`
+    // 复用与任务列表 dueScope 完全相同的 SQL 条件，避免两处统计口径漂移
+    const isOverdue = overdueTaskCondition()
+    const isDueSoon = dueSoonTaskCondition(timeZone)
 
     const [row] = await this.db
       .select({
@@ -73,9 +77,9 @@ export class DashboardRepository {
         todo: sql<number>`(count(*) FILTER (WHERE ${schema.task.status} = 'todo'))::int`,
         inProgress: sql<number>`(count(*) FILTER (WHERE ${schema.task.status} = 'in_progress'))::int`,
         completed: sql<number>`(count(*) FILTER (WHERE ${schema.task.status} = 'completed'))::int`,
-        overdue: sql<number>`(count(*) FILTER (WHERE ${isOpen} AND ${schema.task.dueAt} < now()))::int`,
+        overdue: sql<number>`(count(*) FILTER (WHERE ${isOverdue}))::int`,
         dueToday: sql<number>`(count(*) FILTER (WHERE ${isOpen} AND ${dueLocalDate} = ${localToday}))::int`,
-        dueNext7Days: sql<number>`(count(*) FILTER (WHERE ${isOpen} AND ${dueLocalDate} BETWEEN ${localToday} AND ${localToday} + 6))::int`,
+        dueNext7Days: sql<number>`(count(*) FILTER (WHERE ${isDueSoon}))::int`,
         assignedToMe: sql<number>`(count(*) FILTER (WHERE ${schema.task.assigneeId} = ${userId} AND ${isOpen}))::int`,
       })
       .from(schema.task)

@@ -22,6 +22,8 @@ export function isSameTaskListQuery(a: TaskListQuery, b: TaskListQuery): boolean
     a.q === b.q &&
     a.sortBy === b.sortBy &&
     a.sortOrder === b.sortOrder &&
-    a.projectId === b.projectId
+    a.projectId === b.projectId &&
+    a.dueScope === b.dueScope &&
+    a.timezone === b.timezone
   )
 }

@@ -1,6 +1,8 @@
 import {
+  TASK_DUE_SCOPES,
   TASK_PRIORITIES,
   TASK_STATUSES,
+  type TaskDueScope,
   type TaskListQuery,
   type TaskPriority,
   type TaskStatus,
@@ -19,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { resolveBrowserTimezone } from '@/features/dashboard/dashboard-format'
 import type { TranslationKey } from '@/i18n'
 import { DEFAULT_TASK_LIST_QUERY } from '../task-query'
 
@@ -40,6 +43,11 @@ const PRIORITY_LABEL_KEYS: Record<TaskPriority, TranslationKey> = {
   medium: 'tasks.priority.medium',
   high: 'tasks.priority.high',
   urgent: 'tasks.priority.urgent',
+}
+
+const DUE_SCOPE_LABEL_KEYS: Record<TaskDueScope, TranslationKey> = {
+  overdue: 'tasks.dueScope.overdue',
+  due_soon: 'tasks.dueScope.due_soon',
 }
 
 const SORT_BY_LABEL_KEYS: Record<TaskSortBy, TranslationKey> = {
@@ -81,6 +89,16 @@ export function TaskFilters({ query, onChange }: TaskFiltersProps) {
     onChange({ priority, page: 1 })
   }
 
+  const handleDueScopeChange = (value: string) => {
+    const dueScope = TASK_DUE_SCOPES.find((item) => item === value)
+    // 「7 天内到期」按自然日计算，需要携带浏览器时区才能与仪表盘统计口径一致
+    onChange({
+      dueScope,
+      timezone: dueScope === 'due_soon' ? resolveBrowserTimezone() : undefined,
+      page: 1,
+    })
+  }
+
   const handleSortByChange = (value: string) => {
     const sortBy = SORT_BY_OPTIONS.find((item) => item === value)
     if (sortBy) onChange({ sortBy, page: 1 })
@@ -103,6 +121,8 @@ export function TaskFilters({ query, onChange }: TaskFiltersProps) {
       status: undefined,
       priority: undefined,
       q: undefined,
+      dueScope: undefined,
+      timezone: undefined,
     })
   }
 
@@ -154,6 +174,23 @@ export function TaskFilters({ query, onChange }: TaskFiltersProps) {
             {TASK_PRIORITIES.map((priority) => (
               <SelectItem key={priority} value={priority}>
                 {t(PRIORITY_LABEL_KEYS[priority])}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid gap-1.5 sm:w-40">
+        <Label htmlFor="task-due-scope-filter">{t('tasks.filters.dueScope')}</Label>
+        <Select value={query.dueScope ?? SELECT_EMPTY_VALUE} onValueChange={handleDueScopeChange}>
+          <SelectTrigger id="task-due-scope-filter" aria-label={t('tasks.filters.dueScope')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SELECT_EMPTY_VALUE}>{t('tasks.filters.allDueScopes')}</SelectItem>
+            {TASK_DUE_SCOPES.map((dueScope) => (
+              <SelectItem key={dueScope} value={dueScope}>
+                {t(DUE_SCOPE_LABEL_KEYS[dueScope])}
               </SelectItem>
             ))}
           </SelectContent>

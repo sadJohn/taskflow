@@ -9,6 +9,7 @@ import {
 } from '@repo/shared'
 import { and, asc, eq, gte, ilike, lte, or, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
+import { dueSoonTaskCondition, overdueTaskCondition } from './task-due-filter.js'
 import { visibleTaskCondition } from './task-visibility.js'
 
 export type TaskRow = typeof schema.task.$inferSelect
@@ -78,6 +79,11 @@ export class TaskRepository {
     }
     if (query.dueTo) {
       conditions.push(lte(schema.task.dueAt, new Date(query.dueTo)))
+    }
+    if (query.dueScope === 'overdue') {
+      conditions.push(overdueTaskCondition())
+    } else if (query.dueScope === 'due_soon') {
+      conditions.push(dueSoonTaskCondition(query.timezone ?? 'UTC'))
     }
     if (query.q) {
       const pattern = `%${escapeLikePattern(query.q)}%`

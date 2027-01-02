@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isValidTimeZone } from '../utils/timezone.js'
 import { paginationQuerySchema, sortOrderSchema } from './pagination.js'
 
 export const TASK_STATUSES = ['todo', 'in_progress', 'completed'] as const
@@ -11,6 +12,11 @@ export type TaskPriority = z.infer<typeof taskPrioritySchema>
 
 export const TASK_TITLE_MAX_LENGTH = 200
 export const TASK_DESCRIPTION_MAX_LENGTH = 5000
+
+/** 截止时间快捷筛选，与仪表盘「已逾期」「7 天内到期」统计口径完全一致 */
+export const TASK_DUE_SCOPES = ['overdue', 'due_soon'] as const
+export const taskDueScopeSchema = z.enum(TASK_DUE_SCOPES)
+export type TaskDueScope = z.infer<typeof taskDueScopeSchema>
 
 export const taskSchema = z.object({
   id: z.string(),
@@ -56,6 +62,16 @@ export const taskListQuerySchema = paginationQuerySchema.extend({
   projectId: z.string().optional(),
   dueFrom: z.iso.datetime({ offset: true }).optional(),
   dueTo: z.iso.datetime({ offset: true }).optional(),
+  /** 快捷截止筛选：overdue=未完成且已过期；due_soon=未完成且截止日期落在本地今天起 7 个自然日内 */
+  dueScope: taskDueScopeSchema.optional(),
+  /** dueScope 按自然日计算时使用的 IANA 时区，缺省按 UTC 处理 */
+  timezone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .refine(isValidTimeZone, { message: 'Invalid timezone' })
+    .optional(),
   sortBy: z.enum(['createdAt', 'updatedAt', 'dueAt']).default('createdAt'),
   sortOrder: sortOrderSchema.default('desc'),
 })
