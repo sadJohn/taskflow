@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { DashboardRepository } from '../../src/modules/dashboard/dashboard.repository.js'
 import { DashboardService } from '../../src/modules/dashboard/dashboard.service.js'
 import {
+  createDashboardCacheStub,
   dropScopedTestDatabase,
   loadScopedTestDatabaseUrl,
   recreateScopedTestDatabase,
@@ -13,7 +14,7 @@ import {
 
 const databaseUrl = loadScopedTestDatabaseUrl('dashboard')
 const { db, pool } = createDatabase(databaseUrl)
-const service = new DashboardService(new DashboardRepository(db))
+const service = new DashboardService(new DashboardRepository(db), createDashboardCacheStub())
 
 const TZ = 'Asia/Shanghai'
 const MS_PER_DAY = 86_400_000
@@ -160,11 +161,11 @@ afterAll(async () => {
   await dropScopedTestDatabase(databaseUrl)
 })
 
-describe('DashboardService.getOverview 集成', () => {
+describe('DashboardService 分接口集成', () => {
   it('汇总只统计当前用户可见任务并正确计算逾期/今日/7 天内到期', async () => {
-    const overview = await service.getOverview('u1', { timezone: TZ, trendDays: 7 })
+    const summaryResult = await service.getSummary('u1', { timezone: TZ })
 
-    expect(overview.summary).toEqual({
+    expect(summaryResult.summary).toEqual({
       totalTasks: 7,
       todo: 4,
       inProgress: 1,
@@ -176,19 +177,21 @@ describe('DashboardService.getOverview 集成', () => {
       assignedToMe: 1,
     })
 
-    expect(overview.statusBreakdown).toEqual([
+    expect(summaryResult.statusBreakdown).toEqual([
       { status: 'todo', count: 4 },
       { status: 'in_progress', count: 1 },
       { status: 'completed', count: 2 },
     ])
     // 仅未完成任务：t1 low / t2 high / t4 urgent / t5 medium / t6 high
-    expect(overview.priorityBreakdown).toEqual([
+    expect(summaryResult.priorityBreakdown).toEqual([
       { priority: 'low', count: 1 },
       { priority: 'medium', count: 1 },
       { priority: 'high', count: 2 },
       { priority: 'urgent', count: 1 },
     ])
-    expect(overview.projects).toEqual({
+
+    const projectsResult = await service.getProjects('u1')
+    expect(projectsResult).toEqual({
       total: 1,
       active: 1,
       top: [{ projectId: 'p1', name: '项目一', openTaskCount: 2, totalTaskCount: 3 }],
@@ -196,33 +199,33 @@ describe('DashboardService.getOverview 集成', () => {
   })
 
   it('即将到期列表按截止时间升序，逾期在前且带项目名，最多 6 条', async () => {
-    const overview = await service.getOverview('u1', { timezone: TZ, trendDays: 7 })
+    const { upcoming } = await service.getUpcoming('u1')
 
-    expect(overview.upcoming.map((task) => task.id)).toEqual(['t4', 't2', 't1', 't5'])
-    expect(overview.upcoming[0]).toMatchObject({
+    expect(upcoming.map((task) => task.id)).toEqual(['t4', 't2', 't1', 't5'])
+    expect(upcoming[0]).toMatchObject({
       id: 't4',
       status: 'todo',
       priority: 'urgent',
       projectId: null,
       projectName: null,
     })
-    expect(overview.upcoming[3]).toMatchObject({
+    expect(upcoming[3]).toMatchObject({
       id: 't5',
       title: '项目任务-分配给我',
       projectId: 'p1',
       projectName: '项目一',
     })
-    expect(overview.upcoming[0]?.dueAt).toBe(localNoon(-1).toISOString())
+    expect(upcoming[0]?.dueAt).toBe(localNoon(-1).toISOString())
   })
 
   it('趋势按本地日期补零，包含每日新建与完成数量', async () => {
-    const overview = await service.getOverview('u1', { timezone: TZ, trendDays: 7 })
+    const { trend } = await service.getTrends('u1', { timezone: TZ, trendDays: 7 })
 
-    expect(overview.trend).toHaveLength(7)
-    expect(overview.trend.map((point) => point.date)).toEqual(
+    expect(trend).toHaveLength(7)
+    expect(trend.map((point) => point.date)).toEqual(
       Array.from({ length: 7 }, (_, index) => localDateLabel(index - 6)),
     )
-    const byDate = new Map(overview.trend.map((point) => [point.date, point]))
+    const byDate = new Map(trend.map((point) => [point.date, point]))
     // 今天新建：t5；今天完成：t3
     expect(byDate.get(localToday(TZ))).toEqual({
       date: localToday(TZ),
@@ -244,30 +247,31 @@ describe('DashboardService.getOverview 集成', () => {
   })
 
   it('不同用户按自己的可见范围统计，互不串数据', async () => {
-    const overview = await service.getOverview('u2', { timezone: TZ, trendDays: 7 })
-
     // u2 可见：p1 的 t5/t6/t7 + p2 的 t8（看不到 u1 的个人任务）
-    expect(overview.summary).toMatchObject({
+    const summaryResult = await service.getSummary('u2', { timezone: TZ })
+    expect(summaryResult.summary).toMatchObject({
       totalTasks: 4,
       todo: 3,
       inProgress: 0,
       completed: 1,
       completionRate: 25,
     })
-    expect(overview.upcoming.map((task) => task.id)).toEqual(['t8', 't5'])
-    expect(overview.projects.total).toBe(2)
-    expect(overview.projects.top.map((item) => item.projectId)).toEqual(['p1', 'p2'])
+    const { upcoming } = await service.getUpcoming('u2')
+    expect(upcoming.map((task) => task.id)).toEqual(['t8', 't5'])
+    const projectsResult = await service.getProjects('u2')
+    expect(projectsResult.total).toBe(2)
+    expect(projectsResult.top.map((item) => item.projectId)).toEqual(['p1', 'p2'])
   })
 
   it('趋势日期按请求时区对齐并支持自定义天数', async () => {
-    const overview = await service.getOverview('u1', {
+    const result = await service.getTrends('u1', {
       timezone: 'Pacific/Kiritimati',
       trendDays: 14,
     })
 
-    expect(overview.trend).toHaveLength(14)
-    expect(overview.timezone).toBe('Pacific/Kiritimati')
-    expect(overview.trend[13]?.date).toBe(localToday('Pacific/Kiritimati'))
+    expect(result.trend).toHaveLength(14)
+    expect(result.timezone).toBe('Pacific/Kiritimati')
+    expect(result.trend[13]?.date).toBe(localToday('Pacific/Kiritimati'))
   })
 
   it('即将到期最多返回 6 条', async () => {
@@ -282,16 +286,9 @@ describe('DashboardService.getOverview 集成', () => {
       })),
     )
 
-    const overview = await service.getOverview('u1', { timezone: TZ, trendDays: 7 })
+    const { upcoming } = await service.getUpcoming('u1')
 
-    expect(overview.upcoming).toHaveLength(6)
-    expect(overview.upcoming.map((task) => task.id)).toEqual([
-      't4',
-      't2',
-      't1',
-      't5',
-      'extra-0',
-      'extra-1',
-    ])
+    expect(upcoming).toHaveLength(6)
+    expect(upcoming.map((task) => task.id)).toEqual(['t4', 't2', 't1', 't5', 'extra-0', 'extra-1'])
   })
 })

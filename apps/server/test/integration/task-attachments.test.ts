@@ -30,6 +30,7 @@ import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { TaskAttachmentService } from '../../src/modules/tasks/task-attachment.service.js'
 import {
+  createDashboardCacheStub,
   dropScopedTestDatabase,
   loadScopedTestDatabaseUrl,
   recreateScopedTestDatabase,
@@ -86,6 +87,7 @@ const projectService = new ProjectService(
   new ProjectMemberRepository(db),
   activityRepository,
   disabledTaskCache,
+  createDashboardCacheStub(),
   transactions,
   idempotencyService,
   storage,
@@ -313,6 +315,7 @@ describe('TaskAttachmentService 集成', () => {
       projectService,
       activityRepository,
       disabledTaskCache,
+      createDashboardCacheStub(),
       transactions,
       idempotencyService,
       outbox,

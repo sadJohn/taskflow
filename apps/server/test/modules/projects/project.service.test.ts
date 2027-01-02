@@ -6,6 +6,7 @@ import type {
   ActivityRepository,
   ActivityWithActorRow,
 } from '../../../src/modules/activities/activity.repository.js'
+import type { DashboardCacheService } from '../../../src/modules/cache/dashboard-cache.service.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
 import type { IdempotencyService } from '../../../src/modules/idempotency/idempotency.service.js'
@@ -36,6 +37,7 @@ const {
   listUserIdsByProjectMock,
   listActivitiesByProjectMock,
   invalidateUsersMock,
+  dashboardInvalidateUsersMock,
 } = vi.hoisted(() => ({
   createWithOwnerMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
@@ -50,6 +52,7 @@ const {
   listUserIdsByProjectMock: vi.fn(),
   listActivitiesByProjectMock: vi.fn(),
   invalidateUsersMock: vi.fn(),
+  dashboardInvalidateUsersMock: vi.fn(),
 }))
 
 const repository = {
@@ -73,6 +76,9 @@ const activityRepository = {
 const taskCache = {
   invalidateUsers: invalidateUsersMock,
 } as unknown as TaskCacheService
+const dashboardCache = {
+  invalidateUsers: dashboardInvalidateUsersMock,
+} as unknown as DashboardCacheService
 const tx = { id: 'tx' } as unknown as DbTransaction
 const transactions = {
   run: vi.fn(async (fn: (t: DbTransaction) => Promise<unknown>) => fn(tx)),
@@ -83,6 +89,7 @@ const service = new ProjectService(
   memberRepository,
   activityRepository,
   taskCache,
+  dashboardCache,
   transactions,
   idempotency,
   storageStub,
@@ -90,8 +97,10 @@ const service = new ProjectService(
 
 beforeEach(() => {
   invalidateUsersMock.mockReset()
+  dashboardInvalidateUsersMock.mockReset()
   listUserIdsByProjectMock.mockReset()
   invalidateUsersMock.mockResolvedValue(undefined)
+  dashboardInvalidateUsersMock.mockResolvedValue(undefined)
   listUserIdsByProjectMock.mockResolvedValue([])
   vi.mocked(transactions.run).mockReset()
   vi.mocked(transactions.run).mockImplementation(async (fn) => fn(tx))
@@ -359,6 +368,10 @@ describe('ProjectService.remove', () => {
     expect(invalidateUsersMock).toHaveBeenCalledTimes(1)
     const ids = invalidateUsersMock.mock.calls[0]?.[0] as string[]
     expect(new Set(ids)).toEqual(new Set(['u1', 'u2']))
+    // 项目/成员变更同步失效仪表盘短缓存
+    expect(new Set(dashboardInvalidateUsersMock.mock.calls[0]?.[0] as string[])).toEqual(
+      new Set(['u1', 'u2']),
+    )
   })
 
   it('非成员删除项目抛出 404 且不调用删除', async () => {
@@ -624,6 +637,10 @@ describe('ProjectService.removeMember', () => {
     expect(invalidateUsersMock).toHaveBeenCalledTimes(1)
     const ids = invalidateUsersMock.mock.calls[0]?.[0] as string[]
     expect(new Set(ids)).toEqual(new Set(['u1', 'u2']))
+    // 项目/成员变更同步失效仪表盘短缓存
+    expect(new Set(dashboardInvalidateUsersMock.mock.calls[0]?.[0] as string[])).toEqual(
+      new Set(['u1', 'u2']),
+    )
   })
 
   it('removeMember 失败（非成员）时不失效缓存', async () => {

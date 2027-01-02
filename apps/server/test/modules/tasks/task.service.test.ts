@@ -14,6 +14,7 @@ import type {
   ActivityRepository,
   ActivityWithActorRow,
 } from '../../../src/modules/activities/activity.repository.js'
+import type { DashboardCacheService } from '../../../src/modules/cache/dashboard-cache.service.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
 import type { IdempotencyService } from '../../../src/modules/idempotency/idempotency.service.js'
@@ -44,6 +45,7 @@ const {
   readDetailMock,
   readListMock,
   invalidateUsersMock,
+  dashboardInvalidateUsersMock,
   stageMock,
   publishMock,
   listObjectKeysByTaskMock,
@@ -63,6 +65,7 @@ const {
   readDetailMock: vi.fn(),
   readListMock: vi.fn(),
   invalidateUsersMock: vi.fn(),
+  dashboardInvalidateUsersMock: vi.fn(),
   stageMock: vi.fn(),
   publishMock: vi.fn(),
   listObjectKeysByTaskMock: vi.fn(),
@@ -90,6 +93,9 @@ const taskCache = {
   readList: readListMock,
   invalidateUsers: invalidateUsersMock,
 } as unknown as TaskCacheService
+const dashboardCache = {
+  invalidateUsers: dashboardInvalidateUsersMock,
+} as unknown as DashboardCacheService
 const idempotency = {} as unknown as IdempotencyService
 const outbox = { stage: stageMock, publish: publishMock } as unknown as NotificationOutboxService
 const attachmentRepository = {
@@ -107,6 +113,7 @@ const service = new TaskService(
   projectService,
   activityRepository,
   taskCache,
+  dashboardCache,
   transactions,
   idempotency,
   outbox,
@@ -118,6 +125,7 @@ beforeEach(() => {
   readDetailMock.mockReset()
   readListMock.mockReset()
   invalidateUsersMock.mockReset()
+  dashboardInvalidateUsersMock.mockReset()
   listMemberIdsMock.mockReset()
   stageMock.mockReset()
   publishMock.mockReset()
@@ -132,6 +140,7 @@ beforeEach(() => {
   readListMock.mockImplementation(async (_userId, _query, loader) => loader())
   readDetailMock.mockImplementation(async (_userId, _taskId, loader) => loader())
   invalidateUsersMock.mockResolvedValue(undefined)
+  dashboardInvalidateUsersMock.mockResolvedValue(undefined)
   listMemberIdsMock.mockResolvedValue([])
 })
 
@@ -1182,6 +1191,8 @@ describe('TaskService 写路径缓存失效', () => {
 
     expect(listMemberIdsMock).not.toHaveBeenCalled()
     expect(invalidateUsersMock).toHaveBeenCalledWith(['u1'])
+    // 任务变更需同步失效仪表盘短缓存
+    expect(dashboardInvalidateUsersMock).toHaveBeenCalledWith(['u1'])
   })
 
   it('update 跨项目迁移时失效原项目与新项目全部成员', async () => {
@@ -1265,6 +1276,8 @@ describe('TaskService 事务边界', () => {
     activityCreateMock.mockReset()
     invalidateUsersMock.mockReset()
     invalidateUsersMock.mockResolvedValue(undefined)
+    dashboardInvalidateUsersMock.mockReset()
+    dashboardInvalidateUsersMock.mockResolvedValue(undefined)
     stageMock.mockReset()
     publishMock.mockReset()
     stageMock.mockResolvedValue('outbox-1')

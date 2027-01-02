@@ -10,15 +10,21 @@ export const DASHBOARD_TREND_DAY_OPTIONS = [7, 14, 30] as const
 export const DASHBOARD_TOP_PROJECT_LIMIT = 5
 export const DASHBOARD_UPCOMING_LIMIT = 6
 
-export const dashboardQuerySchema = z.object({
-  timezone: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .refine(isValidTimeZone, { message: 'Invalid timezone' })
-    .default('UTC'),
-  // 仅影响趋势图的统计天数，汇总数字始终基于全部可见任务
+const timezoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine(isValidTimeZone, { message: 'Invalid timezone' })
+  .default('UTC')
+
+export const dashboardSummaryQuerySchema = z.object({
+  timezone: timezoneSchema,
+})
+
+export const dashboardTrendQuerySchema = z.object({
+  timezone: timezoneSchema,
+  // 仅影响趋势图的统计天数
   trendDays: z.coerce
     .number()
     .int()
@@ -70,6 +76,12 @@ export const dashboardProjectStatSchema = z.object({
   totalTaskCount: countSchema,
 })
 
+export const dashboardProjectsSchema = z.object({
+  total: countSchema,
+  active: countSchema,
+  top: z.array(dashboardProjectStatSchema),
+})
+
 export const dashboardUpcomingTaskSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -80,31 +92,37 @@ export const dashboardUpcomingTaskSchema = z.object({
   projectName: z.string().nullable(),
 })
 
-export const dashboardOverviewSchema = z.object({
-  generatedAt: z.iso.datetime(),
+/** 汇总指标 + 状态/优先级分布（同一次任务扫描产出） */
+export const dashboardSummaryResponseSchema = z.object({
   timezone: z.string(),
-  trendDays: z.number().int().positive(),
   summary: dashboardSummarySchema,
   /** 始终包含全部状态，按 TASK_STATUSES 顺序 */
   statusBreakdown: z.array(dashboardStatusBreakdownItemSchema),
   /** 仅未完成任务（todo + in_progress），始终包含全部优先级，按 TASK_PRIORITIES 顺序 */
   priorityBreakdown: z.array(dashboardPriorityBreakdownItemSchema),
+})
+
+export const dashboardTrendResponseSchema = z.object({
+  timezone: z.string(),
+  trendDays: z.number().int().positive(),
   /** 连续 trendDays 天，按日期升序，无数据的天补零 */
   trend: z.array(dashboardTrendPointSchema),
-  projects: z.object({
-    total: countSchema,
-    active: countSchema,
-    top: z.array(dashboardProjectStatSchema),
-  }),
+})
+
+export const dashboardUpcomingResponseSchema = z.object({
   /** 未完成且带截止时间的任务，按截止时间升序（逾期在前），最多 DASHBOARD_UPCOMING_LIMIT 条 */
   upcoming: z.array(dashboardUpcomingTaskSchema),
 })
 
-export type DashboardQuery = z.infer<typeof dashboardQuerySchema>
+export type DashboardSummaryQuery = z.infer<typeof dashboardSummaryQuerySchema>
+export type DashboardTrendQuery = z.infer<typeof dashboardTrendQuerySchema>
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>
 export type DashboardStatusBreakdownItem = z.infer<typeof dashboardStatusBreakdownItemSchema>
 export type DashboardPriorityBreakdownItem = z.infer<typeof dashboardPriorityBreakdownItemSchema>
 export type DashboardTrendPoint = z.infer<typeof dashboardTrendPointSchema>
 export type DashboardProjectStat = z.infer<typeof dashboardProjectStatSchema>
+export type DashboardProjects = z.infer<typeof dashboardProjectsSchema>
 export type DashboardUpcomingTask = z.infer<typeof dashboardUpcomingTaskSchema>
-export type DashboardOverview = z.infer<typeof dashboardOverviewSchema>
+export type DashboardSummaryResponse = z.infer<typeof dashboardSummaryResponseSchema>
+export type DashboardTrendResponse = z.infer<typeof dashboardTrendResponseSchema>
+export type DashboardUpcomingResponse = z.infer<typeof dashboardUpcomingResponseSchema>

@@ -32,6 +32,7 @@ import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
+  createDashboardCacheStub,
   dropProjectsTestDatabase,
   loadProjectsTestDatabaseUrl,
   recreateProjectsTestDatabase,
@@ -55,6 +56,7 @@ const service = new ProjectService(
   new ProjectMemberRepository(db),
   activityRepository,
   disabledTaskCache,
+  createDashboardCacheStub(),
   new DatabaseTransactionService(db),
   idempotencyService,
   storageStub,
@@ -68,6 +70,7 @@ const taskService = new TaskService(
   service,
   activityRepository,
   disabledTaskCache,
+  createDashboardCacheStub(),
   new DatabaseTransactionService(db),
   idempotencyService,
   outbox,

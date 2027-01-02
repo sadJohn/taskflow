@@ -41,6 +41,7 @@ import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachmen
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   clearRedisPrefix,
+  createDashboardCacheStub,
   dropScopedTestDatabase,
   loadScopedTestDatabaseUrl,
   loadTestRedisUrl,
@@ -93,6 +94,7 @@ const projectService = new ProjectService(
   new ProjectMemberRepository(db),
   activityRepository,
   disabledTaskCache,
+  createDashboardCacheStub(),
   new DatabaseTransactionService(db),
   idempotencyService,
   storageStub,
@@ -102,6 +104,7 @@ const taskService = new TaskService(
   projectService,
   activityRepository,
   disabledTaskCache,
+  createDashboardCacheStub(),
   new DatabaseTransactionService(db),
   idempotencyService,
   notificationOutboxService,

@@ -22,6 +22,7 @@ import {
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { listActivityPage } from '../activities/activity-pagination.js'
+import { DashboardCacheService } from '../cache/dashboard-cache.service.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
@@ -93,6 +94,7 @@ export class TaskService {
     private readonly projectService: ProjectService,
     private readonly activityRepository: ActivityRepository,
     private readonly taskCache: TaskCacheService,
+    private readonly dashboardCache: DashboardCacheService,
     private readonly transactions: DatabaseTransactionService,
     private readonly idempotency: IdempotencyService,
     private readonly outbox: NotificationOutboxService,
@@ -127,7 +129,11 @@ export class TaskService {
           affected.add(memberId)
         }
       }
-      await this.taskCache.invalidateUsers([...affected])
+      // 任务变更同时影响任务列表缓存与仪表盘统计缓存
+      await Promise.all([
+        this.taskCache.invalidateUsers([...affected]),
+        this.dashboardCache.invalidateUsers([...affected]),
+      ])
     } catch (error) {
       this.logger.warn(
         {

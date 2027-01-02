@@ -25,6 +25,27 @@ export interface StatusPriorityCountRow {
   count: number
 }
 
+export interface SummaryMatrixRow {
+  /** true 表示总计行（GROUPING SETS 的 () 分组） */
+  isTotal: boolean
+  status: TaskStatus | null
+  priority: TaskPriority | null
+  count: number
+  today: string
+  todo: number
+  inProgress: number
+  completed: number
+  overdue: number
+  dueToday: number
+  dueNext7Days: number
+  assignedToMe: number
+}
+
+export interface SummaryMatrixResult {
+  summary: DashboardSummaryRow
+  matrix: StatusPriorityCountRow[]
+}
+
 export interface DailyCountRow {
   date: string
   count: number
@@ -61,7 +82,23 @@ export class DashboardRepository {
     return visibleTaskCondition(this.db, userId)
   }
 
-  async getSummary(userId: string, timeZone: string): Promise<DashboardSummaryRow> {
+  async getLocalToday(timeZone: string): Promise<string> {
+    const result = await this.db.execute(
+      sql`select to_char((now() AT TIME ZONE ${timeZone}::text)::date, 'YYYY-MM-DD') as today`,
+    )
+    const rows = Array.isArray(result) ? result.flatMap((item) => item.rows) : result.rows
+    const row = rows[0] as { today?: string } | undefined
+    if (!row?.today) {
+      throw new Error('仪表盘本地日期查询未返回结果')
+    }
+    return row.today
+  }
+
+  /**
+   * 一次扫描同时产出汇总指标与状态/优先级矩阵：
+   * GROUPING SETS 的 () 分组返回总计行，其余分组返回 (status, priority) 明细行。
+   */
+  async getSummaryAndMatrix(userId: string, timeZone: string): Promise<SummaryMatrixResult> {
     const tz = sql`${timeZone}::text`
     const localToday = sql`(now() AT TIME ZONE ${tz})::date`
     const dueLocalDate = sql`(${schema.task.dueAt} AT TIME ZONE ${tz})::date`
@@ -70,10 +107,13 @@ export class DashboardRepository {
     const isOverdue = overdueTaskCondition()
     const isDueSoon = dueSoonTaskCondition(timeZone)
 
-    const [row] = await this.db
+    const rows = await this.db
       .select({
+        isTotal: sql<boolean>`grouping(${schema.task.status}, ${schema.task.priority}) = 3`,
+        status: schema.task.status,
+        priority: schema.task.priority,
+        count: sql<number>`count(*)::int`,
         today: sql<string>`to_char(${localToday}, 'YYYY-MM-DD')`,
-        totalTasks: sql<number>`count(*)::int`,
         todo: sql<number>`(count(*) FILTER (WHERE ${schema.task.status} = 'todo'))::int`,
         inProgress: sql<number>`(count(*) FILTER (WHERE ${schema.task.status} = 'in_progress'))::int`,
         completed: sql<number>`(count(*) FILTER (WHERE ${schema.task.status} = 'completed'))::int`,
@@ -84,23 +124,29 @@ export class DashboardRepository {
       })
       .from(schema.task)
       .where(this.visibleCondition(userId))
+      .groupBy(sql`grouping sets ((${schema.task.status}, ${schema.task.priority}), ())`)
 
-    if (!row) {
-      throw new Error('仪表盘汇总查询未返回结果')
+    const totalRow = rows.find((row) => row.isTotal)
+    if (!totalRow) {
+      throw new Error('仪表盘汇总查询未返回总计行')
     }
-    return row
-  }
-
-  async getStatusPriorityMatrix(userId: string): Promise<StatusPriorityCountRow[]> {
-    return this.db
-      .select({
-        status: schema.task.status,
-        priority: schema.task.priority,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(schema.task)
-      .where(this.visibleCondition(userId))
-      .groupBy(schema.task.status, schema.task.priority)
+    const summary: DashboardSummaryRow = {
+      today: totalRow.today,
+      totalTasks: totalRow.count,
+      todo: totalRow.todo,
+      inProgress: totalRow.inProgress,
+      completed: totalRow.completed,
+      overdue: totalRow.overdue,
+      dueToday: totalRow.dueToday,
+      dueNext7Days: totalRow.dueNext7Days,
+      assignedToMe: totalRow.assignedToMe,
+    }
+    const matrix = rows.flatMap<StatusPriorityCountRow>((row) =>
+      row.isTotal || row.status === null || row.priority === null
+        ? []
+        : [{ status: row.status, priority: row.priority, count: row.count }],
+    )
+    return { summary, matrix }
   }
 
   async countCreatedByDay(

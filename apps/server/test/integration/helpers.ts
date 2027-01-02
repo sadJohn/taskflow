@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Redis } from 'ioredis'
 import { Client } from 'pg'
+import type { DashboardCacheService } from '../../src/modules/cache/dashboard-cache.service.js'
 
 const envPath = fileURLToPath(new URL('../../../../.env', import.meta.url))
 
@@ -144,4 +145,17 @@ export async function dropPresenceTestDatabase(connectionString: string): Promis
 
 export async function recreatePresenceTestDatabase(connectionString: string): Promise<void> {
   await recreateScopedTestDatabase(connectionString)
+}
+
+/** 集成测试中透传读写的仪表盘缓存替身：不访问 Redis，直接执行 loader */
+export function createDashboardCacheStub(): DashboardCacheService {
+  return {
+    getOrSet: async <T>(
+      _userId: string,
+      _scope: string,
+      _suffix: string,
+      loader: () => Promise<T>,
+    ) => loader(),
+    invalidateUsers: async () => undefined,
+  } as unknown as DashboardCacheService
 }

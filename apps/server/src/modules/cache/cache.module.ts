@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common'
 import { RedisModule } from '../redis/redis.module.js'
 import { CacheService } from './cache.service.js'
+import { DashboardCacheService } from './dashboard-cache.service.js'
 import { SingleflightService } from './singleflight.service.js'
 import { TaskCacheService } from './task-cache.service.js'
 
 @Module({
   imports: [RedisModule],
-  providers: [CacheService, TaskCacheService, SingleflightService],
-  exports: [CacheService, TaskCacheService, SingleflightService],
+  providers: [CacheService, TaskCacheService, DashboardCacheService, SingleflightService],
+  exports: [CacheService, TaskCacheService, DashboardCacheService, SingleflightService],
 })
 export class CacheModule {}

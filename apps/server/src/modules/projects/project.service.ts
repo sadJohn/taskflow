@@ -19,6 +19,7 @@ import {
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { listActivityPage } from '../activities/activity-pagination.js'
+import { DashboardCacheService } from '../cache/dashboard-cache.service.js'
 import { TaskCacheService } from '../cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
@@ -73,6 +74,7 @@ export class ProjectService {
     private readonly memberRepository: ProjectMemberRepository,
     private readonly activityRepository: ActivityRepository,
     private readonly taskCache: TaskCacheService,
+    private readonly dashboardCache: DashboardCacheService,
     private readonly transactions: DatabaseTransactionService,
     private readonly idempotency: IdempotencyService,
     private readonly storage: StorageService,
@@ -95,17 +97,24 @@ export class ProjectService {
       )
       return toProjectDto({ ...row, role: 'owner' })
     }
+    let dto: ProjectDto
     if (idempotencyKey === undefined) {
-      return this.transactions.run(createInTx)
+      dto = await this.transactions.run(createInTx)
+    } else {
+      const result = await this.idempotency.execute({
+        userId,
+        scope: IDEMPOTENCY_SCOPES.ProjectCreate,
+        key: idempotencyKey,
+        request: input,
+        run: createInTx,
+      })
+      // 重放请求不重复执行缓存失效
+      if (result.replayed) return result.value
+      dto = result.value
     }
-    const result = await this.idempotency.execute({
-      userId,
-      scope: IDEMPOTENCY_SCOPES.ProjectCreate,
-      key: idempotencyKey,
-      request: input,
-      run: createInTx,
-    })
-    return result.value
+    // 新建项目改变项目总数
+    await this.invalidateUserCaches([userId])
+    return dto
   }
 
   async list(userId: string, query: ProjectListQuery): Promise<Paginated<ProjectDto>> {
@@ -153,13 +162,16 @@ export class ProjectService {
     return this.memberRepository.listUserIdsByProject(projectId)
   }
 
-  private async invalidateTaskCaches(userIds: string[]): Promise<void> {
+  private async invalidateUserCaches(userIds: string[]): Promise<void> {
     try {
-      await this.taskCache.invalidateUsers(userIds)
+      await Promise.all([
+        this.taskCache.invalidateUsers(userIds),
+        this.dashboardCache.invalidateUsers(userIds),
+      ])
     } catch (error) {
       this.logger.warn(
         { userIds, err: error instanceof Error ? error : new Error(String(error)) },
-        '任务缓存失效失败',
+        '任务与仪表盘缓存失效失败',
       )
     }
   }
@@ -181,6 +193,9 @@ export class ProjectService {
     if (!row) {
       throw this.projectNotFound()
     }
+    // 项目名称/状态变更影响所有成员仪表盘中的项目统计与 Top 项目
+    const memberIds = await this.memberRepository.listUserIdsByProject(id)
+    await this.invalidateUserCaches(memberIds)
     return toProjectDto({ ...row, role: 'owner' })
   }
 
@@ -192,7 +207,7 @@ export class ProjectService {
     if (!deleted) {
       throw this.projectNotFound()
     }
-    await this.invalidateTaskCaches(memberIds)
+    await this.invalidateUserCaches(memberIds)
   }
 
   async listMembers(userId: string, projectId: string): Promise<ProjectMemberDto[]> {
@@ -215,7 +230,7 @@ export class ProjectService {
     if (!inserted) {
       throw new BusinessException(ErrorCode.ProjectMemberExists)
     }
-    await this.invalidateTaskCaches([target.id])
+    await this.invalidateUserCaches([target.id])
     return {
       projectId: inserted.projectId,
       userId: inserted.userId,
@@ -236,19 +251,8 @@ export class ProjectService {
     if (!removed) {
       throw this.projectMemberNotFound()
     }
-    try {
-      const remaining = await this.memberRepository.listUserIdsByProject(projectId)
-      await this.taskCache.invalidateUsers([targetUserId, ...remaining])
-    } catch (error) {
-      this.logger.warn(
-        {
-          projectId,
-          targetUserId,
-          err: error instanceof Error ? error : new Error(String(error)),
-        },
-        '任务缓存失效失败',
-      )
-    }
+    const remaining = await this.memberRepository.listUserIdsByProject(projectId)
+    await this.invalidateUserCaches([targetUserId, ...remaining])
   }
 
   async listActivities(

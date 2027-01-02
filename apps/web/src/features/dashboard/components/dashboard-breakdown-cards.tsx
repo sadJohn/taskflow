@@ -1,6 +1,6 @@
 import type {
-  DashboardOverview,
   DashboardPriorityBreakdownItem,
+  DashboardProjects,
   DashboardStatusBreakdownItem,
   TaskPriority,
 } from '@repo/shared'
@@ -165,7 +165,7 @@ export function DashboardPriorityCard({
   )
 }
 
-export function DashboardProjectsCard({ projects }: { projects: DashboardOverview['projects'] }) {
+export function DashboardProjectsCard({ projects }: { projects: DashboardProjects }) {
   const { t } = useTranslation()
 
   return (
@@ -207,9 +207,7 @@ export function DashboardProjectsCard({ projects }: { projects: DashboardOvervie
                   content={({ active, payload }) => {
                     const item =
                       active && payload?.length
-                        ? (payload[0]?.payload as
-                            | DashboardOverview['projects']['top'][number]
-                            | undefined)
+                        ? (payload[0]?.payload as DashboardProjects['top'][number] | undefined)
                         : undefined
                     if (!item) return null
                     return (

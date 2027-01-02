@@ -1,4 +1,5 @@
-import { DASHBOARD_DEFAULT_TREND_DAYS, type DashboardQuery } from '@repo/shared'
+import { DASHBOARD_DEFAULT_TREND_DAYS } from '@repo/shared'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Plus, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -17,35 +18,65 @@ import { DashboardStats } from './components/dashboard-stats'
 import { DashboardTrendCard } from './components/dashboard-trend-card'
 import { DashboardUpcomingCard } from './components/dashboard-upcoming-card'
 import { resolveBrowserTimezone } from './dashboard-format'
-import { useDashboardOverview } from './dashboard-hooks'
+import {
+  dashboardKeys,
+  useDashboardProjects,
+  useDashboardSummary,
+  useDashboardTrends,
+  useDashboardUpcoming,
+} from './dashboard-hooks'
 
-function DashboardSkeleton() {
+function DashboardStatsSkeleton() {
   return (
-    <div className="space-y-4" aria-busy="true">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((index) => (
-          <Skeleton key={index} className="h-28 w-full" />
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Skeleton className="h-80 w-full lg:col-span-2" />
-        <Skeleton className="h-80 w-full" />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-      <Skeleton className="h-64 w-full" />
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true">
+      {[0, 1, 2, 3].map((index) => (
+        <Skeleton key={index} className="h-28 w-full" />
+      ))}
     </div>
+  )
+}
+
+function DashboardSectionError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Card className="h-full">
+      <CardHeader>
+        <CardTitle className="text-base">{t('dashboard.loadError')}</CardTitle>
+        <CardDescription role="alert">
+          {error instanceof ApiError ? error.message : t('common.internal_error')}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {t('common.retry')}
+        </Button>
+      </CardContent>
+    </Card>
   )
 }
 
 export function DashboardPage() {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const [trendDays, setTrendDays] = useState<number>(DASHBOARD_DEFAULT_TREND_DAYS)
   const timezone = useMemo(resolveBrowserTimezone, [])
-  const query = useMemo<DashboardQuery>(() => ({ timezone, trendDays }), [timezone, trendDays])
-  const { data, isPending, isError, error, isFetching, refetch } = useDashboardOverview(query)
+
+  const summaryQuery = useDashboardSummary({ timezone })
+  const trendQuery = useDashboardTrends({ timezone, trendDays })
+  const projectsQuery = useDashboardProjects()
+  const upcomingQuery = useDashboardUpcoming()
+
+  const isFetching =
+    summaryQuery.isFetching ||
+    trendQuery.isFetching ||
+    projectsQuery.isFetching ||
+    upcomingQuery.isFetching
+  const refreshAll = () => {
+    void queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+  }
+
+  // 各区块接口独立返回：先到的先展示，不再等待最慢的汇总/趋势查询
+  const isEmpty = summaryQuery.data?.summary.totalTasks === 0 && projectsQuery.data?.total === 0
 
   return (
     <div className="space-y-4">
@@ -55,14 +86,7 @@ export function DashboardPage() {
           <p className="text-sm text-muted-foreground">{t('dashboard.description')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isFetching}
-            onClick={() => {
-              void refetch()
-            }}
-          >
+          <Button variant="outline" size="sm" disabled={isFetching} onClick={refreshAll}>
             <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />
             {t('dashboard.refresh')}
           </Button>
@@ -73,28 +97,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {isPending ? (
-        <DashboardSkeleton />
-      ) : isError ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('dashboard.loadError')}</CardTitle>
-            <CardDescription role="alert">
-              {error instanceof ApiError ? error.message : t('common.internal_error')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              variant="outline"
-              onClick={() => {
-                void refetch()
-              }}
-            >
-              {t('common.retry')}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : data.summary.totalTasks === 0 && data.projects.total === 0 ? (
+      {isEmpty ? (
         <Card>
           <CardHeader>
             <CardTitle>{t('dashboard.empty.title')}</CardTitle>
@@ -109,24 +112,92 @@ export function DashboardPage() {
         </Card>
       ) : (
         <>
-          <DashboardStats summary={data.summary} />
+          {summaryQuery.isPending ? (
+            <DashboardStatsSkeleton />
+          ) : summaryQuery.isError ? (
+            <DashboardSectionError
+              error={summaryQuery.error}
+              onRetry={() => {
+                void summaryQuery.refetch()
+              }}
+            />
+          ) : (
+            <DashboardStats summary={summaryQuery.data.summary} />
+          )}
+
           <div className="grid gap-4 lg:grid-cols-3">
-            {/* 外层占位 div 需允许卡片撑满，否则趋势卡片不会随网格行高拉伸，底部会与状态卡片错位 */}
             <div className="flex lg:col-span-2">
-              <DashboardTrendCard
-                trend={data.trend}
-                trendDays={trendDays}
-                onTrendDaysChange={setTrendDays}
-                isFetching={isFetching}
-              />
+              {trendQuery.isPending ? (
+                <Skeleton className="h-full min-h-80 w-full" />
+              ) : trendQuery.isError ? (
+                <DashboardSectionError
+                  error={trendQuery.error}
+                  onRetry={() => {
+                    void trendQuery.refetch()
+                  }}
+                />
+              ) : (
+                <DashboardTrendCard
+                  trend={trendQuery.data.trend}
+                  trendDays={trendDays}
+                  onTrendDaysChange={setTrendDays}
+                  isFetching={trendQuery.isFetching}
+                />
+              )}
             </div>
-            <DashboardStatusCard breakdown={data.statusBreakdown} />
+            {summaryQuery.isPending ? (
+              <Skeleton className="h-full min-h-80 w-full" />
+            ) : summaryQuery.isError ? (
+              <DashboardSectionError
+                error={summaryQuery.error}
+                onRetry={() => {
+                  void summaryQuery.refetch()
+                }}
+              />
+            ) : (
+              <DashboardStatusCard breakdown={summaryQuery.data.statusBreakdown} />
+            )}
           </div>
+
           <div className="grid gap-4 lg:grid-cols-2">
-            <DashboardPriorityCard breakdown={data.priorityBreakdown} />
-            <DashboardProjectsCard projects={data.projects} />
+            {summaryQuery.isPending ? (
+              <Skeleton className="h-full min-h-64 w-full" />
+            ) : summaryQuery.isError ? (
+              <DashboardSectionError
+                error={summaryQuery.error}
+                onRetry={() => {
+                  void summaryQuery.refetch()
+                }}
+              />
+            ) : (
+              <DashboardPriorityCard breakdown={summaryQuery.data.priorityBreakdown} />
+            )}
+            {projectsQuery.isPending ? (
+              <Skeleton className="h-full min-h-64 w-full" />
+            ) : projectsQuery.isError ? (
+              <DashboardSectionError
+                error={projectsQuery.error}
+                onRetry={() => {
+                  void projectsQuery.refetch()
+                }}
+              />
+            ) : (
+              <DashboardProjectsCard projects={projectsQuery.data} />
+            )}
           </div>
-          <DashboardUpcomingCard tasks={data.upcoming} />
+
+          {upcomingQuery.isPending ? (
+            <Skeleton className="min-h-40 w-full" />
+          ) : upcomingQuery.isError ? (
+            <DashboardSectionError
+              error={upcomingQuery.error}
+              onRetry={() => {
+                void upcomingQuery.refetch()
+              }}
+            />
+          ) : (
+            <DashboardUpcomingCard tasks={upcomingQuery.data.upcoming} />
+          )}
         </>
       )}
     </div>

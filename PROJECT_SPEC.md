@@ -1525,10 +1525,10 @@ Outbox 不应成为项目最开始的必选架构。
 **目标：让登录后的首页成为任务工作台，直观呈现任务概况与近期进度。**
 
 - [x] `task.completed_at` 字段与迁移（历史已完成任务以 `updated_at` 近似回填，进入已完成写当前时间，重新打开清空，仅状态实际变化时维护）。
-- [x] `GET /api/dashboard` 聚合查询：汇总指标（全部 / 待办 / 进行中 / 已完成 / 完成率 / 逾期 / 今日到期 / 7 天内到期 / 分配给我）、状态与优先级分布、近 N 天新建与完成趋势、项目 Top 5、即将到期任务 Top 6。
+- [x] 仪表盘查询按区块拆分为 4 个接口：`GET /api/dashboard/summary`（汇总指标 + 状态/优先级分布，单次 `GROUPING SETS` 扫描同时产出）、`GET /api/dashboard/trends`（近 N 天新建与完成趋势）、`GET /api/dashboard/projects`（项目总数/活跃数与 Top 5）、`GET /api/dashboard/upcoming`（即将到期 Top 6）；前端并行请求、先到的先展示。
 - [x] 统计口径与任务列表一致（个人任务 + 所在项目全部任务），复用统一任务可见性条件；`timezone` 参数决定自然日边界，`trendDays` 支持 7–30 天（默认 7）。
-- [x] `packages/shared` 新增 Dashboard 契约；服务端新增 `DashboardModule`（Controller / Service / Repository）。
-- [x] 前端 `/` 登录后展示仪表盘（未登录仍为欢迎页），包含 KPI 卡片、趋势面积图（7/14/30 天切换）、状态环形图、优先级与项目条形图、即将到期列表；图表配色使用 CSS 变量适配深色模式；任务 / 项目写操作后失效仪表盘缓存；默认登录后跳转 `/`。
+- [x] 仪表盘各分区使用 Redis 短缓存（30s + TTL 抖动，按用户版本键失效），任务 / 项目 / 成员写操作会递增相关用户版本号；`packages/shared` 新增 Dashboard 契约，服务端新增 `DashboardModule` 与 `DashboardCacheService`。
+- [x] 前端 `/` 登录后展示仪表盘（未登录仍为欢迎页），包含 KPI 卡片、趋势面积图（7/14/30 天切换）、状态环形图、优先级与项目条形图、即将到期列表；各区块独立加载/失败重试；图表配色使用 CSS 变量适配深色模式；默认登录后跳转 `/`。
 - [x] 共享契约、服务端单测与独立测试库集成测试、前端 API / 格式化 / 私有缓存键测试。
 
 ---
@@ -1902,7 +1902,7 @@ Outbox 不应成为项目最开始的必选架构。
 
 - [x] P9 部署与生产环境：`packages/db/src/migrate.ts` 生产迁移入口（兼容 `pnpm deploy` 符号链接入口判断）与幂等迁移测试；`apps/server/Dockerfile` 多阶段非 root（`node`）镜像、`apps/web/Dockerfile` + `Caddyfile`（静态资源长期缓存、SPA 回退、`/api/*` 与 SSE 反代）；`docker-compose.prod.yml` 全栈编排（Postgres 19 + Redis 8 + 一次性 `migrate` + `server` + `web`，仅对外发布 Web 端口）；健康检查改为 `GET /api/health/live` / `GET /api/health/ready` 双探针并覆盖 Redis；生产结构化 JSON 日志（`pino` + `nestjs-pino`，关闭自动访问日志并脱敏敏感头）；`scripts/backup-db.sh` / `scripts/restore-db.sh`（`pg_dump -Fc` 归档校验、恢复前停服务与重建数据库、恢复后迁移与健康检查）；本机生产编排全流程演练（构建 → 迁移 → 启动 → 健康检查 → 备份 → 恢复 → 升级重启）；`.github/workflows/ci.yml`（`quality` + `docker` 冒烟两个 job）；`docs/deployment.md` 部署运维手册与 `PROJECT_SPEC.md` / `README.md` 同步。
 
-- [x] P10.6 首页仪表盘：`task.completed_at` 迁移与回填、`GET /api/dashboard` 聚合接口（汇总 / 状态与优先级分布 / 趋势 / 项目 Top / 即将到期）、前端 `/` 登录后仪表盘（KPI 卡片 + Recharts 图表 + 列表、7/14/30 天趋势切换、深色模式配色、查询缓存失效与默认登录跳转 `/`），配套 shared / server / db / web 测试。
+- [x] P10.6 首页仪表盘：`task.completed_at` 迁移与回填、仪表盘 4 个拆分接口（汇总+状态/优先级同扫描、趋势、项目 Top、即将到期）、Redis 短缓存与写操作版本失效、前端 `/` 登录后仪表盘（KPI 卡片 + Recharts 图表 + 列表、7/14/30 天趋势切换、区块独立渐进加载、深色模式配色与默认登录跳转 `/`），配套 shared / server / db / web 测试。
 
 ## 当前阶段：P9 已完成，下一步 P10 高级功能与性能优化
 

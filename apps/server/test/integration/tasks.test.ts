@@ -33,6 +33,7 @@ import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
+  createDashboardCacheStub,
   dropTasksTestDatabase,
   loadTasksTestDatabaseUrl,
   recreateTasksTestDatabase,
@@ -56,6 +57,7 @@ const projectService = new ProjectService(
   new ProjectMemberRepository(db),
   activityRepository,
   disabledTaskCache,
+  createDashboardCacheStub(),
   new DatabaseTransactionService(db),
   idempotencyService,
   storageStub,
@@ -69,6 +71,7 @@ const service = new TaskService(
   projectService,
   activityRepository,
   disabledTaskCache,
+  createDashboardCacheStub(),
   new DatabaseTransactionService(db),
   idempotencyService,
   outbox,
@@ -1187,6 +1190,7 @@ describe('TaskService 事务回滚集成', () => {
       projectService,
       failingActivity(),
       disabledTaskCache,
+      createDashboardCacheStub(),
       new DatabaseTransactionService(db),
       idempotencyService,
       {
@@ -1223,6 +1227,7 @@ describe('TaskService 事务回滚集成', () => {
       projectService,
       failingActivity(),
       disabledTaskCache,
+      createDashboardCacheStub(),
       new DatabaseTransactionService(db),
       idempotencyService,
       outbox,
