@@ -35,6 +35,7 @@ const PROJECT_SELECTION = {
   ownerId: schema.project.ownerId,
   name: schema.project.name,
   description: schema.project.description,
+  orgId: schema.project.orgId,
   status: schema.project.status,
   createdAt: schema.project.createdAt,
   updatedAt: schema.project.updatedAt,

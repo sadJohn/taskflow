@@ -111,6 +111,7 @@ const baseRow: ProjectWithRoleRow = {
   ownerId: 'u1',
   name: '协作项目',
   description: null,
+  orgId: null,
   status: 'active',
   role: 'owner',
   createdAt: new Date('2026-12-19T10:00:00.000Z'),
