@@ -14,6 +14,7 @@ const project: ProjectDto = {
   description: '描述',
   status: 'active',
   ownerId: 'u1',
+  orgId: null,
   role: 'owner',
   createdAt: '2026-12-19T10:00:00.000Z',
   updatedAt: '2026-12-19T10:00:00.000Z',
@@ -48,6 +49,7 @@ describe('项目表单值与契约转换', () => {
       name: '项目',
       description: null,
       status: 'active',
+      orgId: null,
     })
     expect(toUpdateProjectInput({ name: '新名', description: '说明', status: 'archived' })).toEqual(
       {

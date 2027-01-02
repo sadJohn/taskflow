@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "project_member_one_owner_uidx" ON "project_member" ("project_id") WHERE role = 'owner';

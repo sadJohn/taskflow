@@ -3,6 +3,7 @@ import { type Database, schema } from '@repo/db'
 import type { TaskPriority, TaskStatus } from '@repo/shared'
 import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
+import { projectOrganizationGate } from '../projects/project-visibility.js'
 import { dueSoonTaskCondition, overdueTaskCondition } from '../tasks/task-due-filter.js'
 import { visibleTaskCondition } from '../tasks/task-visibility.js'
 
@@ -205,6 +206,7 @@ export class DashboardRepository {
           eq(schema.projectMember.userId, userId),
         ),
       )
+      .where(projectOrganizationGate(this.db, userId))
     return row ?? { total: 0, active: 0 }
   }
 
@@ -228,6 +230,7 @@ export class DashboardRepository {
         ),
       )
       .leftJoin(schema.task, eq(schema.task.projectId, schema.project.id))
+      .where(projectOrganizationGate(this.db, userId))
       .groupBy(schema.project.id)
       .having(sql`${openCount} > 0`)
       .orderBy(sql`${openCount} DESC`, sql`${totalCount} DESC`, asc(schema.project.name))

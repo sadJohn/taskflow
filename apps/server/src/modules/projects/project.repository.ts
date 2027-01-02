@@ -1,13 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { type Database, type DbExecutor, schema } from '@repo/db'
 import {
+  PERSONAL_ORGANIZATION_FILTER,
   type ProjectListQuery,
   type ProjectRole,
   type ProjectStatus,
   toOffsetPagination,
 } from '@repo/shared'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
+import { projectOrganizationGate } from './project-visibility.js'
 
 export type ProjectRow = typeof schema.project.$inferSelect
 export type ProjectWithRoleRow = ProjectRow & { role: ProjectRole }
@@ -16,6 +18,7 @@ export interface CreateProjectRecord {
   ownerId: string
   name: string
   description: string | null
+  orgId: string | null
   status: ProjectStatus
 }
 
@@ -72,7 +75,12 @@ export class ProjectRepository {
       eq(schema.projectMember.projectId, schema.project.id),
       eq(schema.projectMember.userId, userId),
     )
-    const where = query.status ? eq(schema.project.status, query.status) : undefined
+    const conditions = [
+      projectOrganizationGate(this.db, userId),
+      query.status ? eq(schema.project.status, query.status) : undefined,
+      this.organizationFilterCondition(query.orgId),
+    ]
+    const where = and(...conditions)
 
     const [totalRow] = await this.db
       .select({ total: sql<number>`count(*)::int` })
@@ -96,6 +104,12 @@ export class ProjectRepository {
     return { items, total }
   }
 
+  private organizationFilterCondition(orgId: ProjectListQuery['orgId']) {
+    if (orgId === undefined) return undefined
+    if (orgId === PERSONAL_ORGANIZATION_FILTER) return isNull(schema.project.orgId)
+    return eq(schema.project.orgId, orgId)
+  }
+
   async findVisibleById(id: string, userId: string): Promise<ProjectWithRoleRow | null> {
     const [row] = await this.db
       .select(PROJECT_SELECTION)
@@ -107,24 +121,30 @@ export class ProjectRepository {
           eq(schema.projectMember.userId, userId),
         ),
       )
-      .where(eq(schema.project.id, id))
+      .where(and(eq(schema.project.id, id), projectOrganizationGate(this.db, userId)))
       .limit(1)
     return row ?? null
   }
 
-  async findRole(
+  /** 单条 SQL 同时校验项目成员关系与组织门禁，返回当前用户的角色与项目归属组织 */
+  async findAccessibleRole(
     projectId: string,
     userId: string,
     executor: DbExecutor = this.db,
-  ): Promise<ProjectRole | null> {
+  ): Promise<{ role: ProjectRole; orgId: string | null } | null> {
     const [row] = await executor
-      .select({ role: schema.projectMember.role })
+      .select({ role: schema.projectMember.role, orgId: schema.project.orgId })
       .from(schema.projectMember)
+      .innerJoin(schema.project, eq(schema.project.id, schema.projectMember.projectId))
       .where(
-        and(eq(schema.projectMember.projectId, projectId), eq(schema.projectMember.userId, userId)),
+        and(
+          eq(schema.projectMember.projectId, projectId),
+          eq(schema.projectMember.userId, userId),
+          projectOrganizationGate(this.db, userId),
+        ),
       )
       .limit(1)
-    return row?.role ?? null
+    return row ?? null
   }
 
   async updateById(id: string, patch: UpdateProjectRecord): Promise<ProjectRow | null> {
@@ -132,6 +152,19 @@ export class ProjectRepository {
       .update(schema.project)
       .set({ ...patch, updatedAt: new Date() })
       .where(eq(schema.project.id, id))
+      .returning()
+    return row ?? null
+  }
+
+  async updateOwnerId(
+    projectId: string,
+    ownerId: string,
+    executor: DbExecutor = this.db,
+  ): Promise<ProjectRow | null> {
+    const [row] = await executor
+      .update(schema.project)
+      .set({ ownerId, updatedAt: new Date() })
+      .where(eq(schema.project.id, projectId))
       .returning()
     return row ?? null
   }

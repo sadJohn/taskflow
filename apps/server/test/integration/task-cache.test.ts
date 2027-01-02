@@ -32,6 +32,7 @@ import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
+import { createOrganizationServiceStub } from '../helpers/organization-stub.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   clearRedisPrefix,
@@ -63,6 +64,7 @@ const projectService = new ProjectService(
   new DatabaseTransactionService(db),
   idempotencyService,
   storageStub,
+  createOrganizationServiceStub(),
 )
 const outbox = {
   stage: async () => 'outbox-id',
@@ -305,6 +307,7 @@ describe('任务缓存写路径一致性集成', () => {
       new DatabaseTransactionService(db),
       idempotencyService,
       storageStub,
+      createOrganizationServiceStub(),
     )
     const disabledTaskService = new TaskService(
       new TaskRepository(db),

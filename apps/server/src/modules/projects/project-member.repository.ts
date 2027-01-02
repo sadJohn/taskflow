@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { type Database, schema } from '@repo/db'
+import { type Database, type DbExecutor, schema } from '@repo/db'
 import type { ProjectRole } from '@repo/shared'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
@@ -107,6 +107,49 @@ export class ProjectMemberRepository {
         .where(and(eq(schema.task.projectId, projectId), eq(schema.task.assigneeId, userId)))
       return true
     })
+  }
+
+  async findMemberRole(
+    projectId: string,
+    userId: string,
+    executor: DbExecutor = this.db,
+  ): Promise<ProjectRole | null> {
+    const [row] = await executor
+      .select({ role: schema.projectMember.role })
+      .from(schema.projectMember)
+      .where(
+        and(eq(schema.projectMember.projectId, projectId), eq(schema.projectMember.userId, userId)),
+      )
+      .limit(1)
+    return row?.role ?? null
+  }
+
+  async transferOwnership(
+    projectId: string,
+    fromUserId: string,
+    toUserId: string,
+    executor: DbExecutor,
+  ): Promise<void> {
+    // 先降级旧 owner 再提升新 owner，保证任一时刻只有一个 owner
+    await executor
+      .update(schema.projectMember)
+      .set({ role: 'member' })
+      .where(
+        and(
+          eq(schema.projectMember.projectId, projectId),
+          eq(schema.projectMember.userId, fromUserId),
+          eq(schema.projectMember.role, 'owner'),
+        ),
+      )
+    await executor
+      .update(schema.projectMember)
+      .set({ role: 'owner' })
+      .where(
+        and(
+          eq(schema.projectMember.projectId, projectId),
+          eq(schema.projectMember.userId, toUserId),
+        ),
+      )
   }
 
   /** 单条 SQL 查出与用户同项目的其他成员（去重、排除本人），用于在线状态 watcher 计算 */

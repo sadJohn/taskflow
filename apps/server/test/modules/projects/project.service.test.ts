@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common'
 import type { DbTransaction } from '@repo/db'
 import { type CreateProjectInput, ErrorCode, MessageKey, type ProjectListQuery } from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { BusinessException } from '../../../src/common/exceptions/business.exception.js'
 import type {
   ActivityRepository,
   ActivityWithActorRow,
@@ -11,6 +12,7 @@ import type { DashboardCacheService } from '../../../src/modules/cache/dashboard
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
 import type { IdempotencyService } from '../../../src/modules/idempotency/idempotency.service.js'
+import type { OrganizationService } from '../../../src/modules/organizations/organization.service.js'
 import type {
   CreateProjectRecord,
   ProjectRepository,
@@ -28,40 +30,51 @@ const {
   createWithOwnerMock,
   listVisibleToUserMock,
   findVisibleByIdMock,
-  findRoleMock,
+  findAccessibleRoleMock,
   updateByIdMock,
+  updateOwnerIdMock,
   deleteByIdMock,
   listByProjectMock,
   findUserByEmailMock,
   addMemberMock,
   removeMemberMock,
+  findMemberRoleMock,
+  transferOwnershipMock,
   listUserIdsByProjectMock,
   listActivitiesByProjectMock,
   invalidateUsersMock,
   dashboardInvalidateUsersMock,
+  assertMemberMock,
+  isMemberMock,
 } = vi.hoisted(() => ({
   createWithOwnerMock: vi.fn(),
   listVisibleToUserMock: vi.fn(),
   findVisibleByIdMock: vi.fn(),
-  findRoleMock: vi.fn(),
+  findAccessibleRoleMock: vi.fn(),
   updateByIdMock: vi.fn(),
+  updateOwnerIdMock: vi.fn(),
   deleteByIdMock: vi.fn(),
   listByProjectMock: vi.fn(),
   findUserByEmailMock: vi.fn(),
   addMemberMock: vi.fn(),
   removeMemberMock: vi.fn(),
+  findMemberRoleMock: vi.fn(),
+  transferOwnershipMock: vi.fn(),
   listUserIdsByProjectMock: vi.fn(),
   listActivitiesByProjectMock: vi.fn(),
   invalidateUsersMock: vi.fn(),
   dashboardInvalidateUsersMock: vi.fn(),
+  assertMemberMock: vi.fn(),
+  isMemberMock: vi.fn(),
 }))
 
 const repository = {
   createWithOwner: createWithOwnerMock,
   listVisibleToUser: listVisibleToUserMock,
   findVisibleById: findVisibleByIdMock,
-  findRole: findRoleMock,
+  findAccessibleRole: findAccessibleRoleMock,
   updateById: updateByIdMock,
+  updateOwnerId: updateOwnerIdMock,
   deleteById: deleteByIdMock,
 } as unknown as ProjectRepository
 const memberRepository = {
@@ -69,8 +82,14 @@ const memberRepository = {
   findUserByEmail: findUserByEmailMock,
   addMember: addMemberMock,
   removeMember: removeMemberMock,
+  findMemberRole: findMemberRoleMock,
+  transferOwnership: transferOwnershipMock,
   listUserIdsByProject: listUserIdsByProjectMock,
 } as unknown as ProjectMemberRepository
+const organizations = {
+  assertMember: assertMemberMock,
+  isMember: isMemberMock,
+} as unknown as OrganizationService
 const activityRepository = {
   listByProject: listActivitiesByProjectMock,
 } as unknown as ActivityRepository
@@ -93,15 +112,20 @@ const service = new ProjectService(
   transactions,
   idempotency,
   storageStub,
+  organizations,
 )
 
 beforeEach(() => {
   invalidateUsersMock.mockReset()
   dashboardInvalidateUsersMock.mockReset()
   listUserIdsByProjectMock.mockReset()
+  assertMemberMock.mockReset()
+  isMemberMock.mockReset()
   invalidateUsersMock.mockResolvedValue(undefined)
   dashboardInvalidateUsersMock.mockResolvedValue(undefined)
   listUserIdsByProjectMock.mockResolvedValue([])
+  assertMemberMock.mockResolvedValue('member')
+  isMemberMock.mockResolvedValue(true)
   vi.mocked(transactions.run).mockReset()
   vi.mocked(transactions.run).mockImplementation(async (fn) => fn(tx))
 })
@@ -143,6 +167,7 @@ describe('ProjectService.create', () => {
       name: '  项目  ',
       description: undefined,
       status: 'active',
+      orgId: null,
     }
 
     const dto = await service.create('u1', input)
@@ -152,6 +177,7 @@ describe('ProjectService.create', () => {
         ownerId: 'u1',
         name: '项目',
         description: null,
+        orgId: null,
         status: 'active',
       }),
       tx,
@@ -162,6 +188,7 @@ describe('ProjectService.create', () => {
       ownerId: 'u1',
       name: '项目',
       description: null,
+      orgId: null,
       status: 'active',
       role: 'owner',
       createdAt: '2026-12-19T10:00:00.000Z',
@@ -173,8 +200,51 @@ describe('ProjectService.create', () => {
     createWithOwnerMock.mockRejectedValue(new Error('project insert failed'))
 
     await expect(
-      service.create('u1', { name: '失败项目', description: undefined, status: 'active' }),
+      service.create('u1', {
+        name: '失败项目',
+        description: undefined,
+        status: 'active',
+        orgId: null,
+      }),
     ).rejects.toThrow('project insert failed')
+  })
+
+  it('组织项目创建必须先是组织成员；个人项目不触碰组织服务', async () => {
+    assertMemberMock.mockRejectedValue(
+      new BusinessException(ErrorCode.OrganizationNotFound, MessageKey.OrganizationNotFound),
+    )
+    const orgInput: CreateProjectInput = {
+      name: '组织项目',
+      description: null,
+      status: 'active',
+      orgId: 'o1',
+    }
+
+    await expect(service.create('u1', orgInput)).rejects.toMatchObject({
+      code: ErrorCode.OrganizationNotFound,
+      messageKey: MessageKey.OrganizationNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(assertMemberMock).toHaveBeenCalledWith('o1', 'u1', tx)
+    expect(createWithOwnerMock).not.toHaveBeenCalled()
+
+    assertMemberMock.mockResolvedValue('member')
+    createWithOwnerMock.mockImplementation(async (record: CreateProjectRecord) => ({
+      ...baseRow,
+      ...record,
+      role: undefined,
+    }))
+    const dto = await service.create('u1', orgInput)
+    expect(createWithOwnerMock).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: 'u1', orgId: 'o1' }),
+      tx,
+    )
+    expect(dto.orgId).toBe('o1')
+
+    assertMemberMock.mockClear()
+    const personalDto = await service.create('u1', { ...orgInput, orgId: null })
+    expect(assertMemberMock).not.toHaveBeenCalled()
+    expect(personalDto.orgId).toBeNull()
   })
 })
 
@@ -213,6 +283,7 @@ describe('ProjectService.list', () => {
           ownerId: 'u1',
           name: '项目二',
           description: null,
+          orgId: null,
           status: 'active',
           role: 'member',
           createdAt: '2026-12-19T10:00:00.000Z',
@@ -223,6 +294,7 @@ describe('ProjectService.list', () => {
           ownerId: 'u1',
           name: '项目一',
           description: null,
+          orgId: null,
           status: 'active',
           role: 'owner',
           createdAt: '2026-12-19T10:00:00.000Z',
@@ -233,6 +305,33 @@ describe('ProjectService.list', () => {
       page: 2,
       pageSize: 2,
     })
+  })
+
+  it('按组织筛选时先校验组织成员，个人筛选不触碰组织服务', async () => {
+    listVisibleToUserMock.mockResolvedValue({ items: [], total: 0 })
+    const baseQuery = {
+      page: 1,
+      pageSize: 20,
+      sortBy: 'createdAt' as const,
+      sortOrder: 'desc' as const,
+    }
+
+    await service.list('u1', { ...baseQuery, orgId: 'o1' })
+    expect(assertMemberMock).toHaveBeenCalledWith('o1', 'u1')
+
+    assertMemberMock.mockClear()
+    await service.list('u1', { ...baseQuery, orgId: 'personal' })
+    await service.list('u1', baseQuery)
+    expect(assertMemberMock).not.toHaveBeenCalled()
+
+    assertMemberMock.mockRejectedValue(
+      new BusinessException(ErrorCode.OrganizationNotFound, MessageKey.OrganizationNotFound),
+    )
+    listVisibleToUserMock.mockClear()
+    await expect(service.list('u1', { ...baseQuery, orgId: 'o1' })).rejects.toMatchObject({
+      code: ErrorCode.OrganizationNotFound,
+    })
+    expect(listVisibleToUserMock).not.toHaveBeenCalled()
   })
 })
 
@@ -249,6 +348,7 @@ describe('ProjectService.get', () => {
       ownerId: 'u1',
       name: '协作项目',
       description: null,
+      orgId: null,
       status: 'active',
       role: 'owner',
       createdAt: '2026-12-19T10:00:00.000Z',
@@ -411,12 +511,12 @@ describe('ProjectService.remove', () => {
 
 describe('ProjectService.listMembers', () => {
   beforeEach(() => {
-    findRoleMock.mockReset()
+    findAccessibleRoleMock.mockReset()
     listByProjectMock.mockReset()
   })
 
   it('成员查询项目成员并返回 joinedAt 为 ISO 的 DTO 数组', async () => {
-    findRoleMock.mockResolvedValue('member')
+    findAccessibleRoleMock.mockResolvedValue({ role: 'member', orgId: null })
     listByProjectMock.mockResolvedValue([
       {
         ...memberRow,
@@ -432,7 +532,7 @@ describe('ProjectService.listMembers', () => {
 
     const result = await service.listMembers('u1', 'p1')
 
-    expect(findRoleMock).toHaveBeenCalledWith('p1', 'u1', undefined)
+    expect(findAccessibleRoleMock).toHaveBeenCalledWith('p1', 'u1', undefined)
     expect(listByProjectMock).toHaveBeenCalledWith('p1')
     expect(result).toEqual([
       {
@@ -457,7 +557,7 @@ describe('ProjectService.listMembers', () => {
   })
 
   it('非成员查询成员列表抛出 404 且不查询成员', async () => {
-    findRoleMock.mockResolvedValue(null)
+    findAccessibleRoleMock.mockResolvedValue(null)
 
     await expect(service.listMembers('u3', 'p1')).rejects.toMatchObject({
       code: ErrorCode.NotFound,
@@ -577,6 +677,25 @@ describe('ProjectService.addMember', () => {
 
     expect(invalidateUsersMock).toHaveBeenCalledWith(['u2'])
   })
+
+  it('组织项目添加成员要求目标为组织成员', async () => {
+    findVisibleByIdMock.mockResolvedValue({ ...baseRow, orgId: 'o1' })
+    findUserByEmailMock.mockResolvedValue({
+      id: 'u2',
+      name: 'User 2',
+      email: 'u2@example.com',
+      image: null,
+    })
+    isMemberMock.mockResolvedValue(false)
+
+    await expect(service.addMember('u1', 'p1', { email: 'u2@example.com' })).rejects.toMatchObject({
+      code: ErrorCode.ProjectMemberMustBeOrgMember,
+      messageKey: MessageKey.ProjectMemberMustBeOrgMember,
+      status: HttpStatus.BAD_REQUEST,
+    })
+    expect(isMemberMock).toHaveBeenCalledWith('o1', 'u2')
+    expect(addMemberMock).not.toHaveBeenCalled()
+  })
 })
 
 describe('ProjectService.removeMember', () => {
@@ -693,12 +812,12 @@ describe('ProjectService.listMemberIds', () => {
 
 describe('ProjectService.listActivities', () => {
   beforeEach(() => {
-    findRoleMock.mockReset()
+    findAccessibleRoleMock.mockReset()
     listActivitiesByProjectMock.mockReset()
   })
 
   it('非成员查询项目活动抛出 404 且不查询活动', async () => {
-    findRoleMock.mockResolvedValue(null)
+    findAccessibleRoleMock.mockResolvedValue(null)
 
     await expect(service.listActivities('u2', 'p1', { pageSize: 20 })).rejects.toMatchObject({
       code: ErrorCode.NotFound,
@@ -709,7 +828,7 @@ describe('ProjectService.listActivities', () => {
   })
 
   it('成员查询项目活动返回分页活动 DTO', async () => {
-    findRoleMock.mockResolvedValue('member')
+    findAccessibleRoleMock.mockResolvedValue({ role: 'member', orgId: null })
     const activityRow: ActivityWithActorRow = {
       id: 'a1',
       projectId: 'p1',
@@ -725,7 +844,7 @@ describe('ProjectService.listActivities', () => {
 
     const result = await service.listActivities('u1', 'p1', query)
 
-    expect(findRoleMock).toHaveBeenCalledWith('p1', 'u1', undefined)
+    expect(findAccessibleRoleMock).toHaveBeenCalledWith('p1', 'u1', undefined)
     expect(listActivitiesByProjectMock).toHaveBeenCalledWith('p1', { cursor: null, limit: 20 })
     expect(result).toEqual({
       items: [
@@ -742,5 +861,63 @@ describe('ProjectService.listActivities', () => {
       ],
       nextCursor: null,
     })
+  })
+})
+
+describe('ProjectService.transferOwnership', () => {
+  beforeEach(() => {
+    findVisibleByIdMock.mockReset()
+    findMemberRoleMock.mockReset()
+    updateOwnerIdMock.mockReset()
+    transferOwnershipMock.mockReset()
+  })
+
+  it('非 owner 转让抛出 403 Forbidden 且不查询目标成员', async () => {
+    findVisibleByIdMock.mockResolvedValue({ ...baseRow, role: 'member' })
+
+    await expect(service.transferOwnership('u2', 'p1', { userId: 'u1' })).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    expect(findMemberRoleMock).not.toHaveBeenCalled()
+  })
+
+  it('目标非项目成员抛出 404 ProjectMemberNotFound 且不更新归属', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findMemberRoleMock.mockResolvedValue(null)
+
+    await expect(service.transferOwnership('u1', 'p1', { userId: 'u9' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectMemberNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(findMemberRoleMock).toHaveBeenCalledWith('p1', 'u9', tx)
+    expect(updateOwnerIdMock).not.toHaveBeenCalled()
+    expect(transferOwnershipMock).not.toHaveBeenCalled()
+  })
+
+  it('转让给当前 owner 本人幂等返回当前项目', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+
+    const dto = await service.transferOwnership('u1', 'p1', { userId: 'u1' })
+
+    expect(dto).toMatchObject({ id: 'p1', ownerId: 'u1', role: 'owner', orgId: null })
+    expect(findMemberRoleMock).not.toHaveBeenCalled()
+    expect(updateOwnerIdMock).not.toHaveBeenCalled()
+    expect(transferOwnershipMock).not.toHaveBeenCalled()
+  })
+
+  it('转让成功时事务内更新 owner 并交换成员角色，返回调用者 member 角色', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findMemberRoleMock.mockResolvedValue('member')
+    updateOwnerIdMock.mockResolvedValue({ ...baseRow, ownerId: 'u2' })
+
+    const dto = await service.transferOwnership('u1', 'p1', { userId: 'u2' })
+
+    expect(findMemberRoleMock).toHaveBeenCalledWith('p1', 'u2', tx)
+    expect(updateOwnerIdMock).toHaveBeenCalledWith('p1', 'u2', tx)
+    expect(transferOwnershipMock).toHaveBeenCalledWith('p1', 'u1', 'u2', tx)
+    expect(dto).toMatchObject({ id: 'p1', ownerId: 'u2', role: 'member', orgId: null })
   })
 })

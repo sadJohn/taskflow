@@ -9,6 +9,9 @@ export const PROJECT_ROLES = ['owner', 'member'] as const
 export const projectRoleSchema = z.enum(PROJECT_ROLES)
 export type ProjectRole = z.infer<typeof projectRoleSchema>
 
+/** 项目列表按组织筛选时，传该值只返回不属于任何组织的个人项目 */
+export const PERSONAL_ORGANIZATION_FILTER = 'personal'
+
 export const PROJECT_NAME_MAX_LENGTH = 100
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 2000
 
@@ -18,6 +21,7 @@ export const projectSchema = z.object({
   description: z.string().nullable(),
   status: projectStatusSchema,
   ownerId: z.string(),
+  orgId: z.string().nullable(),
   role: projectRoleSchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -32,6 +36,7 @@ const projectInputShape = {
 
 export const createProjectSchema = z.object(projectInputShape).extend({
   status: projectStatusSchema.default('active'),
+  orgId: z.string().min(1).nullable().default(null),
 })
 
 export const updateProjectSchema = z
@@ -41,6 +46,8 @@ export const updateProjectSchema = z
 
 export const projectListQuerySchema = paginationQuerySchema.extend({
   status: projectStatusSchema.optional(),
+  // 仅接受哨兵值 'personal'（个人项目筛选）或合法的组织 UUID，其余值在参数层即拒绝
+  orgId: z.union([z.literal(PERSONAL_ORGANIZATION_FILTER), z.uuid()]).optional(),
   sortBy: z.enum(['createdAt', 'updatedAt']).default('createdAt'),
   sortOrder: sortOrderSchema.default('desc'),
 })

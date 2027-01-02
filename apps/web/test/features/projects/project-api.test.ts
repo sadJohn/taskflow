@@ -34,6 +34,7 @@ const project: ProjectDto = {
   description: null,
   status: 'active',
   ownerId: 'u1',
+  orgId: null,
   role: 'owner',
   createdAt: '2026-12-19T10:00:00.000Z',
   updatedAt: '2026-12-19T10:00:00.000Z',

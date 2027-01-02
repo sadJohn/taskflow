@@ -30,6 +30,7 @@ import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
 import { TaskAttachmentService } from '../../src/modules/tasks/task-attachment.service.js'
+import { createOrganizationServiceStub } from '../helpers/organization-stub.js'
 import {
   createDashboardCacheStub,
   dropScopedTestDatabase,
@@ -91,6 +92,7 @@ const projectService = new ProjectService(
   transactions,
   idempotencyService,
   storage,
+  createOrganizationServiceStub(),
 )
 const taskRepository = new TaskRepository(db)
 const attachmentRepository = new TaskAttachmentRepository(db)

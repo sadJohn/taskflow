@@ -9,11 +9,13 @@ import {
   ErrorCode,
   MessageKey,
   type Paginated,
+  PERSONAL_ORGANIZATION_FILTER,
   type ProjectDto,
   type ProjectListQuery,
   type ProjectMemberDto,
   type ProjectRole,
   paginate,
+  type TransferOwnershipInput,
   type UpdateProjectInput,
 } from '@repo/shared'
 import { BusinessException } from '../../common/exceptions/business.exception.js'
@@ -22,6 +24,7 @@ import { listActivityPage } from '../activities/activity-pagination.js'
 import { CacheHelperService } from '../cache/cache-helper.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
+import { OrganizationService } from '../organizations/organization.service.js'
 import { StorageService } from '../storage/storage.service.js'
 import type { ProjectWithRoleRow, UpdateProjectRecord } from './project.repository.js'
 import { ProjectRepository } from './project.repository.js'
@@ -35,6 +38,7 @@ function toProjectDto(row: ProjectWithRoleRow): ProjectDto {
     description: row.description,
     status: row.status,
     ownerId: row.ownerId,
+    orgId: row.orgId,
     role: row.role,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -74,6 +78,7 @@ export class ProjectService {
     private readonly transactions: DatabaseTransactionService,
     private readonly idempotency: IdempotencyService,
     private readonly storage: StorageService,
+    private readonly organizations: OrganizationService,
   ) {}
 
   async create(
@@ -82,11 +87,15 @@ export class ProjectService {
     idempotencyKey?: string,
   ): Promise<ProjectDto> {
     const createInTx = async (tx: DbExecutor): Promise<ProjectDto> => {
+      if (input.orgId !== null) {
+        await this.organizations.assertMember(input.orgId, userId, tx)
+      }
       const row = await this.repository.createWithOwner(
         {
           ownerId: userId,
           name: input.name.trim(),
           description: input.description ?? null,
+          orgId: input.orgId,
           status: input.status,
         },
         tx,
@@ -114,6 +123,9 @@ export class ProjectService {
   }
 
   async list(userId: string, query: ProjectListQuery): Promise<Paginated<ProjectDto>> {
+    if (query.orgId !== undefined && query.orgId !== PERSONAL_ORGANIZATION_FILTER) {
+      await this.organizations.assertMember(query.orgId, userId)
+    }
     const { items, total } = await this.repository.listVisibleToUser(userId, query)
     return paginate(items.map(toProjectDto), total, query)
   }
@@ -143,15 +155,15 @@ export class ProjectService {
     userId: string,
     executor?: DbExecutor,
   ): Promise<ProjectRole> {
-    const role = await this.repository.findRole(projectId, userId, executor)
-    if (!role) {
+    const access = await this.repository.findAccessibleRole(projectId, userId, executor)
+    if (!access) {
       throw this.projectNotFound()
     }
-    return role
+    return access.role
   }
 
   async isMember(projectId: string, userId: string, executor?: DbExecutor): Promise<boolean> {
-    return (await this.repository.findRole(projectId, userId, executor)) !== null
+    return (await this.repository.findAccessibleRole(projectId, userId, executor)) !== null
   }
 
   async listMemberIds(projectId: string): Promise<string[]> {
@@ -203,10 +215,16 @@ export class ProjectService {
     projectId: string,
     input: AddProjectMemberInput,
   ): Promise<ProjectMemberDto> {
-    await this.requireOwner(projectId, userId)
+    const project = await this.requireOwner(projectId, userId)
     const target = await this.memberRepository.findUserByEmail(input.email)
     if (!target) {
       throw this.projectUserNotFound()
+    }
+    if (project.orgId !== null && !(await this.organizations.isMember(project.orgId, target.id))) {
+      throw new BusinessException(
+        ErrorCode.ProjectMemberMustBeOrgMember,
+        MessageKey.ProjectMemberMustBeOrgMember,
+      )
     }
     const inserted = await this.memberRepository.addMember(projectId, target.id)
     if (!inserted) {
@@ -244,5 +262,29 @@ export class ProjectService {
   ): Promise<CursorPaginated<ActivityDto>> {
     await this.assertMember(projectId, userId)
     return listActivityPage(this.activityRepository, { projectId }, query)
+  }
+
+  async transferOwnership(
+    userId: string,
+    projectId: string,
+    input: TransferOwnershipInput,
+  ): Promise<ProjectDto> {
+    const project = await this.requireOwner(projectId, userId)
+    if (input.userId === project.ownerId) {
+      return toProjectDto(project)
+    }
+    const updated = await this.transactions.run(async (tx) => {
+      const targetRole = await this.memberRepository.findMemberRole(projectId, input.userId, tx)
+      if (targetRole === null) {
+        throw this.projectMemberNotFound()
+      }
+      const row = await this.repository.updateOwnerId(projectId, input.userId, tx)
+      if (!row) {
+        throw this.projectNotFound()
+      }
+      await this.memberRepository.transferOwnership(projectId, project.ownerId, input.userId, tx)
+      return row
+    })
+    return toProjectDto({ ...updated, role: 'member' })
   }
 }

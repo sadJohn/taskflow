@@ -1,5 +1,6 @@
 import { type Database, schema } from '@repo/db'
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
+import { projectOrganizationGate } from '../projects/project-visibility.js'
 
 /**
  * 任务对用户可见的统一 SQL 条件：个人任务仅创建者可见，项目任务对项目成员可见。
@@ -13,7 +14,8 @@ export function visibleTaskCondition(db: Database, userId: string) {
       db
         .select({ projectId: schema.projectMember.projectId })
         .from(schema.projectMember)
-        .where(eq(schema.projectMember.userId, userId)),
+        .innerJoin(schema.project, eq(schema.project.id, schema.projectMember.projectId))
+        .where(and(eq(schema.projectMember.userId, userId), projectOrganizationGate(db, userId))),
     ),
   )
 }

@@ -14,6 +14,8 @@ import {
   type ProjectListQuery,
   type ProjectMemberDto,
   projectListQuerySchema,
+  type TransferOwnershipInput,
+  transferOwnershipSchema,
   type UpdateProjectInput,
   updateProjectSchema,
 } from '@repo/shared'
@@ -97,6 +99,15 @@ export class ProjectController {
     @ZodBody(addProjectMemberSchema) body: AddProjectMemberInput,
   ): Promise<ProjectMemberDto> {
     return this.projectService.addMember(user.id, id, body)
+  }
+
+  @Post(':id/transfer-ownership')
+  async transferOwnership(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+    @ZodBody(transferOwnershipSchema) body: TransferOwnershipInput,
+  ): Promise<ProjectDto> {
+    return this.projectService.transferOwnership(user.id, id, body)
   }
 
   @Delete(':id/members/:userId')

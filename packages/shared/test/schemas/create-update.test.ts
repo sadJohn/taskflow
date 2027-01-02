@@ -39,6 +39,7 @@ describe('项目创建与更新 schema', () => {
     expect(createProjectSchema.parse({ name: 'TaskFlow' })).toEqual({
       name: 'TaskFlow',
       status: 'active',
+      orgId: null,
     })
   })
 

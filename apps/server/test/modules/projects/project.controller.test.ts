@@ -10,7 +10,7 @@ import type { ProjectService } from '../../../src/modules/projects/project.servi
 const user: SessionUser = { id: 'u1', email: 'u1@example.com', isAdmin: false }
 
 function setup() {
-  const service = { create: vi.fn() }
+  const service = { create: vi.fn(), transferOwnership: vi.fn() }
   const controller = new ProjectController(service as unknown as ProjectService)
   return { controller, service }
 }
@@ -18,7 +18,7 @@ function setup() {
 describe('ProjectController.create', () => {
   it('把当前用户、Idempotency-Key 与请求体传给服务', async () => {
     const { controller, service } = setup()
-    const body = { name: '项目', status: 'active' as const }
+    const body = { name: '项目', status: 'active' as const, orgId: null }
     const result = { id: 'p1' }
     service.create.mockResolvedValue(result)
 
@@ -28,7 +28,7 @@ describe('ProjectController.create', () => {
 
   it('未提供 Idempotency-Key 时透传 undefined', async () => {
     const { controller, service } = setup()
-    const body = { name: '项目', status: 'active' as const }
+    const body = { name: '项目', status: 'active' as const, orgId: null }
     service.create.mockResolvedValue({ id: 'p1' })
 
     await controller.create(user, undefined, body)
@@ -49,5 +49,16 @@ describe('ProjectController.addMember 限流元数据', () => {
       limit: 10,
       windowMs: 60_000,
     })
+  })
+})
+
+describe('ProjectController.transferOwnership', () => {
+  it('把当前用户、项目 id 与请求体传给服务', async () => {
+    const { controller, service } = setup()
+    const result = { id: 'p1' }
+    service.transferOwnership.mockResolvedValue(result)
+
+    await expect(controller.transferOwnership(user, 'p1', { userId: 'u2' })).resolves.toBe(result)
+    expect(service.transferOwnership).toHaveBeenCalledWith('u1', 'p1', { userId: 'u2' })
   })
 })

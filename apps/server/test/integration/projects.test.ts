@@ -31,6 +31,7 @@ import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
+import { createOrganizationServiceStub } from '../helpers/organization-stub.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   createDashboardCacheStub,
@@ -60,6 +61,7 @@ const service = new ProjectService(
   new DatabaseTransactionService(db),
   idempotencyService,
   storageStub,
+  createOrganizationServiceStub(),
 )
 const outbox = {
   stage: async () => 'outbox-id',
@@ -640,7 +642,7 @@ describe('ProjectService 并发成员写入集成', () => {
 
 describe('ProjectService 创建幂等集成', () => {
   it('同 key 同请求返回同一项目且只落库一条项目', async () => {
-    const input = { name: '幂等项目', status: 'active' as const }
+    const input = { name: '幂等项目', status: 'active' as const, orgId: null }
     const first = await service.create('u1', input, 'project-create-key-1')
     const second = await service.create('u1', input, 'project-create-key-1')
 
@@ -650,10 +652,18 @@ describe('ProjectService 创建幂等集成', () => {
   })
 
   it('同 key 不同名称创建返回 409 且不新增项目', async () => {
-    await service.create('u1', { name: '原名称', status: 'active' }, 'project-create-key-2')
+    await service.create(
+      'u1',
+      { name: '原名称', status: 'active', orgId: null },
+      'project-create-key-2',
+    )
 
     await expect(
-      service.create('u1', { name: '新名称', status: 'active' }, 'project-create-key-2'),
+      service.create(
+        'u1',
+        { name: '新名称', status: 'active', orgId: null },
+        'project-create-key-2',
+      ),
     ).rejects.toMatchObject({
       code: ErrorCode.IdempotencyKeyConflict,
       status: HttpStatus.CONFLICT,

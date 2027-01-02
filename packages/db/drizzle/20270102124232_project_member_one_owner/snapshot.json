@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f89b0c6a-827c-4425-93ae-793fe4a6cb10",
+  "prevIds": [
+    "8ec42403-073d-4ca0-a54d-4e45358d205e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "project_member",
+        "project_member_one_owner_uidx"
+      ],
+      "writes": [
+        "s|idx|public.project_member_one_owner_uidx",
+        "n|idx|public.project_member_one_owner_uidx",
+        "e|idx|public.project_member_one_owner_uidx",
+        "n|rel|public.project_member_one_owner_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.project_member",
+        "n|sch|public",
+        "n|col|public.project_member.project_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_member",
+        "name": "project_member_one_owner_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "role = 'owner'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

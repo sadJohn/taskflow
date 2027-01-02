@@ -1,6 +1,6 @@
 import { PROJECT_ROLES, PROJECT_STATUSES } from '@repo/shared'
 import { sql } from 'drizzle-orm'
-import { check, index, pgEnum, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
+import { check, index, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { user } from './auth.js'
 import { organization } from './organization.js'
 
@@ -48,5 +48,7 @@ export const projectMember = pgTable(
     // 复合主键天然阻止同一用户重复加入同一项目（含并发场景）
     primaryKey({ columns: [table.projectId, table.userId] }),
     index('project_member_user_id_idx').on(table.userId),
+    // 每个项目只允许一个 owner，由部分唯一索引在数据库层兜底（含并发转让）
+    uniqueIndex('project_member_one_owner_uidx').on(table.projectId).where(sql`role = 'owner'`),
   ],
 )

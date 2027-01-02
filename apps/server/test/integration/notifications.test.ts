@@ -39,6 +39,7 @@ import { SseEvents } from '../../src/modules/sse/sse-events.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
+import { createOrganizationServiceStub } from '../helpers/organization-stub.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   clearRedisPrefix,
@@ -98,6 +99,7 @@ const projectService = new ProjectService(
   new DatabaseTransactionService(db),
   idempotencyService,
   storageStub,
+  createOrganizationServiceStub(),
 )
 const taskService = new TaskService(
   new TaskRepository(db),

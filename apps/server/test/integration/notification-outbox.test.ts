@@ -24,6 +24,7 @@ import type { RedisService } from '../../src/modules/redis/redis.service.js'
 import { TaskRepository } from '../../src/modules/tasks/task.repository.js'
 import { TaskService } from '../../src/modules/tasks/task.service.js'
 import { TaskAttachmentRepository } from '../../src/modules/tasks/task-attachment.repository.js'
+import { createOrganizationServiceStub } from '../helpers/organization-stub.js'
 import { storageStub } from '../helpers/storage-stub.js'
 import {
   createDashboardCacheStub,
@@ -61,6 +62,7 @@ const projectService = new ProjectService(
   transactions,
   idempotencyService,
   storageStub,
+  createOrganizationServiceStub(),
 )
 const outboxRepository = new NotificationOutboxRepository(db)
 const outboxService = new NotificationOutboxService(outboxRepository, fakeEnqueuer)
