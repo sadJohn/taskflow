@@ -8,6 +8,7 @@ import { Pagination } from '@/components/pagination'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useOrganizations } from '@/features/organizations/organization-hooks'
 import { ProjectCard } from '@/features/projects/components/project-card'
 import { ProjectFilters } from '@/features/projects/components/project-filters'
 import { ProjectFormDialog } from '@/features/projects/components/project-form-dialog'
@@ -33,6 +34,10 @@ function ProjectsPage() {
   const navigate = useNavigate()
   const [createOpen, setCreateOpen] = useState(false)
   const { data, isPending, isError, error, isFetching, refetch } = useProjectList(query)
+  const { data: organizations = [] } = useOrganizations()
+  const organizationNames = new Map(
+    organizations.map((organization) => [organization.id, organization.name]),
+  )
 
   const updateSearch = (patch: Partial<ProjectListQuery>) => {
     void navigate({
@@ -42,11 +47,12 @@ function ProjectsPage() {
     })
   }
 
-  const hasFilters = Boolean(query.status)
+  const hasFilters = Boolean(query.status || query.orgId)
   const resetFilters = () => {
     updateSearch({
       ...DEFAULT_PROJECT_LIST_QUERY,
       status: undefined,
+      orgId: undefined,
     })
   }
 
@@ -65,7 +71,12 @@ function ProjectsPage() {
         </Button>
       </div>
 
-      <ProjectFilters query={query} onChange={updateSearch} isFetching={isFetching} />
+      <ProjectFilters
+        query={query}
+        onChange={updateSearch}
+        organizations={organizations}
+        isFetching={isFetching}
+      />
 
       {isPending ? (
         <div className="space-y-3">
@@ -113,7 +124,13 @@ function ProjectsPage() {
           <div className={cn('space-y-3', isFetching && 'opacity-60 transition-opacity')}>
             <AnimatePresence mode="popLayout">
               {items.map((project) => (
-                <ProjectCard key={project.id} project={project} />
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  organizationName={
+                    project.orgId ? organizationNames.get(project.orgId) : undefined
+                  }
+                />
               ))}
             </AnimatePresence>
           </div>

@@ -199,6 +199,9 @@
         "notSet": "当前账号尚未设置密码"
       }
     },
+    "danger": {
+      "deleteAccountOwnershipHint": "如果你是组织所有者或组织项目的所有者，需先转让所有权或解散组织后再注销账号。"
+    },
     "delete": {
       "title": "注销账号",
       "description": "注销后账号将被永久删除，你创建的项目、任务、评论等数据也会一并删除，且无法恢复。",
@@ -524,13 +527,18 @@
       "owner": "所有者",
       "member": "成员"
     },
+    "space": {
+      "all": "全部空间",
+      "personal": "个人空间"
+    },
     "filters": {
       "status": "状态",
       "allStatuses": "全部状态",
       "sortBy": "排序字段",
       "sortOrder": "排序方向",
       "pageSize": "每页条数",
-      "reset": "重置"
+      "reset": "重置",
+      "space": "空间"
     },
     "sort": {
       "createdAt": "创建时间",
@@ -550,7 +558,9 @@
       "descriptionPlaceholder": "输入项目描述（可选）",
       "submitCreate": "创建",
       "submitEdit": "保存",
-      "dialogHint": "填写项目信息后保存"
+      "dialogHint": "填写项目信息后保存",
+      "space": "所属空间",
+      "spacePersonal": "个人项目"
     },
     "validation": {
       "nameRequired": "请输入项目名称",
@@ -563,7 +573,8 @@
       "updated": "项目已更新",
       "deleted": "项目已删除",
       "memberAdded": "成员已添加",
-      "memberRemoved": "成员已移除"
+      "memberRemoved": "成员已移除",
+      "ownerTransferred": "已转让项目所有权"
     },
     "delete": {
       "title": "删除项目",
@@ -574,7 +585,8 @@
       "back": "返回项目列表",
       "notFound": "项目不存在或无权访问",
       "edit": "编辑",
-      "delete": "删除"
+      "delete": "删除",
+      "organization": "所属团体"
     },
     "members": {
       "title": "成员",
@@ -584,7 +596,10 @@
       "remove": "移除",
       "removeTitle": "移除成员",
       "removeDescription": "确定要将“{{name}}”（{{email}}）移出项目吗？",
-      "ownerHint": "仅项目所有者可以管理成员"
+      "ownerHint": "仅项目所有者可以管理成员",
+      "transferOwnership": "转让所有权",
+      "transferConfirmTitle": "转让所有权",
+      "transferConfirmDescription": "确定要将项目所有权转让给“{{name}}”吗？转让后你将变为项目成员。"
     },
     "tasks": {
       "title": "项目任务",

@@ -1,4 +1,10 @@
-import { PROJECT_STATUSES, type ProjectListQuery, type ProjectStatus } from '@repo/shared'
+import {
+  type OrganizationDto,
+  PERSONAL_ORGANIZATION_FILTER,
+  PROJECT_STATUSES,
+  type ProjectListQuery,
+  type ProjectStatus,
+} from '@repo/shared'
 import { RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -20,6 +26,7 @@ type ProjectSortOrder = ProjectListQuery['sortOrder']
 const SORT_BY_OPTIONS: ProjectSortBy[] = ['createdAt', 'updatedAt']
 const SORT_ORDER_OPTIONS: ProjectSortOrder[] = ['desc', 'asc']
 const PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const
+const ALL_SPACES_VALUE = 'all'
 
 const STATUS_LABEL_KEYS: Record<ProjectStatus, TranslationKey> = {
   active: 'projects.status.active',
@@ -39,15 +46,28 @@ const SORT_ORDER_LABEL_KEYS: Record<ProjectSortOrder, TranslationKey> = {
 interface ProjectFiltersProps {
   query: ProjectListQuery
   onChange: (patch: Partial<ProjectListQuery>) => void
+  organizations: OrganizationDto[]
   isFetching?: boolean
 }
 
-export function ProjectFilters({ query, onChange, isFetching = false }: ProjectFiltersProps) {
+export function ProjectFilters({
+  query,
+  onChange,
+  organizations,
+  isFetching = false,
+}: ProjectFiltersProps) {
   const { t } = useTranslation()
 
   const handleStatusChange = (value: string) => {
     const status = PROJECT_STATUSES.find((item) => item === value)
     onChange({ status, page: 1 })
+  }
+
+  const handleSpaceChange = (value: string) => {
+    onChange({
+      orgId: value === ALL_SPACES_VALUE ? undefined : value,
+      page: 1,
+    })
   }
 
   const handleSortByChange = (value: string) => {
@@ -69,6 +89,7 @@ export function ProjectFilters({ query, onChange, isFetching = false }: ProjectF
     onChange({
       ...DEFAULT_PROJECT_LIST_QUERY,
       status: undefined,
+      orgId: undefined,
     })
   }
 
@@ -88,6 +109,26 @@ export function ProjectFilters({ query, onChange, isFetching = false }: ProjectF
             {PROJECT_STATUSES.map((status) => (
               <SelectItem key={status} value={status}>
                 {t(STATUS_LABEL_KEYS[status])}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid gap-1.5 sm:w-44">
+        <Label htmlFor="project-space-filter">{t('projects.filters.space')}</Label>
+        <Select value={query.orgId ?? ALL_SPACES_VALUE} onValueChange={handleSpaceChange}>
+          <SelectTrigger id="project-space-filter" aria-label={t('projects.filters.space')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_SPACES_VALUE}>{t('projects.space.all')}</SelectItem>
+            <SelectItem value={PERSONAL_ORGANIZATION_FILTER}>
+              {t('projects.space.personal')}
+            </SelectItem>
+            {organizations.map((organization) => (
+              <SelectItem key={organization.id} value={organization.id}>
+                {organization.name}
               </SelectItem>
             ))}
           </SelectContent>

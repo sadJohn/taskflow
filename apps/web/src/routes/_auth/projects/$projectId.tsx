@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, Building2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ProjectActivitySection } from '@/features/activities/components/project-activity-section'
+import { useOrganizations } from '@/features/organizations/organization-hooks'
 import { usePresenceSync } from '@/features/presence/presence-query'
 import { ProjectDeleteDialog } from '@/features/projects/components/project-delete-dialog'
 import { ProjectFormDialog } from '@/features/projects/components/project-form-dialog'
@@ -32,6 +33,7 @@ function ProjectDetailPage() {
   const [taskPage, setTaskPage] = useState(1)
 
   const projectQuery = useProject(projectId)
+  const { data: organizations = [] } = useOrganizations()
   const taskQuery = useTaskList({ ...DEFAULT_TASK_LIST_QUERY, projectId, page: taskPage })
   const membersQuery = useProjectMembers(projectId)
   const members = membersQuery.data ?? []
@@ -91,6 +93,9 @@ function ProjectDetailPage() {
 
   const project = projectQuery.data
   if (!project) return null
+  const organization = project.orgId
+    ? organizations.find((item) => item.id === project.orgId)
+    : undefined
 
   return (
     <div className="space-y-4">
@@ -112,6 +117,19 @@ function ProjectDetailPage() {
             <Badge variant={project.role === 'owner' ? 'default' : 'secondary'}>
               {t(`projects.role.${project.role}`)}
             </Badge>
+            {project.orgId ? (
+              <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                <Building2 className="size-3.5" />
+                {t('projects.detail.organization')}:
+                <Link
+                  to="/organizations/$orgId"
+                  params={{ orgId: project.orgId }}
+                  className="text-foreground underline-offset-4 hover:underline"
+                >
+                  {organization?.name ?? project.orgId}
+                </Link>
+              </span>
+            ) : null}
           </div>
         </div>
         {project.role === 'owner' ? (

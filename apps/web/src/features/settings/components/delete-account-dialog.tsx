@@ -54,6 +54,9 @@ export function DeleteAccountDialog({ email, open, onOpenChange }: DeleteAccount
           <DialogTitle>{t('settings.delete.confirmTitle')}</DialogTitle>
           <DialogDescription>{t('settings.delete.confirmHint')}</DialogDescription>
         </DialogHeader>
+        <p className="mt-3 text-sm text-muted-foreground">
+          {t('settings.danger.deleteAccountOwnershipHint')}
+        </p>
         <div className="mt-4 grid gap-2">
           <Label htmlFor="delete-account-email">{t('settings.delete.emailLabel')}</Label>
           <Input

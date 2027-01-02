@@ -199,6 +199,9 @@
         "notSet": "This account has no password set"
       }
     },
+    "danger": {
+      "deleteAccountOwnershipHint": "If you own an organization or an organization project, transfer ownership or dissolve the organization before deleting your account."
+    },
     "delete": {
       "title": "Delete account",
       "description": "Deleting your account is permanent. Projects, tasks, comments, and other data you created will also be deleted and cannot be recovered.",
@@ -524,13 +527,18 @@
       "owner": "Owner",
       "member": "Member"
     },
+    "space": {
+      "all": "All spaces",
+      "personal": "Personal space"
+    },
     "filters": {
       "status": "Status",
       "allStatuses": "All statuses",
       "sortBy": "Sort by",
       "sortOrder": "Sort order",
       "pageSize": "Items per page",
-      "reset": "Reset"
+      "reset": "Reset",
+      "space": "Space"
     },
     "sort": {
       "createdAt": "Created at",
@@ -550,7 +558,9 @@
       "descriptionPlaceholder": "Enter project description (optional)",
       "submitCreate": "Create",
       "submitEdit": "Save",
-      "dialogHint": "Fill in the project details and save"
+      "dialogHint": "Fill in the project details and save",
+      "space": "Space",
+      "spacePersonal": "Personal project"
     },
     "validation": {
       "nameRequired": "Please enter a project name",
@@ -563,7 +573,8 @@
       "updated": "Project updated",
       "deleted": "Project deleted",
       "memberAdded": "Member added",
-      "memberRemoved": "Member removed"
+      "memberRemoved": "Member removed",
+      "ownerTransferred": "Project ownership transferred"
     },
     "delete": {
       "title": "Delete project",
@@ -574,7 +585,8 @@
       "back": "Back to projects",
       "notFound": "Project not found or unavailable",
       "edit": "Edit",
-      "delete": "Delete"
+      "delete": "Delete",
+      "organization": "Organization"
     },
     "members": {
       "title": "Members",
@@ -584,7 +596,10 @@
       "remove": "Remove",
       "removeTitle": "Remove member",
       "removeDescription": "Remove \"{{name}}\" ({{email}}) from this project?",
-      "ownerHint": "Only the project owner can manage members"
+      "ownerHint": "Only the project owner can manage members",
+      "transferOwnership": "Transfer ownership",
+      "transferConfirmTitle": "Transfer ownership",
+      "transferConfirmDescription": "Transfer project ownership to “{{name}}”? You will become a regular project member afterwards."
     },
     "tasks": {
       "title": "Project tasks",

@@ -5,6 +5,7 @@ import type {
   ProjectDto,
   ProjectListQuery,
   ProjectMemberDto,
+  TransferOwnershipInput,
   UpdateProjectInput,
 } from '@repo/shared'
 import { request } from '@/lib/api-client'
@@ -14,6 +15,7 @@ export function toProjectListSearchParams(query: ProjectListQuery): URLSearchPar
   params.set('page', String(query.page))
   params.set('pageSize', String(query.pageSize))
   if (query.status) params.set('status', query.status)
+  if (query.orgId) params.set('orgId', query.orgId)
   params.set('sortBy', query.sortBy)
   params.set('sortOrder', query.sortOrder)
   return params
@@ -70,4 +72,14 @@ export async function removeProjectMember(projectId: string, userId: string): Pr
     `projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
     { method: 'DELETE' },
   )
+}
+
+export function transferProjectOwnership(
+  projectId: string,
+  input: TransferOwnershipInput,
+): Promise<ProjectDto> {
+  return request<ProjectDto>(`projects/${encodeURIComponent(projectId)}/transfer-ownership`, {
+    method: 'POST',
+    json: input,
+  })
 }

@@ -2,6 +2,7 @@ import type {
   AddProjectMemberInput,
   CreateProjectPayload,
   ProjectListQuery,
+  TransferOwnershipInput,
   UpdateProjectInput,
 } from '@repo/shared'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -15,6 +16,7 @@ import {
   listProjects,
   removeProject,
   removeProjectMember,
+  transferProjectOwnership,
   updateProject,
 } from './project-api'
 
@@ -121,6 +123,19 @@ export function useRemoveProjectMember(projectId: string) {
         // 移除成员会将其在项目内负责的任务负责人置空，任务列表需重新拉取
         queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      ]),
+  })
+}
+
+export function useTransferProjectOwnership(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: TransferOwnershipInput) => transferProjectOwnership(projectId, input),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) }),
+        queryClient.invalidateQueries({ queryKey: projectKeys.detail(projectId) }),
+        queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),
       ]),
   })
 }

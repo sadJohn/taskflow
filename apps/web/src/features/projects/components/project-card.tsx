@@ -1,6 +1,6 @@
 import type { ProjectDto } from '@repo/shared'
 import { Link } from '@tanstack/react-router'
-import { CalendarClock } from 'lucide-react'
+import { Building2, CalendarClock } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
@@ -9,7 +9,12 @@ import { formatDateTime } from '@/features/tasks/task-format'
 import { useLanguage } from '@/hooks/use-language'
 import { listItemVariants } from '@/lib/motion'
 
-export function ProjectCard({ project }: { project: ProjectDto }) {
+interface ProjectCardProps {
+  project: ProjectDto
+  organizationName?: string
+}
+
+export function ProjectCard({ project, organizationName }: ProjectCardProps) {
   const { t } = useTranslation()
   const { language } = useLanguage()
 
@@ -31,6 +36,12 @@ export function ProjectCard({ project }: { project: ProjectDto }) {
             {project.name}
           </Link>
           <div className="flex shrink-0 items-center gap-2">
+            {project.orgId && organizationName ? (
+              <Badge variant="outline" className="max-w-40" title={organizationName}>
+                <Building2 className="size-3" />
+                <span className="truncate">{organizationName}</span>
+              </Badge>
+            ) : null}
             <Badge variant={project.status === 'active' ? 'secondary' : 'outline'}>
               {t(`projects.status.${project.status}`)}
             </Badge>

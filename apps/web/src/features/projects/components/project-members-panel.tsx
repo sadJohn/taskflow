@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { ProjectDto, ProjectMemberDto } from '@repo/shared'
-import { Loader2, Trash2 } from 'lucide-react'
+import { Crown, Loader2, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -17,7 +18,11 @@ import type { TranslationKey } from '@/i18n'
 import { ApiError } from '@/lib/api-error'
 import { listItemVariants } from '@/lib/motion'
 import { toastError, toastSuccess } from '@/lib/utils'
-import { useAddProjectMember, useProjectMembers } from '../project-hooks'
+import {
+  useAddProjectMember,
+  useProjectMembers,
+  useTransferProjectOwnership,
+} from '../project-hooks'
 import {
   type ProjectMemberFormValues,
   projectMemberFormSchema,
@@ -29,9 +34,10 @@ interface MemberRowProps {
   member: ProjectMemberDto
   isOwner: boolean
   onRemove: (member: ProjectMemberDto) => void
+  onTransfer: (member: ProjectMemberDto) => void
 }
 
-function MemberRow({ member, isOwner, onRemove }: MemberRowProps) {
+function MemberRow({ member, isOwner, onRemove, onTransfer }: MemberRowProps) {
   const { t } = useTranslation()
   const online = useIsUserOnline(member.userId)
 
@@ -56,14 +62,25 @@ function MemberRow({ member, isOwner, onRemove }: MemberRowProps) {
           {t(`projects.role.${member.role}`)}
         </Badge>
         {isOwner && member.role !== 'owner' ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('projects.members.remove')}
-            onClick={() => onRemove(member)}
-          >
-            <Trash2 className="size-4" />
-          </Button>
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('projects.members.transferOwnership')}
+              title={t('projects.members.transferOwnership')}
+              onClick={() => onTransfer(member)}
+            >
+              <Crown className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('projects.members.remove')}
+              onClick={() => onRemove(member)}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </>
         ) : null}
       </div>
     </motion.li>
@@ -75,7 +92,9 @@ export function ProjectMembersPanel({ project }: { project: ProjectDto }) {
   const isOwner = project.role === 'owner'
   const membersQuery = useProjectMembers(project.id)
   const addMutation = useAddProjectMember(project.id)
+  const transferMutation = useTransferProjectOwnership(project.id)
   const [removingMember, setRemovingMember] = useState<ProjectMemberDto | null>(null)
+  const [transferTarget, setTransferTarget] = useState<ProjectMemberDto | null>(null)
 
   const form = useForm<ProjectMemberFormValues>({
     resolver: zodResolver(projectMemberFormSchema),
@@ -98,6 +117,17 @@ export function ProjectMembersPanel({ project }: { project: ProjectDto }) {
       toastError(error)
     }
   })
+
+  const handleTransfer = async () => {
+    if (!transferTarget) return
+    try {
+      await transferMutation.mutateAsync({ userId: transferTarget.userId })
+      toastSuccess('projects.toast.ownerTransferred')
+      setTransferTarget(null)
+    } catch (error) {
+      toastError(error)
+    }
+  }
 
   const isAdding = isSubmitting || addMutation.isPending
   const members = membersQuery.data ?? []
@@ -167,12 +197,31 @@ export function ProjectMembersPanel({ project }: { project: ProjectDto }) {
                   member={member}
                   isOwner={isOwner}
                   onRemove={setRemovingMember}
+                  onTransfer={setTransferTarget}
                 />
               ))}
             </AnimatePresence>
           </ul>
         )}
       </CardContent>
+
+      {transferTarget ? (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setTransferTarget(null)
+          }}
+          title={t('projects.members.transferConfirmTitle')}
+          description={t('projects.members.transferConfirmDescription', {
+            name: transferTarget.name,
+          })}
+          confirmLabel={t('projects.members.transferOwnership')}
+          isPending={transferMutation.isPending}
+          onConfirm={() => {
+            void handleTransfer()
+          }}
+        />
+      ) : null}
 
       {removingMember ? (
         <ProjectMemberRemoveDialog

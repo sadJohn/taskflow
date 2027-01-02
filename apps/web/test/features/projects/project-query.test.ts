@@ -26,4 +26,15 @@ describe('parseProjectListSearch', () => {
       DEFAULT_PROJECT_LIST_QUERY,
     )
   })
+
+  it('解析空间筛选：保留 personal 与合法组织 UUID，非法值回退默认', () => {
+    const orgId = '01952850-1c1a-7cc9-9d84-e3a1f42c8101'
+    expect(parseProjectListSearch({ orgId: 'personal' })).toEqual({
+      ...DEFAULT_PROJECT_LIST_QUERY,
+      orgId: 'personal',
+    })
+    expect(parseProjectListSearch({ orgId }).orgId).toBe(orgId)
+    expect(parseProjectListSearch({ orgId: 'office' })).toEqual(DEFAULT_PROJECT_LIST_QUERY)
+    expect(parseProjectListSearch({ orgId: '' })).toEqual(DEFAULT_PROJECT_LIST_QUERY)
+  })
 })

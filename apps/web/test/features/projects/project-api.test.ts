@@ -9,6 +9,7 @@ import {
   removeProject,
   removeProjectMember,
   toProjectListSearchParams,
+  transferProjectOwnership,
   updateProject,
 } from '@/features/projects/project-api'
 
@@ -62,6 +63,35 @@ describe('toProjectListSearchParams', () => {
       sortOrder: 'desc',
     })
     expect(withoutStatus.get('status')).toBeNull()
+  })
+
+  it('orgId 存在时输出 orgId 参数，未设置时不包含该参数', () => {
+    const withOrg = toProjectListSearchParams({
+      page: 1,
+      pageSize: 5,
+      orgId: 'office',
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    })
+    expect(withOrg.get('orgId')).toBe('office')
+
+    const withPersonal = toProjectListSearchParams({
+      page: 1,
+      pageSize: 5,
+      orgId: 'personal',
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    })
+    expect(withPersonal.get('orgId')).toBe('personal')
+
+    const withoutOrg = toProjectListSearchParams({
+      page: 1,
+      pageSize: 5,
+      orgId: undefined,
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    })
+    expect(withoutOrg.has('orgId')).toBe(false)
   })
 })
 
@@ -182,5 +212,25 @@ describe('成员接口', () => {
     const request = readRequest(fetchMock.mock.calls[0])
     expect(request.method).toBe('DELETE')
     expect(request.url).toBe('http://localhost:3000/api/projects/p1/members/u2')
+  })
+})
+
+describe('transferProjectOwnership', () => {
+  it('请求 POST /api/projects/:id/transfer-ownership 并发送 userId', async () => {
+    let body: unknown
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const request = input instanceof Request ? input : new Request(String(input))
+      body = await request.json()
+      return envelope({ ...project, ownerId: 'u2' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(transferProjectOwnership('p1', { userId: 'u2' })).resolves.toMatchObject({
+      ownerId: 'u2',
+    })
+    const request = readRequest(fetchMock.mock.calls[0])
+    expect(request.method).toBe('POST')
+    expect(request.url).toBe('http://localhost:3000/api/projects/p1/transfer-ownership')
+    expect(body).toEqual({ userId: 'u2' })
   })
 })
