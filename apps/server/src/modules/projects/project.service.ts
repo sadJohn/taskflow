@@ -243,11 +243,22 @@ export class ProjectService {
   }
 
   async removeMember(userId: string, projectId: string, targetUserId: string): Promise<void> {
-    const project = await this.requireOwner(projectId, userId)
-    if (targetUserId === project.ownerId) {
-      throw new BusinessException(ErrorCode.ProjectOwnerCannotBeRemoved)
-    }
-    const removed = await this.memberRepository.removeMember(projectId, targetUserId)
+    await this.requireOwner(projectId, userId)
+    // 与所有权转让共用项目行锁串行化：锁内重新校验调用者仍是 owner、目标仍不是 owner
+    const removed = await this.transactions.run(async (tx) => {
+      const project = await this.repository.findByIdForUpdate(projectId, tx)
+      if (!project) {
+        throw this.projectNotFound()
+      }
+      const callerRole = await this.memberRepository.findMemberRole(projectId, userId, tx)
+      if (callerRole !== 'owner') {
+        throw new BusinessException(ErrorCode.Forbidden)
+      }
+      if (targetUserId === project.ownerId) {
+        throw new BusinessException(ErrorCode.ProjectOwnerCannotBeRemoved)
+      }
+      return this.memberRepository.removeMember(projectId, targetUserId, tx)
+    })
     if (!removed) {
       throw this.projectMemberNotFound()
     }
@@ -274,17 +285,29 @@ export class ProjectService {
       return toProjectDto(project)
     }
     const updated = await this.transactions.run(async (tx) => {
+      // 先锁项目行，再校验/更新归属与成员角色，避免并发转让互相覆盖或与移除成员交错
+      const locked = await this.repository.findByIdForUpdate(projectId, tx)
+      if (!locked) {
+        throw this.projectNotFound()
+      }
+      const callerRole = await this.memberRepository.findMemberRole(projectId, userId, tx)
+      if (callerRole !== 'owner') {
+        throw new BusinessException(ErrorCode.Forbidden)
+      }
+      if (input.userId === locked.ownerId) {
+        return { ...locked, role: 'owner' as const }
+      }
       const targetRole = await this.memberRepository.findMemberRole(projectId, input.userId, tx)
       if (targetRole === null) {
         throw this.projectMemberNotFound()
       }
-      const row = await this.repository.updateOwnerId(projectId, input.userId, tx)
+      const row = await this.repository.updateOwnerId(projectId, input.userId, locked.ownerId, tx)
       if (!row) {
         throw this.projectNotFound()
       }
-      await this.memberRepository.transferOwnership(projectId, project.ownerId, input.userId, tx)
-      return row
+      await this.memberRepository.transferOwnership(projectId, locked.ownerId, input.userId, tx)
+      return { ...row, role: 'member' as const }
     })
-    return toProjectDto({ ...updated, role: 'member' })
+    return toProjectDto(updated)
   }
 }

@@ -82,8 +82,8 @@ export class ProjectMemberRepository {
     return row ?? null
   }
 
-  async removeMember(projectId: string, userId: string): Promise<boolean> {
-    return this.db.transaction(async (tx) => {
+  async removeMember(projectId: string, userId: string, executor?: DbExecutor): Promise<boolean> {
+    const removeInTx = async (tx: DbExecutor): Promise<boolean> => {
       const deleted = await tx
         .delete(schema.projectMember)
         .where(
@@ -106,7 +106,11 @@ export class ProjectMemberRepository {
         .set({ assigneeId: null, updatedAt: new Date() })
         .where(and(eq(schema.task.projectId, projectId), eq(schema.task.assigneeId, userId)))
       return true
-    })
+    }
+    if (executor) {
+      return removeInTx(executor)
+    }
+    return this.db.transaction(removeInTx)
   }
 
   async findMemberRole(

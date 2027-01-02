@@ -31,6 +31,7 @@ const {
   listVisibleToUserMock,
   findVisibleByIdMock,
   findAccessibleRoleMock,
+  findByIdForUpdateMock,
   updateByIdMock,
   updateOwnerIdMock,
   deleteByIdMock,
@@ -51,6 +52,7 @@ const {
   listVisibleToUserMock: vi.fn(),
   findVisibleByIdMock: vi.fn(),
   findAccessibleRoleMock: vi.fn(),
+  findByIdForUpdateMock: vi.fn(),
   updateByIdMock: vi.fn(),
   updateOwnerIdMock: vi.fn(),
   deleteByIdMock: vi.fn(),
@@ -73,6 +75,7 @@ const repository = {
   listVisibleToUser: listVisibleToUserMock,
   findVisibleById: findVisibleByIdMock,
   findAccessibleRole: findAccessibleRoleMock,
+  findByIdForUpdate: findByIdForUpdateMock,
   updateById: updateByIdMock,
   updateOwnerId: updateOwnerIdMock,
   deleteById: deleteByIdMock,
@@ -121,6 +124,7 @@ beforeEach(() => {
   listUserIdsByProjectMock.mockReset()
   assertMemberMock.mockReset()
   isMemberMock.mockReset()
+  findByIdForUpdateMock.mockReset()
   invalidateUsersMock.mockResolvedValue(undefined)
   dashboardInvalidateUsersMock.mockResolvedValue(undefined)
   listUserIdsByProjectMock.mockResolvedValue([])
@@ -701,15 +705,24 @@ describe('ProjectService.addMember', () => {
 describe('ProjectService.removeMember', () => {
   beforeEach(() => {
     findVisibleByIdMock.mockReset()
+    findByIdForUpdateMock.mockReset()
+    findMemberRoleMock.mockReset()
     removeMemberMock.mockReset()
+    findByIdForUpdateMock.mockResolvedValue(baseRow)
+    findMemberRoleMock.mockResolvedValue('owner')
   })
 
-  it('owner 移除普通成员成功', async () => {
+  it('owner 移除普通成员成功：锁定项目行并在锁内校验后删除', async () => {
     findVisibleByIdMock.mockResolvedValue(baseRow)
     removeMemberMock.mockResolvedValue(true)
 
     await expect(service.removeMember('u1', 'p1', 'u2')).resolves.toBeUndefined()
-    expect(removeMemberMock).toHaveBeenCalledWith('p1', 'u2')
+    expect(findByIdForUpdateMock).toHaveBeenCalledWith('p1', tx)
+    expect(findMemberRoleMock).toHaveBeenCalledWith('p1', 'u1', tx)
+    expect(removeMemberMock).toHaveBeenCalledWith('p1', 'u2', tx)
+    expect(findByIdForUpdateMock.mock.invocationCallOrder[0]).toBeLessThan(
+      removeMemberMock.mock.invocationCallOrder[0] ?? 0,
+    )
   })
 
   it('目标为项目 owner 时抛出 409 ProjectOwnerCannotBeRemoved', async () => {
@@ -723,6 +736,32 @@ describe('ProjectService.removeMember', () => {
     expect(removeMemberMock).not.toHaveBeenCalled()
   })
 
+  it('锁内目标已是项目 owner 时抛出 409 且不删除成员', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findByIdForUpdateMock.mockResolvedValue({ ...baseRow, ownerId: 'u2' })
+
+    await expect(service.removeMember('u1', 'p1', 'u2')).rejects.toMatchObject({
+      code: ErrorCode.ProjectOwnerCannotBeRemoved,
+      messageKey: MessageKey.ProjectOwnerCannotBeRemoved,
+      status: HttpStatus.CONFLICT,
+    })
+    expect(removeMemberMock).not.toHaveBeenCalled()
+  })
+
+  it('锁内调用者已被并发降级时抛出 403 且不删除成员', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findMemberRoleMock.mockResolvedValue('member')
+
+    await expect(service.removeMember('u1', 'p1', 'u2')).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    expect(findByIdForUpdateMock).toHaveBeenCalledWith('p1', tx)
+    expect(removeMemberMock).not.toHaveBeenCalled()
+    expect(invalidateUsersMock).not.toHaveBeenCalled()
+  })
+
   it('目标非项目成员时抛出 404 ProjectMemberNotFound', async () => {
     findVisibleByIdMock.mockResolvedValue(baseRow)
     removeMemberMock.mockResolvedValue(false)
@@ -732,7 +771,7 @@ describe('ProjectService.removeMember', () => {
       messageKey: MessageKey.ProjectMemberNotFound,
       status: HttpStatus.NOT_FOUND,
     })
-    expect(removeMemberMock).toHaveBeenCalledWith('p1', 'u9')
+    expect(removeMemberMock).toHaveBeenCalledWith('p1', 'u9', tx)
   })
 
   it('非 owner 成员移除成员抛出 403 且不调用删除', async () => {
@@ -743,6 +782,7 @@ describe('ProjectService.removeMember', () => {
       messageKey: MessageKey.Forbidden,
       status: HttpStatus.FORBIDDEN,
     })
+    expect(findByIdForUpdateMock).not.toHaveBeenCalled()
     expect(removeMemberMock).not.toHaveBeenCalled()
   })
 
@@ -867,9 +907,14 @@ describe('ProjectService.listActivities', () => {
 describe('ProjectService.transferOwnership', () => {
   beforeEach(() => {
     findVisibleByIdMock.mockReset()
+    findByIdForUpdateMock.mockReset()
     findMemberRoleMock.mockReset()
     updateOwnerIdMock.mockReset()
     transferOwnershipMock.mockReset()
+    findByIdForUpdateMock.mockResolvedValue(baseRow)
+    findMemberRoleMock.mockImplementation(async (_projectId: string, memberId: string) =>
+      memberId === 'u1' ? 'owner' : 'member',
+    )
   })
 
   it('非 owner 转让抛出 403 Forbidden 且不查询目标成员', async () => {
@@ -880,18 +925,23 @@ describe('ProjectService.transferOwnership', () => {
       messageKey: MessageKey.Forbidden,
       status: HttpStatus.FORBIDDEN,
     })
+    expect(findByIdForUpdateMock).not.toHaveBeenCalled()
     expect(findMemberRoleMock).not.toHaveBeenCalled()
   })
 
   it('目标非项目成员抛出 404 ProjectMemberNotFound 且不更新归属', async () => {
     findVisibleByIdMock.mockResolvedValue(baseRow)
-    findMemberRoleMock.mockResolvedValue(null)
+    findMemberRoleMock.mockImplementation(async (_projectId: string, memberId: string) =>
+      memberId === 'u1' ? 'owner' : null,
+    )
 
     await expect(service.transferOwnership('u1', 'p1', { userId: 'u9' })).rejects.toMatchObject({
       code: ErrorCode.NotFound,
       messageKey: MessageKey.ProjectMemberNotFound,
       status: HttpStatus.NOT_FOUND,
     })
+    expect(findByIdForUpdateMock).toHaveBeenCalledWith('p1', tx)
+    expect(findMemberRoleMock).toHaveBeenCalledWith('p1', 'u1', tx)
     expect(findMemberRoleMock).toHaveBeenCalledWith('p1', 'u9', tx)
     expect(updateOwnerIdMock).not.toHaveBeenCalled()
     expect(transferOwnershipMock).not.toHaveBeenCalled()
@@ -903,21 +953,70 @@ describe('ProjectService.transferOwnership', () => {
     const dto = await service.transferOwnership('u1', 'p1', { userId: 'u1' })
 
     expect(dto).toMatchObject({ id: 'p1', ownerId: 'u1', role: 'owner', orgId: null })
+    expect(findByIdForUpdateMock).not.toHaveBeenCalled()
     expect(findMemberRoleMock).not.toHaveBeenCalled()
     expect(updateOwnerIdMock).not.toHaveBeenCalled()
     expect(transferOwnershipMock).not.toHaveBeenCalled()
   })
 
-  it('转让成功时事务内更新 owner 并交换成员角色，返回调用者 member 角色', async () => {
+  it('转让成功时锁定项目行并按旧 owner 条件更新归属，再交换成员角色', async () => {
     findVisibleByIdMock.mockResolvedValue(baseRow)
-    findMemberRoleMock.mockResolvedValue('member')
     updateOwnerIdMock.mockResolvedValue({ ...baseRow, ownerId: 'u2' })
 
     const dto = await service.transferOwnership('u1', 'p1', { userId: 'u2' })
 
+    expect(findByIdForUpdateMock).toHaveBeenCalledWith('p1', tx)
+    expect(findMemberRoleMock).toHaveBeenCalledWith('p1', 'u1', tx)
     expect(findMemberRoleMock).toHaveBeenCalledWith('p1', 'u2', tx)
-    expect(updateOwnerIdMock).toHaveBeenCalledWith('p1', 'u2', tx)
+    expect(updateOwnerIdMock).toHaveBeenCalledWith('p1', 'u2', 'u1', tx)
     expect(transferOwnershipMock).toHaveBeenCalledWith('p1', 'u1', 'u2', tx)
+    expect(findByIdForUpdateMock.mock.invocationCallOrder[0]).toBeLessThan(
+      updateOwnerIdMock.mock.invocationCallOrder[0] ?? 0,
+    )
+    expect(updateOwnerIdMock.mock.invocationCallOrder[0]).toBeLessThan(
+      transferOwnershipMock.mock.invocationCallOrder[0] ?? 0,
+    )
     expect(dto).toMatchObject({ id: 'p1', ownerId: 'u2', role: 'member', orgId: null })
+  })
+
+  it('锁内重新校验调用者仍是 owner，已被并发降级时抛出 403 且不更新归属', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findMemberRoleMock.mockResolvedValue('member')
+
+    await expect(service.transferOwnership('u1', 'p1', { userId: 'u2' })).rejects.toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+    expect(findByIdForUpdateMock).toHaveBeenCalledWith('p1', tx)
+    expect(updateOwnerIdMock).not.toHaveBeenCalled()
+    expect(transferOwnershipMock).not.toHaveBeenCalled()
+  })
+
+  it('条件更新未命中（归属已被并发修改）时抛出 404 且不交换成员角色', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    updateOwnerIdMock.mockResolvedValue(null)
+
+    await expect(service.transferOwnership('u1', 'p1', { userId: 'u2' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(updateOwnerIdMock).toHaveBeenCalledWith('p1', 'u2', 'u1', tx)
+    expect(transferOwnershipMock).not.toHaveBeenCalled()
+  })
+
+  it('锁定时项目已不存在抛出 404 且不更新归属', async () => {
+    findVisibleByIdMock.mockResolvedValue(baseRow)
+    findByIdForUpdateMock.mockResolvedValue(null)
+
+    await expect(service.transferOwnership('u1', 'p1', { userId: 'u2' })).rejects.toMatchObject({
+      code: ErrorCode.NotFound,
+      messageKey: MessageKey.ProjectNotFound,
+      status: HttpStatus.NOT_FOUND,
+    })
+    expect(findMemberRoleMock).not.toHaveBeenCalled()
+    expect(updateOwnerIdMock).not.toHaveBeenCalled()
+    expect(transferOwnershipMock).not.toHaveBeenCalled()
   })
 })

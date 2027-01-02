@@ -156,15 +156,27 @@ export class ProjectRepository {
     return row ?? null
   }
 
+  /** 锁定项目行，用于所有权转让/成员移除事务内串行化，避免并发写入破坏归属与成员一致性 */
+  async findByIdForUpdate(projectId: string, executor: DbExecutor): Promise<ProjectRow | null> {
+    const [row] = await executor
+      .select()
+      .from(schema.project)
+      .where(eq(schema.project.id, projectId))
+      .for('update')
+    return row ?? null
+  }
+
+  /** 防御性兜底：行锁保证 owner 读改期间不可变，此条件当前恒命中；防止未来锁策略回退时静默覆盖并发转让 */
   async updateOwnerId(
     projectId: string,
     ownerId: string,
+    expectedOwnerId: string,
     executor: DbExecutor = this.db,
   ): Promise<ProjectRow | null> {
     const [row] = await executor
       .update(schema.project)
       .set({ ownerId, updatedAt: new Date() })
-      .where(eq(schema.project.id, projectId))
+      .where(and(eq(schema.project.id, projectId), eq(schema.project.ownerId, expectedOwnerId)))
       .returning()
     return row ?? null
   }

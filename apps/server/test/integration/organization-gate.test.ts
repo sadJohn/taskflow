@@ -406,4 +406,98 @@ describe('组织门禁贯穿项目/任务/仪表盘', () => {
       await db.select().from(schema.project).where(eq(schema.project.id, project.id)),
     ).toHaveLength(0)
   })
+
+  it('并发转让同一项目仅一次成功，不会出现两个 owner 或覆盖已完成的转让', async () => {
+    const orgId = await seedOrganization()
+    await addOrgMember(orgId, 'u2')
+    await addOrgMember(orgId, 'u3')
+    const project = await projectService.create(
+      'u1',
+      createProjectSchema.parse({ name: '组织项目', orgId }),
+    )
+    await projectService.addMember('u1', project.id, { email: 'u2@example.com' })
+    await projectService.addMember('u1', project.id, { email: 'u3@example.com' })
+
+    const results = await Promise.allSettled([
+      projectService.transferOwnership('u1', project.id, { userId: 'u2' }),
+      projectService.transferOwnership('u1', project.id, { userId: 'u3' }),
+    ])
+    const fulfilled = results.filter((result) => result.status === 'fulfilled')
+    const rejected = results.filter((result) => result.status === 'rejected')
+    expect(fulfilled).toHaveLength(1)
+    expect(rejected).toHaveLength(1)
+    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
+      code: ErrorCode.Forbidden,
+      messageKey: MessageKey.Forbidden,
+      status: HttpStatus.FORBIDDEN,
+    })
+
+    const [projectRow] = await db
+      .select()
+      .from(schema.project)
+      .where(eq(schema.project.id, project.id))
+    const owners = await db
+      .select()
+      .from(schema.projectMember)
+      .where(
+        and(eq(schema.projectMember.projectId, project.id), eq(schema.projectMember.role, 'owner')),
+      )
+    expect(owners).toHaveLength(1)
+    expect(owners[0]?.userId).toBe(projectRow?.ownerId)
+    const winner = projectRow?.ownerId
+    expect(['u2', 'u3']).toContain(winner)
+    // 另一个原本的成员仍保留为普通成员
+    const loser = winner === 'u2' ? 'u3' : 'u2'
+    const loserRow = await db
+      .select()
+      .from(schema.projectMember)
+      .where(
+        and(eq(schema.projectMember.projectId, project.id), eq(schema.projectMember.userId, loser)),
+      )
+    expect(loserRow[0]?.role).toBe('member')
+  })
+
+  it('并发转让所有权与移除新 owner 不会让项目归属指向非成员', async () => {
+    const orgId = await seedOrganization()
+    await addOrgMember(orgId, 'u2')
+    const project = await projectService.create(
+      'u1',
+      createProjectSchema.parse({ name: '组织项目', orgId }),
+    )
+    await projectService.addMember('u1', project.id, { email: 'u2@example.com' })
+
+    const results = await Promise.allSettled([
+      projectService.transferOwnership('u1', project.id, { userId: 'u2' }),
+      projectService.removeMember('u1', project.id, 'u2'),
+    ])
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    const rejected = results.find((result) => result.status === 'rejected') as PromiseRejectedResult
+    expect([MessageKey.Forbidden, MessageKey.ProjectMemberNotFound]).toContain(
+      rejected.reason.messageKey,
+    )
+
+    const [projectRow] = await db
+      .select()
+      .from(schema.project)
+      .where(eq(schema.project.id, project.id))
+    const owners = await db
+      .select()
+      .from(schema.projectMember)
+      .where(
+        and(eq(schema.projectMember.projectId, project.id), eq(schema.projectMember.role, 'owner')),
+      )
+    expect(owners).toHaveLength(1)
+    expect(owners[0]?.userId).toBe(projectRow?.ownerId)
+    // 项目 owner 必须仍是项目成员
+    const ownerMembership = await db
+      .select()
+      .from(schema.projectMember)
+      .where(
+        and(
+          eq(schema.projectMember.projectId, project.id),
+          eq(schema.projectMember.userId, projectRow?.ownerId ?? ''),
+        ),
+      )
+    expect(ownerMembership).toHaveLength(1)
+  })
 })
