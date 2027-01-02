@@ -6,6 +6,7 @@ import type {
   ActivityRepository,
   ActivityWithActorRow,
 } from '../../../src/modules/activities/activity.repository.js'
+import { CacheHelperService } from '../../../src/modules/cache/cache-helper.service.js'
 import type { DashboardCacheService } from '../../../src/modules/cache/dashboard-cache.service.js'
 import type { TaskCacheService } from '../../../src/modules/cache/task-cache.service.js'
 import type { DatabaseTransactionService } from '../../../src/modules/database/database-transaction.service.js'
@@ -88,8 +89,7 @@ const service = new ProjectService(
   repository,
   memberRepository,
   activityRepository,
-  taskCache,
-  dashboardCache,
+  new CacheHelperService(taskCache, dashboardCache),
   transactions,
   idempotency,
   storageStub,

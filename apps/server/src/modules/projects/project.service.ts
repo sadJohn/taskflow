@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 import type { DbExecutor } from '@repo/db'
 import {
   type ActivityDto,
@@ -19,8 +19,7 @@ import {
 import { BusinessException } from '../../common/exceptions/business.exception.js'
 import { ActivityRepository } from '../activities/activity.repository.js'
 import { listActivityPage } from '../activities/activity-pagination.js'
-import { DashboardCacheService } from '../cache/dashboard-cache.service.js'
-import { TaskCacheService } from '../cache/task-cache.service.js'
+import { CacheHelperService } from '../cache/cache-helper.service.js'
 import { DatabaseTransactionService } from '../database/database-transaction.service.js'
 import { IDEMPOTENCY_SCOPES, IdempotencyService } from '../idempotency/idempotency.service.js'
 import { StorageService } from '../storage/storage.service.js'
@@ -67,14 +66,11 @@ function toUpdateRecord(input: UpdateProjectInput): UpdateProjectRecord {
 
 @Injectable()
 export class ProjectService {
-  private readonly logger = new Logger(ProjectService.name)
-
   constructor(
     private readonly repository: ProjectRepository,
     private readonly memberRepository: ProjectMemberRepository,
     private readonly activityRepository: ActivityRepository,
-    private readonly taskCache: TaskCacheService,
-    private readonly dashboardCache: DashboardCacheService,
+    private readonly userCacheInvalidation: CacheHelperService,
     private readonly transactions: DatabaseTransactionService,
     private readonly idempotency: IdempotencyService,
     private readonly storage: StorageService,
@@ -113,7 +109,7 @@ export class ProjectService {
       dto = result.value
     }
     // 新建项目改变项目总数
-    await this.invalidateUserCaches([userId])
+    await this.userCacheInvalidation.invalidateUsers([userId])
     return dto
   }
 
@@ -162,20 +158,6 @@ export class ProjectService {
     return this.memberRepository.listUserIdsByProject(projectId)
   }
 
-  private async invalidateUserCaches(userIds: string[]): Promise<void> {
-    try {
-      await Promise.all([
-        this.taskCache.invalidateUsers(userIds),
-        this.dashboardCache.invalidateUsers(userIds),
-      ])
-    } catch (error) {
-      this.logger.warn(
-        { userIds, err: error instanceof Error ? error : new Error(String(error)) },
-        '任务与仪表盘缓存失效失败',
-      )
-    }
-  }
-
   private async requireOwner(projectId: string, userId: string): Promise<ProjectWithRoleRow> {
     const project = await this.repository.findVisibleById(projectId, userId)
     if (!project) {
@@ -195,7 +177,7 @@ export class ProjectService {
     }
     // 项目名称/状态变更影响所有成员仪表盘中的项目统计与 Top 项目
     const memberIds = await this.memberRepository.listUserIdsByProject(id)
-    await this.invalidateUserCaches(memberIds)
+    await this.userCacheInvalidation.invalidateUsers(memberIds)
     return toProjectDto({ ...row, role: 'owner' })
   }
 
@@ -207,7 +189,7 @@ export class ProjectService {
     if (!deleted) {
       throw this.projectNotFound()
     }
-    await this.invalidateUserCaches(memberIds)
+    await this.userCacheInvalidation.invalidateUsers(memberIds)
   }
 
   async listMembers(userId: string, projectId: string): Promise<ProjectMemberDto[]> {
@@ -230,7 +212,7 @@ export class ProjectService {
     if (!inserted) {
       throw new BusinessException(ErrorCode.ProjectMemberExists)
     }
-    await this.invalidateUserCaches([target.id])
+    await this.userCacheInvalidation.invalidateUsers([target.id])
     return {
       projectId: inserted.projectId,
       userId: inserted.userId,
@@ -252,7 +234,7 @@ export class ProjectService {
       throw this.projectMemberNotFound()
     }
     const remaining = await this.memberRepository.listUserIdsByProject(projectId)
-    await this.invalidateUserCaches([targetUserId, ...remaining])
+    await this.userCacheInvalidation.invalidateUsers([targetUserId, ...remaining])
   }
 
   async listActivities(

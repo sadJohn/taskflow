@@ -5,6 +5,7 @@ import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
+import { CacheHelperService } from '../../src/modules/cache/cache-helper.service.js'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
 import { SingleflightService } from '../../src/modules/cache/singleflight.service.js'
 import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
@@ -56,8 +57,7 @@ const projectService = new ProjectService(
   new ProjectRepository(db),
   new ProjectMemberRepository(db),
   activityRepository,
-  disabledTaskCache,
-  createDashboardCacheStub(),
+  new CacheHelperService(disabledTaskCache, createDashboardCacheStub()),
   transactions,
   idempotencyService,
   storageStub,

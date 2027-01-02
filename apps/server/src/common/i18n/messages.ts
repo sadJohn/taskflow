@@ -35,6 +35,14 @@ export const messages: Record<Language, Record<string, string>> = {
     'project.error.member_not_found': '项目成员不存在',
     'project.error.member_exists': '该用户已是项目成员',
     'project.error.owner_cannot_be_removed': '项目所有者不能被移除',
+    'organization.error.not_found': '组织不存在',
+    'organization.error.member_not_found': '组织成员不存在',
+    'organization.error.owner_cannot_leave': '组织所有者需先转让组织所有权或解散组织',
+    'organization.error.member_owns_projects': '你在该组织内仍拥有项目，请先转让项目所有权',
+    'organization.error.has_projects': '组织内仍有项目，无法解散',
+    'organization.error.limit_reached': '最多只能拥有 10 个组织',
+    'organization.error.invitation_invalid': '邀请链接无效或已过期',
+    'project.error.member_must_be_org_member': '该用户不是组织成员，无法加入项目',
     'idempotency.error.key_conflict': '幂等键已被使用且请求内容不一致',
     'storage.error.invalid_avatar_type': '头像文件类型不支持，仅支持 WebP、JPEG、PNG',
     'storage.error.avatar_too_large': '头像文件大小超过 512KB 限制',
@@ -94,6 +102,18 @@ export const messages: Record<Language, Record<string, string>> = {
     'project.error.member_not_found': 'Project member not found',
     'project.error.member_exists': 'User is already a member of this project',
     'project.error.owner_cannot_be_removed': 'Project owner cannot be removed',
+    'organization.error.not_found': 'Organization not found',
+    'organization.error.member_not_found': 'Organization member not found',
+    'organization.error.owner_cannot_leave':
+      'The organization owner must transfer ownership or dissolve the organization first',
+    'organization.error.member_owns_projects':
+      'You still own projects in this organization. Please transfer project ownership first',
+    'organization.error.has_projects':
+      'The organization still has projects and cannot be dissolved',
+    'organization.error.limit_reached': 'You can own at most 10 organizations',
+    'organization.error.invitation_invalid': 'The invitation link is invalid or has expired',
+    'project.error.member_must_be_org_member':
+      'The user is not a member of the organization and cannot be added to the project',
     'idempotency.error.key_conflict':
       'The idempotency key was already used with a different request',
     'storage.error.invalid_avatar_type':

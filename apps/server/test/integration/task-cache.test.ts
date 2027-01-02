@@ -13,6 +13,7 @@ import { Redis } from 'ioredis'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
+import { CacheHelperService } from '../../src/modules/cache/cache-helper.service.js'
 import { SingleflightService } from '../../src/modules/cache/singleflight.service.js'
 import {
   TaskCacheService,
@@ -58,8 +59,7 @@ const projectService = new ProjectService(
   new ProjectRepository(db),
   new ProjectMemberRepository(db),
   activityRepository,
-  taskCache,
-  createDashboardCacheStub(),
+  new CacheHelperService(taskCache, createDashboardCacheStub()),
   new DatabaseTransactionService(db),
   idempotencyService,
   storageStub,
@@ -301,8 +301,7 @@ describe('任务缓存写路径一致性集成', () => {
       new ProjectRepository(db),
       new ProjectMemberRepository(db),
       activityRepository,
-      disabledTaskCache,
-      createDashboardCacheStub(),
+      new CacheHelperService(disabledTaskCache, createDashboardCacheStub()),
       new DatabaseTransactionService(db),
       idempotencyService,
       storageStub,

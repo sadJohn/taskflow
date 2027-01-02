@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { BusinessException } from '../../src/common/exceptions/business.exception.js'
 import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
+import { CacheHelperService } from '../../src/modules/cache/cache-helper.service.js'
 import { SingleflightService } from '../../src/modules/cache/singleflight.service.js'
 import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { DatabaseTransactionService } from '../../src/modules/database/database-transaction.service.js'
@@ -86,8 +87,7 @@ const projectService = new ProjectService(
   new ProjectRepository(db),
   new ProjectMemberRepository(db),
   activityRepository,
-  disabledTaskCache,
-  createDashboardCacheStub(),
+  new CacheHelperService(disabledTaskCache, createDashboardCacheStub()),
   transactions,
   idempotencyService,
   storage,

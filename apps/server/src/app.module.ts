@@ -21,6 +21,7 @@ import { JobsModule } from './modules/jobs/jobs.module.js'
 import { MeModule } from './modules/me/me.module.js'
 import { NotificationsModule } from './modules/notifications/notifications.module.js'
 import { NotificationQueueModule } from './modules/notifications/queue/notification-queue.module.js'
+import { OrganizationModule } from './modules/organizations/organization.module.js'
 import { ProjectModule } from './modules/projects/project.module.js'
 import { RedisModule } from './modules/redis/redis.module.js'
 import { ScheduleQueueModule } from './modules/schedules/schedule-queue.module.js'
@@ -44,6 +45,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
     AuthModule,
     DashboardModule,
     TaskModule,
+    OrganizationModule,
     ProjectModule,
     CommentModule,
     NotificationsModule,

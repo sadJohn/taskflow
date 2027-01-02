@@ -9,6 +9,7 @@ import type { PinoLogger } from 'nestjs-pino'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ActivityRepository } from '../../src/modules/activities/activity.repository.js'
 import { CacheService } from '../../src/modules/cache/cache.service.js'
+import { CacheHelperService } from '../../src/modules/cache/cache-helper.service.js'
 import { SingleflightService } from '../../src/modules/cache/singleflight.service.js'
 import { TaskCacheService } from '../../src/modules/cache/task-cache.service.js'
 import { CommentRepository } from '../../src/modules/comments/comment.repository.js'
@@ -93,8 +94,7 @@ const projectService = new ProjectService(
   new ProjectRepository(db),
   new ProjectMemberRepository(db),
   activityRepository,
-  disabledTaskCache,
-  createDashboardCacheStub(),
+  new CacheHelperService(disabledTaskCache, createDashboardCacheStub()),
   new DatabaseTransactionService(db),
   idempotencyService,
   storageStub,
