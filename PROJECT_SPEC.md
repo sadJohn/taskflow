@@ -1350,10 +1350,10 @@ Outbox 不应成为项目最开始的必选架构。
 
 ## P8.6.4 用户注销（删除账号）
 
-- [x] `DELETE /api/me`：服务端要求明确确认信息（不接受无条件删除），并纳入敏感操作限流。
-- [x] 注销时使当前会话失效并清理 Cookie，按现有外键 `onDelete` 行为级联清理用户数据（其任务、评论、活动、通知、项目成员关系，以及由该用户创建的项目及其任务），并尽力删除头像对象（失败仅告警）。
-- [x] 设置页提供危险区域与二次确认弹窗，明确告知注销的影响范围（含创建的项目会被一并删除）；成功后清理前端私有查询缓存并跳转登录页。
-- [x] 验证并测试级联删除结果、会话失效与重复注销行为。
+- [x] `DELETE /api/me`：服务端要求明确确认信息（不接受无条件删除），并纳入敏感操作限流（3 次 / 分钟）。
+- [x] 注销语义已按组织场景调整（完整语义见 18.13）：组织 owner 与拥有组织项目的用户被拦截并提示先转让或解散；其余用户在同一事务内先删除其个人任务（`project_id IS NULL`）再删除用户行，个人项目随 `project.owner_id` 级联清理，组织内项目、任务、评论与活动记录保留并将创建者引用置空，随后使当前会话失效、清理 Cookie 并尽力删除头像对象（失败仅告警）。
+- [x] 设置页提供危险区域与二次确认弹窗，明确告知注销的影响范围（个人任务与个人项目会被删除，组织内内容保留但创建者显示为「已注销用户」）；组织 owner 或组织项目 owner 注销被拦截时展示对应错误提示；成功后清理前端私有查询缓存并跳转登录页。
+- [x] 验证并测试注销结果（组织感知阻断、个人数据清理、组织内容保留且创建者置空）、会话失效与重复注销行为。
 
 ## P8.6.5 GitHub 登录
 
@@ -1387,7 +1387,7 @@ Outbox 不应成为项目最开始的必选架构。
 ### 实现说明
 
 - **MinIO 初始化**：`minio-init` 容器在 MinIO 健康后创建 `taskflow-media` bucket、设置公共读（`mc anonymous set download`）并通过 `docker/minio/cors.xml` 配置允许前端源 `http://localhost:5173` 的 GET / HEAD / PUT 跨域直传。
-- **注销级联范围**：依赖现有外键 `onDelete` 级联清理用户的任务、评论、活动、通知、项目成员关系，以及其创建的项目及其任务；删除前校验确认邮箱，删除成功后过期会话 Cookie，并尽力删除 S3 头像对象（失败仅记录 warn 日志）。
+- **注销级联范围**（已按组织能力调整，完整语义见 18.13）：删除前校验确认邮箱；组织 owner 或拥有组织项目的用户被 `409` 拦截（`ORGANIZATION_OWNER_CANNOT_LEAVE` / `ORGANIZATION_MEMBER_OWNS_PROJECTS`）；其余用户在同一事务内先删除其个人任务、再删除用户行，个人项目及其任务随 `project.owner_id` 级联清理，通知、会话、账号、组织 / 项目成员关系随外键级联清理，组织内项目、任务、评论、活动与附件保留且创建者引用 `SET NULL`；删除成功后过期会话 Cookie，并尽力删除 S3 头像对象（失败仅记录 warn 日志）。
 - **GitHub 账号关联**：开启 Better Auth `accountLinking` 对可信提供者的同邮箱自动关联并关闭 `requireLocalEmailVerified`，避免 `account_not_linked` 阻塞登录；OAuth 回调后的头像 URL 为外部完整地址时原样返回，不拼接对象存储前缀。
 - **主题存储**：主题偏好持久化到 `localStorage` 的 `taskflow.theme`（取值 `light` / `dark` / `system`，非法或读取异常回退 `system`），由 `index.html` 内联脚本在首屏渲染前应用，避免刷新闪烁。
 
@@ -1552,7 +1552,7 @@ Outbox 不应成为项目最开始的必选架构。
 
 需要根据启用的认证方式确认实际所需的表和字段。
 
-> P8.6 约定：用户资料继续复用 Better Auth `user` 表（`name` 存昵称、`image` 存头像对象 key）；GitHub 登录复用 `account` 表（`providerId = 'github'`），不新增表。注销账号依赖现有外键 `onDelete` 级联清理，已通过集成测试验证级联结果。
+> P8.6 约定：用户资料继续复用 Better Auth `user` 表（`name` 存昵称、`image` 存头像对象 key）；GitHub 登录复用 `account` 表（`providerId = 'github'`），不新增表。注销账号已随组织能力改为「组织 owner / 组织项目 owner 拦截 + 事务内先删个人任务再删用户 + 组织内容保留并置空创建者」，见 18.13。
 
 ## 18.2 任务表
 
@@ -1572,6 +1572,8 @@ Outbox 不应成为项目最开始的必选架构。
 
 其中项目 ID、负责人等字段可以在相应阶段再加入。
 
+> 实际模型已随组织能力演进（`packages/db/src/schema/task.ts`）：`user_id` 改为可空并 `ON DELETE SET NULL`，个人任务由 `CHECK task_personal_requires_creator (project_id IS NOT NULL OR user_id IS NOT NULL)` 兜底；`assignee_id` 同样 `ON DELETE SET NULL`；`completed_at` 记录最近一次进入已完成状态的时间（P10.6），详见 18.13。
+
 ## 18.3 项目表
 
 - 项目 ID。
@@ -1582,6 +1584,8 @@ Outbox 不应成为项目最开始的必选架构。
 - 创建时间。
 - 更新时间。
 
+> 实际模型（`packages/db/src/schema/project.ts`）：`id` 为 UUIDv7 文本主键；`owner_id` 外键关联 `user.id` 并 `ON DELETE CASCADE`（个人项目随所有者注销删除）；`org_id` 为可空外键关联 `organization.id` 且 `ON DELETE RESTRICT`——为空即个人项目，非空为组织项目（创建后不可变更，组织下仍有项目时禁止删除组织）；`status` 为 `project_status` 枚举（`active` / `archived`，默认 `active`）；`name` 带 `CHECK project_name_non_empty`；索引 `project_owner_id_idx` 与 `project_org_id_created_at_idx (org_id, created_at)`。
+
 ## 18.4 项目成员表
 
 - 项目 ID。
@@ -1589,7 +1593,7 @@ Outbox 不应成为项目最开始的必选架构。
 - 角色。
 - 加入时间。
 
-应根据业务需要建立联合唯一约束，防止同一用户被重复加入同一项目。
+实际模型（`packages/db/src/schema/project.ts`）：复合主键 `(project_id, user_id)` 防止同一用户重复加入同一项目（含并发场景）；部分唯一索引 `project_member_one_owner_uidx (project_id) WHERE role = 'owner'` 保证每个项目只有一个 owner（含并发转让，与组织成员表 18.11 同构）；`project_member_user_id_idx` 支撑按用户查询所属项目。
 
 ## 18.5 评论表
 
@@ -1653,7 +1657,58 @@ Outbox 不应成为项目最开始的必选架构。
 
 索引 `notification_outbox_pending_idx (published_at, created_at)` 支撑按创建顺序扫描 pending 事件；重复发布由通知 `(user_id, dedupe_key)` 唯一约束与投递前相关性校验消化，接受 at-least-once 投递。
 
-## 18.10 数据库设计约定
+## 18.10 组织表
+
+已随组织（前端展示为「团体」）功能引入 `organization` 表：
+
+- `id`：组织 ID（UUIDv7 文本主键）。
+- `name`：组织名称（非空，`CHECK organization_name_non_empty` 兜底空白名称）。
+- `description`：组织描述（可空）。
+- `createdAt` / `updatedAt`：创建 / 更新时间（`timestamptz`）。
+
+## 18.11 组织成员表
+
+`organization_member` 表记录用户与组织的关系：
+
+- `orgId`：组织 ID（外键关联 `organization.id`，`ON DELETE CASCADE`，组织解散时清理）。
+- `userId`：用户 ID（外键关联 `user.id`，`ON DELETE CASCADE`，用户注销时清理）。
+- `role`：组织角色（`organization_role` 枚举 `owner` / `member`，默认 `member`）。
+- `joinedAt`：加入时间（`timestamptz`）。
+
+复合主键 `(org_id, user_id)` 防止同一用户重复加入同一组织；部分唯一索引 `organization_member_one_owner_uidx (org_id) WHERE role = 'owner'` 保证每个组织只有一个 owner（含并发转让）；`organization_member_user_id_idx` 支撑按用户查询所属组织。v1 不提供 `admin` 角色。
+
+## 18.12 组织邀请表
+
+`organization_invitation` 表保存一次性邀请链接：
+
+- `id`：邀请 ID（UUIDv7 文本主键）。
+- `orgId`：组织 ID（外键关联 `organization.id`，`ON DELETE CASCADE`）。
+- `inviterId`：邀请人（外键关联 `user.id`，`ON DELETE CASCADE`，邀请人注销时清理其发出的邀请）。
+- `token`：邀请令牌（全局唯一，32 字节随机数的 base64url 编码）。
+- `expiresAt`：过期时间（创建后 7 天，`ORGANIZATION_INVITATION_TTL_MS`）。
+- `acceptedAt` / `acceptedByUserId`：接受时间与接受者（接受者注销时 `ON DELETE SET NULL`，保留邀请历史）。
+- `revokedAt`：撤销时间（可空）。
+- `createdAt`：创建时间。
+
+索引 `organization_invitation_org_id_created_at_idx (org_id, created_at)` 支撑按组织列出邀请并按创建时间排序；邀请状态不单独存列，由 `acceptedAt` / `revokedAt` / `expiresAt` 推导为 `pending` / `accepted` / `revoked` / `expired`。
+
+## 18.13 创建者引用与账号注销
+
+迁移 `20270102070527_durable_creator_refs` 将协作内容的创建者引用改为「可空 + `ON DELETE SET NULL`」，使组织内历史内容不随成员注销丢失：
+
+- `task.user_id`：可空，`ON DELETE SET NULL`；`CHECK task_personal_requires_creator (project_id IS NOT NULL OR user_id IS NOT NULL)` 保证个人任务必须有创建者，项目任务允许创建者为空。
+- `comment.author_id`、`activity.actor_id`、`task_attachment.uploader_id`：可空，`ON DELETE SET NULL`。
+- `task.assignee_id`：可空，`ON DELETE SET NULL`（负责人随成员退出 / 被移除 / 注销置空）。
+- 其余引用保持原行为：`project.owner_id`、`organization_invitation.inviter_id`、`organization_member.user_id` 为 `ON DELETE CASCADE`，`organization_invitation.accepted_by_user_id` 为 `ON DELETE SET NULL`。
+
+账号注销（`DELETE /api/me`）语义：
+
+- 前置拦截：当前用户是任一组织 owner 时返回 `409 ORGANIZATION_OWNER_CANNOT_LEAVE`；拥有任一组织项目（`project.org_id IS NOT NULL` 且 `owner_id = 当前用户`）时返回 `409 ORGANIZATION_MEMBER_OWNS_PROJECTS`，需先转让所有权或解散组织 / 转交项目。
+- 删除过程在单个事务内完成：先删除该用户的个人任务（`project_id IS NULL`；否则删除用户置空 `user_id` 会触发 `task_personal_requires_creator`），再删除 `user` 行；个人项目及其任务随 `project.owner_id` 级联删除，通知、会话、账号、组织 / 项目成员关系随外键级联清理。
+- 组织内容保留：组织内项目、任务、评论、活动与附件不随成员注销删除，创建者 / 作者 / 操作者 / 上传者引用置空；API 对可空创建者字段（`task.userId`、`comment.authorId` / `authorName` / `authorImageUrl`、`activity.actorId` / `actorName`、`taskAttachment.uploaderId`）返回 `null`，前端将评论与活动记录中的空作者展示为「已注销用户」。
+- 事务提交后尽力删除头像对象（失败仅告警），并递增共同项目成员的缓存版本。
+
+## 18.14 数据库设计约定
 
 - 优先使用数据库约束保证数据正确性。
 - 为真实查询路径设计索引。
@@ -1683,15 +1738,25 @@ Outbox 不应成为项目最开始的必选架构。
 
 ## 19.2 项目 API
 
-| 方法   | 路径                | 用途         |
-| ------ | ------------------- | ------------ |
-| POST   | `/api/projects`     | 创建项目     |
-| GET    | `/api/projects`     | 查询项目列表 |
-| GET    | `/api/projects/:id` | 查询项目详情 |
-| PATCH  | `/api/projects/:id` | 更新项目     |
-| DELETE | `/api/projects/:id` | 删除项目     |
+| 方法   | 路径                                   | 用途                         |
+| ------ | -------------------------------------- | ---------------------------- |
+| POST   | `/api/projects`                        | 创建项目（`orgId` 可空）     |
+| GET    | `/api/projects`                        | 查询项目列表（`orgId` 筛选） |
+| GET    | `/api/projects/:id`                    | 查询项目详情                 |
+| PATCH  | `/api/projects/:id`                    | 更新项目（不含 `orgId`）     |
+| DELETE | `/api/projects/:id`                    | 删除项目                     |
+| GET    | `/api/projects/:id/members`            | 查询项目成员                 |
+| POST   | `/api/projects/:id/members`            | 按邮箱添加项目成员           |
+| DELETE | `/api/projects/:id/members/:userId`    | 移除项目成员                 |
+| POST   | `/api/projects/:id/transfer-ownership` | 转让项目所有权               |
+| GET    | `/api/projects/:id/activities`         | 查询项目活动记录（游标分页） |
 
-成员管理和项目任务接口在 P3 阶段确定。
+- 项目任务通过 `POST /api/tasks` 的 `projectId` 归属项目（为空即个人任务），评论、附件等嵌套接口沿 `/api/tasks/:id/...`。
+- 创建项目时 `orgId` 缺省 / `null` 为个人项目；传组织 ID 要求调用者是该组织成员（否则 `404 ORGANIZATION_NOT_FOUND`）。`orgId` 仅创建时写入，PATCH 不可修改（不支持组织间迁移）。
+- 项目列表 `orgId` 查询参数：缺省返回全部可见项目；`personal` 只返回个人项目（`org_id IS NULL`）；传组织 ID 要求调用者为该组织成员（否则 `404 ORGANIZATION_NOT_FOUND`）并只返回该组织项目。
+- 添加项目成员：目标邮箱须对应已注册用户（否则 `404`）；组织项目要求目标同时是组织成员（否则 `400 PROJECT_MEMBER_MUST_BE_ORG_MEMBER`）；重复添加返回 `409 PROJECT_MEMBER_EXISTS`；该接口纳入按 IP 限流（10 次 / 分钟）。
+- 移除项目成员：仅项目 owner 可操作，不能移除项目 owner（`409 PROJECT_OWNER_CANNOT_BE_REMOVED`）、不能移除非成员（`404 PROJECT_MEMBER_NOT_FOUND`）；移除与转让所有权都先锁项目行并在锁内重新校验调用者仍是 owner，避免并发下出现两个 owner 或归属指向非成员。
+- 转让项目所有权：`POST /api/projects/:id/transfer-ownership`（body `{ userId }`），目标必须是项目成员（否则 `404 PROJECT_MEMBER_NOT_FOUND`），原 owner 降为 `member`、目标成为 `owner`；自转让直接返回当前项目。
 
 ## 19.3 HTTP 状态码
 
@@ -1771,7 +1836,42 @@ Outbox 不应成为项目最开始的必选架构。
 
 - 密码修改与 GitHub 登录复用 Better Auth 接口：`POST /api/auth/change-password`、`POST /api/auth/sign-in/social`。
 - 头像对象 key 格式为 `avatars/{userId}/{id}.{ext}`，服务端必须校验 key 归属当前用户后再更新 `user.image`。
-- 注销账号成功后清理当前会话与 Cookie，前端清空私有查询缓存并跳转登录页。
+- 注销账号成功后清理当前会话与 Cookie，前端清空私有查询缓存并跳转登录页；组织 owner 或组织项目 owner 注销会被 `409` 拦截，完整语义见 18.13。
+
+## 19.11 组织 API
+
+| 方法   | 路径                                           | 用途                                          | 权限     |
+| ------ | ---------------------------------------------- | --------------------------------------------- | -------- |
+| POST   | `/api/organizations`                           | 创建组织（创建者成为 `owner`）                | 登录用户 |
+| GET    | `/api/organizations`                           | 查询当前用户所属组织列表                      | 登录用户 |
+| GET    | `/api/organizations/:id`                       | 查询组织详情                                  | 组织成员 |
+| PATCH  | `/api/organizations/:id`                       | 修改组织名称 / 描述                           | owner    |
+| DELETE | `/api/organizations/:id`                       | 解散组织（要求组织下无项目）                  | owner    |
+| GET    | `/api/organizations/:id/members`               | 查询组织成员列表                              | 组织成员 |
+| DELETE | `/api/organizations/:id/members/:userId`       | 移除组织成员                                  | owner    |
+| POST   | `/api/organizations/:id/leave`                 | 主动退出组织                                  | 组织成员 |
+| POST   | `/api/organizations/:id/transfer-ownership`    | 转让组织所有权                                | owner    |
+| POST   | `/api/organizations/:id/invitations`           | 创建邀请链接                                  | owner    |
+| GET    | `/api/organizations/:id/invitations`           | 查询待接受邀请列表                            | owner    |
+| GET    | `/api/organizations/invitations/:token`        | 预览邀请（组织名 / 邀请人 / 状态 / 过期时间） | 登录用户 |
+| POST   | `/api/organizations/invitations/:token/accept` | 接受邀请加入组织                              | 登录用户 |
+| DELETE | `/api/organizations/invitations/:id`           | 撤销尚未接受的邀请                            | owner    |
+
+- **访问公式**：用户可见项目 = `project_member`（当前用户是项目成员）`AND`（`project.org_id IS NULL` 或当前用户是 `organization_member`）。组织成员身份本身不授予组织内任何项目的访问权，组织 owner 也不例外；无权限与不存在统一 `404`。同一条件（`projectOrganizationGate`）复用于项目列表 / 详情、任务可见性、项目活动与仪表盘统计。
+- **组织角色与权限**：仅 `owner` / `member` 两种角色；组织级写操作（修改、解散、移除成员、转让、邀请管理）仅 owner 可执行，非 owner 调用返回 `403 FORBIDDEN`，非成员访问一律 `404 ORGANIZATION_NOT_FOUND`。
+- **创建限制与限流**：每个用户最多拥有 10 个组织（`ORGANIZATION_MAX_OWNED_PER_USER`），超出返回 `409 ORGANIZATION_LIMIT_REACHED`；`POST /api/organizations`（10 次 / 分钟）、创建 / 接受邀请（各 20 次 / 分钟）、`POST /api/projects/:id/members`（10 次 / 分钟）与 `DELETE /api/me`（3 次 / 分钟）按客户端 IP 限流（见 19.9）。
+- **邀请生命周期**：owner 生成 7 天有效的一次性链接（令牌全局唯一，前端拼接为 `/invite/<token>`）；受邀者登录后可预览状态并接受成为 `member`。接受在事务内对邀请行加锁，同一邀请只允许一人接受，同一用户重复接受幂等返回其组织，已被他人接受 / 撤销 / 过期的邀请返回 `404 ORGANIZATION_INVITATION_INVALID`（预览仍返回对应 `accepted` / `revoked` / `expired` 状态）；owner 只能撤销尚未接受的邀请；组织解散或邀请人注销时邀请随之清理。
+- **退出 / 移除成员**：owner 不能退出组织、也不能被移除（`409 ORGANIZATION_OWNER_CANNOT_LEAVE`），需先转让所有权；拥有组织内项目的成员退出或被移除时返回 `409 ORGANIZATION_MEMBER_OWNS_PROJECTS`，需先转交项目；退出 / 移除在同一事务内清理其组织成员行、在所属组织项目中的 `project_member` 行，并置空其在那些项目任务上的负责人（先锁任务行以与任务分配串行化），随后递增受影响成员缓存版本；被移除者立即失去组织项目与任务可见性。
+- **转让组织所有权**：目标必须是组织成员（否则 `404 ORGANIZATION_MEMBER_NOT_FOUND`），原 owner 降为 `member`、目标成为 `owner`（自转让直接返回当前组织）；转让组织所有权不改动任何项目的 `owner_id`。
+- **解散组织**：仅 owner 可执行；组织下仍有项目时返回 `409 ORGANIZATION_HAS_PROJECTS`，需先删除该组织下全部项目（项目不支持移出组织）；解散后成员与邀请随外键级联清理，组织记录物理删除。
+- **错误码与 HTTP 状态**：`ORGANIZATION_NOT_FOUND`（404）、`ORGANIZATION_MEMBER_NOT_FOUND`（404）、`ORGANIZATION_INVITATION_INVALID`（404）、`ORGANIZATION_OWNER_CANNOT_LEAVE`（409）、`ORGANIZATION_MEMBER_OWNS_PROJECTS`（409）、`ORGANIZATION_HAS_PROJECTS`（409）、`ORGANIZATION_LIMIT_REACHED`（409）、`PROJECT_MEMBER_MUST_BE_ORG_MEMBER`（400）；提示文案由服务端语言包按 `MessageKey` 返回，前端在 `/organizations`（导航文案「团体」）、`/organizations/:id` 与 `/invite/<token>` 落地页展示。
+
+## 19.12 组织功能已知限制（v1）
+
+- **组织 owner 不代管非成员项目**：项目权限只由 `project_member` 决定，组织 owner 对未加入的项目既不可见也不可管理，不能代为移除项目成员或转让项目；需由项目 owner 操作，或由 owner 先被加入该项目。
+- **不支持组织间项目迁移 / 移出组织**：`project.org_id` 仅创建时写入，PATCH 不可修改，个人项目与组织项目之间也不能互转。
+- **无组织级通知**：邀请、成员加入 / 移除、所有权转让与组织解散均不发送站内通知或邮件，仅通过页面与接口返回体现。
+- **无组织头像、归档与 `admin` 角色**：组织仅有 `owner` / `member` 两种角色，不支持组织头像与归档，解散即物理删除；每个用户最多拥有 10 个组织。
 
 ---
 
