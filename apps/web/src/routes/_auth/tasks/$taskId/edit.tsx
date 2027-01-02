@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { TaskForm } from '@/features/tasks/components/task-form'
 import { useTask } from '@/features/tasks/task-hooks'
 import { ApiError, isApiErrorStatus } from '@/lib/api-error'
@@ -24,11 +24,11 @@ function TaskEditPage() {
 
   if (isPending) {
     return (
-      <div className="space-y-3">
+      <DelayedSkeleton pending={isPending} className="space-y-3">
         <Skeleton className="h-5 w-32" />
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-64 w-full" />
-      </div>
+      </DelayedSkeleton>
     )
   }
 

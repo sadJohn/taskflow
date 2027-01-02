@@ -7,7 +7,7 @@ import { Pagination } from '@/components/pagination'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { useLanguage } from '@/hooks/use-language'
 import { ApiError } from '@/lib/api-error'
 import { cn, toastError, toastSuccess } from '@/lib/utils'
@@ -139,11 +139,11 @@ export function KnowledgeDocumentList({
         </CardHeader>
         <CardContent className="space-y-4">
           {isPending ? (
-            <div className="space-y-2">
+            <DelayedSkeleton pending={isPending} className="space-y-2">
               {[0, 1, 2].map((index) => (
                 <Skeleton key={index} className="h-10 w-full" />
               ))}
-            </div>
+            </DelayedSkeleton>
           ) : isError ? (
             <div className="flex flex-col items-center gap-2 py-6 text-center">
               <p className="text-sm font-medium">{t('admin.knowledge.list.loadError')}</p>

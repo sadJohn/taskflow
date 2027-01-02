@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { UserAvatar } from '@/components/user-avatar'
 import { useIsUserOnline, usePresenceSync } from '@/features/presence/presence-query'
 import type { TranslationKey } from '@/i18n'
@@ -167,11 +167,11 @@ export function ProjectMembersPanel({ project }: { project: ProjectDto }) {
         )}
 
         {membersQuery.isPending ? (
-          <div className="space-y-2">
+          <DelayedSkeleton pending={membersQuery.isPending} className="space-y-2">
             {[0, 1].map((index) => (
               <Skeleton key={index} className="h-12 w-full" />
             ))}
-          </div>
+          </DelayedSkeleton>
         ) : membersQuery.isError ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-destructive" role="alert">

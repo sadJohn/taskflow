@@ -4,7 +4,7 @@ import { ArrowLeft, Loader2, MailX, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import {
   useAcceptOrganizationInvitation,
   useOrganizationInvitationPreview,
@@ -87,9 +87,9 @@ function InvitePage() {
 
   if (previewQuery.isPending) {
     return (
-      <div className="mx-auto max-w-xl space-y-4">
+      <DelayedSkeleton pending={previewQuery.isPending} className="mx-auto max-w-xl space-y-4">
         <Skeleton className="h-40 w-full" />
-      </div>
+      </DelayedSkeleton>
     )
   }
 

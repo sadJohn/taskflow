@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { OrganizationFormDialog } from '@/features/organizations/components/organization-form-dialog'
 import { useOrganizations } from '@/features/organizations/organization-hooks'
 import { ApiError } from '@/lib/api-error'
@@ -36,11 +36,11 @@ function OrganizationsPage() {
       </div>
 
       {isPending ? (
-        <div className="space-y-3">
+        <DelayedSkeleton pending={isPending} className="space-y-3">
           {[0, 1, 2].map((index) => (
             <Skeleton key={index} className="h-24 w-full" />
           ))}
-        </div>
+        </DelayedSkeleton>
       ) : isError ? (
         <Card>
           <CardHeader>

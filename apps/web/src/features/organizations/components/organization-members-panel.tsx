@@ -8,7 +8,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { UserAvatar } from '@/components/user-avatar'
 import { formatDateTime } from '@/features/tasks/task-format'
 import { useLanguage } from '@/hooks/use-language'
@@ -147,11 +147,11 @@ export function OrganizationMembersPanel({ organization }: { organization: Organ
       </CardHeader>
       <CardContent className="space-y-4">
         {membersQuery.isPending ? (
-          <div className="space-y-2">
+          <DelayedSkeleton pending={membersQuery.isPending} className="space-y-2">
             {[0, 1].map((index) => (
               <Skeleton key={index} className="h-14 w-full" />
             ))}
-          </div>
+          </DelayedSkeleton>
         ) : membersQuery.isError ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-destructive" role="alert">

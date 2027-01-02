@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Pagination } from '@/components/pagination'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { useOrganizations } from '@/features/organizations/organization-hooks'
 import { ProjectCard } from '@/features/projects/components/project-card'
 import { ProjectFilters } from '@/features/projects/components/project-filters'
@@ -79,11 +79,11 @@ function ProjectsPage() {
       />
 
       {isPending ? (
-        <div className="space-y-3">
+        <DelayedSkeleton pending={isPending} className="space-y-3">
           {[0, 1, 2].map((index) => (
             <Skeleton key={index} className="h-28 w-full" />
           ))}
-        </div>
+        </DelayedSkeleton>
       ) : isError ? (
         <Card>
           <CardHeader>

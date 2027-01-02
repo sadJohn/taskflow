@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { NotificationListItem } from '@/features/notifications/components/notification-list-item'
 import {
   useMarkAllNotificationsRead,
@@ -110,11 +110,11 @@ function NotificationsPage() {
       </div>
 
       {isPending ? (
-        <div className="space-y-3">
+        <DelayedSkeleton pending={isPending} className="space-y-3">
           {[0, 1, 2].map((index) => (
             <Skeleton key={index} className="h-20 w-full" />
           ))}
-        </div>
+        </DelayedSkeleton>
       ) : isError ? (
         <Card>
           <CardHeader>

@@ -6,7 +6,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { usePresenceSync } from '@/features/presence/presence-query'
 import { TaskCard } from '@/features/tasks/components/task-card'
 import { TaskFilters } from '@/features/tasks/components/task-filters'
@@ -88,11 +88,11 @@ function TasksPage() {
       <TaskFilters query={query} onChange={updateSearch} />
 
       {isPending ? (
-        <div className="space-y-3">
+        <DelayedSkeleton pending={isPending} className="space-y-3">
           {[0, 1, 2].map((index) => (
             <Skeleton key={index} className="h-24 w-full" />
           ))}
-        </div>
+        </DelayedSkeleton>
       ) : isError ? (
         <Card>
           <CardHeader>

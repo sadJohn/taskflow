@@ -7,7 +7,7 @@ import { Pagination } from '@/components/pagination'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { ProjectActivitySection } from '@/features/activities/components/project-activity-section'
 import { useOrganizations } from '@/features/organizations/organization-hooks'
 import { usePresenceSync } from '@/features/presence/presence-query'
@@ -49,11 +49,11 @@ function ProjectDetailPage() {
 
   if (projectQuery.isPending) {
     return (
-      <div className="space-y-4">
+      <DelayedSkeleton pending={projectQuery.isPending} className="space-y-4">
         <Skeleton className="h-5 w-32" />
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-40 w-full" />
-      </div>
+      </DelayedSkeleton>
     )
   }
 
@@ -169,11 +169,11 @@ function ProjectDetailPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {taskQuery.isPending ? (
-                <div className="space-y-2">
+                <DelayedSkeleton pending={taskQuery.isPending} className="space-y-2">
                   {[0, 1, 2].map((index) => (
                     <Skeleton key={index} className="h-20 w-full" />
                   ))}
-                </div>
+                </DelayedSkeleton>
               ) : taskQuery.isError ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-destructive" role="alert">

@@ -5,7 +5,7 @@ import { LanguageSwitch } from '@/components/layout/language-switch'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { UserMenu } from '@/components/layout/user-menu'
 import { buttonVariants } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@/features/auth/auth-hooks'
 import { NotificationBell } from '@/features/notifications/components/notification-bell'
 import { cn } from '@/lib/utils'
@@ -82,7 +82,9 @@ export function AppHeader() {
           <LanguageSwitch />
           <ThemeToggle />
           {session.isPending ? (
-            <Skeleton className="h-8 w-24" />
+            <DelayedSkeleton pending={session.isPending} className="h-8 w-24">
+              <Skeleton className="h-8 w-24" />
+            </DelayedSkeleton>
           ) : session.data ? (
             <UserMenu user={session.data} />
           ) : (

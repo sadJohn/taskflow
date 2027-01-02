@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { UserAvatar } from '@/components/user-avatar'
 import { formatDateTime } from '@/features/tasks/task-format'
@@ -75,11 +75,11 @@ export function TaskComments({ taskId }: { taskId: string }) {
         </form>
 
         {commentsQuery.isPending ? (
-          <div className="space-y-2">
+          <DelayedSkeleton pending={commentsQuery.isPending} className="space-y-2">
             {[0, 1, 2].map((index) => (
               <Skeleton key={index} className="h-16 w-full" />
             ))}
-          </div>
+          </DelayedSkeleton>
         ) : commentsQuery.isError && !commentsQuery.data ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">

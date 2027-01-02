@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { useLanguage } from '@/hooks/use-language'
 import { cn, toastError, toastSuccess } from '@/lib/utils'
 import { formatConversationTime } from '../ai-chat'
@@ -69,11 +69,11 @@ export function ConversationSidebar({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {isPending ? (
-          <div className="space-y-2">
+          <DelayedSkeleton pending={isPending} className="space-y-2">
             {[0, 1, 2].map((index) => (
               <Skeleton key={index} className="h-14 w-full" />
             ))}
-          </div>
+          </DelayedSkeleton>
         ) : isError ? (
           <div className="flex flex-col items-center gap-2 px-2 py-6 text-center">
             <p className="text-xs text-muted-foreground">{errorMessage}</p>

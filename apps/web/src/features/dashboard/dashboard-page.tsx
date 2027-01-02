@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { DelayedSkeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 import {
@@ -110,7 +111,9 @@ export function DashboardPage() {
       ) : (
         <>
           {summaryQuery.isPending ? (
-            <DashboardStatsSkeleton />
+            <DelayedSkeleton pending={summaryQuery.isPending}>
+              <DashboardStatsSkeleton />
+            </DelayedSkeleton>
           ) : summaryQuery.isError ? (
             <DashboardSectionError
               error={summaryQuery.error}
@@ -125,7 +128,9 @@ export function DashboardPage() {
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="flex lg:col-span-2">
               {trendQuery.isPending ? (
-                <DashboardTrendSkeleton />
+                <DelayedSkeleton pending={trendQuery.isPending} className="flex-1">
+                  <DashboardTrendSkeleton />
+                </DelayedSkeleton>
               ) : trendQuery.isError ? (
                 <DashboardSectionError
                   error={trendQuery.error}
@@ -143,7 +148,9 @@ export function DashboardPage() {
               )}
             </div>
             {summaryQuery.isPending ? (
-              <DashboardStatusSkeleton />
+              <DelayedSkeleton pending={summaryQuery.isPending} className="h-full">
+                <DashboardStatusSkeleton />
+              </DelayedSkeleton>
             ) : summaryQuery.isError ? (
               <DashboardSectionError
                 error={summaryQuery.error}
@@ -158,7 +165,9 @@ export function DashboardPage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             {summaryQuery.isPending ? (
-              <DashboardPrioritySkeleton />
+              <DelayedSkeleton pending={summaryQuery.isPending}>
+                <DashboardPrioritySkeleton />
+              </DelayedSkeleton>
             ) : summaryQuery.isError ? (
               <DashboardSectionError
                 error={summaryQuery.error}
@@ -170,7 +179,9 @@ export function DashboardPage() {
               <DashboardPriorityCard breakdown={summaryQuery.data.priorityBreakdown} />
             )}
             {projectsQuery.isPending ? (
-              <DashboardProjectsSkeleton />
+              <DelayedSkeleton pending={projectsQuery.isPending}>
+                <DashboardProjectsSkeleton />
+              </DelayedSkeleton>
             ) : projectsQuery.isError ? (
               <DashboardSectionError
                 error={projectsQuery.error}
@@ -184,7 +195,9 @@ export function DashboardPage() {
           </div>
 
           {upcomingQuery.isPending ? (
-            <DashboardUpcomingSkeleton />
+            <DelayedSkeleton pending={upcomingQuery.isPending}>
+              <DashboardUpcomingSkeleton />
+            </DelayedSkeleton>
           ) : upcomingQuery.isError ? (
             <DashboardSectionError
               error={upcomingQuery.error}

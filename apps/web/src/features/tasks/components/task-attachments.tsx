@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api-error'
 import { toastError, toastSuccess } from '@/lib/utils'
 import {
@@ -161,11 +161,11 @@ export function TaskAttachmentsSection({ taskId }: { taskId: string }): ReactNod
         </CardHeader>
         <CardContent>
           {listQuery.isPending ? (
-            <div className="space-y-2">
+            <DelayedSkeleton pending={listQuery.isPending} className="space-y-2">
               {[0, 1].map((index) => (
                 <Skeleton key={index} className="h-12 w-full" />
               ))}
-            </div>
+            </DelayedSkeleton>
           ) : listQuery.isError ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">

@@ -6,7 +6,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { OrganizationFormDialog } from '@/features/organizations/components/organization-form-dialog'
 import { OrganizationInvitationsPanel } from '@/features/organizations/components/organization-invitations-panel'
 import { OrganizationMembersPanel } from '@/features/organizations/components/organization-members-panel'
@@ -29,11 +29,11 @@ function OrganizationDetailPage() {
 
   if (organizationQuery.isPending) {
     return (
-      <div className="space-y-4">
+      <DelayedSkeleton pending={organizationQuery.isPending} className="space-y-4">
         <Skeleton className="h-5 w-32" />
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-40 w-full" />
-      </div>
+      </DelayedSkeleton>
     )
   }
 

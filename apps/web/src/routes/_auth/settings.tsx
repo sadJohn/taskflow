@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@/features/auth/auth-hooks'
 import { SettingsDangerCard } from '@/features/settings/components/settings-danger-card'
 import { SettingsPasswordCard } from '@/features/settings/components/settings-password-card'
@@ -16,10 +16,10 @@ function SettingsPage() {
 
   if (session.isPending) {
     return (
-      <div className="space-y-4">
+      <DelayedSkeleton pending={session.isPending} className="space-y-4">
         <Skeleton className="h-9 w-40" />
         <Skeleton className="h-72 w-full" />
-      </div>
+      </DelayedSkeleton>
     )
   }
 

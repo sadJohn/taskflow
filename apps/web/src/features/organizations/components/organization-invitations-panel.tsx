@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/features/tasks/task-format'
 import { useLanguage } from '@/hooks/use-language'
 import { ApiError } from '@/lib/api-error'
@@ -129,11 +129,11 @@ function OwnerInvitationsPanel({ organizationId }: { organizationId: string }) {
             {t('organizations.invitations.pendingTitle')}
           </h3>
           {invitationsQuery.isPending ? (
-            <div className="space-y-2">
+            <DelayedSkeleton pending={invitationsQuery.isPending} className="space-y-2">
               {[0, 1].map((index) => (
                 <Skeleton key={index} className="h-14 w-full" />
               ))}
-            </div>
+            </DelayedSkeleton>
           ) : invitationsQuery.isError ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-destructive" role="alert">
