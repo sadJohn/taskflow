@@ -24,6 +24,8 @@ export const taskSchema = z.object({
   assigneeId: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** 最近一次进入已完成状态的时间；未完成时为 null */
+  completedAt: z.iso.datetime().nullable(),
 })
 
 /** 创建与更新共用的字段规则，避免两处重复维护（默认值只在创建时追加） */

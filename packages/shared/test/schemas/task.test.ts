@@ -67,9 +67,13 @@ describe('taskSchema', () => {
       assigneeId: null,
       createdAt: '2026-12-19T12:00:00.000Z',
       updatedAt: '2026-12-19T12:00:00.000Z',
+      completedAt: null,
     }
     expect(taskSchema.parse(dto)).toEqual(dto)
     expect(taskSchema.safeParse({ ...dto, dueAt: 'not-a-date' }).success).toBe(false)
+    expect(taskSchema.parse({ ...dto, completedAt: '2026-12-19T12:30:00.000Z' }).completedAt).toBe(
+      '2026-12-19T12:30:00.000Z',
+    )
   })
 })
 

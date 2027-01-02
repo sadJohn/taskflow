@@ -7,8 +7,9 @@ import {
   type TaskStatus,
   toOffsetPagination,
 } from '@repo/shared'
-import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, ilike, lte, or, sql } from 'drizzle-orm'
 import { DATABASE } from '../database/database.constants.js'
+import { visibleTaskCondition } from './task-visibility.js'
 
 export type TaskRow = typeof schema.task.$inferSelect
 
@@ -21,6 +22,7 @@ export interface CreateTaskRecord {
   status: TaskStatus
   priority: TaskPriority
   dueAt: Date | null
+  completedAt: Date | null
 }
 
 export interface UpdateTaskRecord {
@@ -31,6 +33,7 @@ export interface UpdateTaskRecord {
   dueAt?: Date | null
   projectId?: string | null
   assigneeId?: string | null
+  completedAt?: Date | null
 }
 
 const SORT_COLUMNS = {
@@ -53,16 +56,7 @@ export class TaskRepository {
 
   // 个人任务仅创建者可见；项目任务对项目成员可见（列表、详情、更新、删除统一复用）
   private visibleToUserCondition(userId: string) {
-    return or(
-      and(isNull(schema.task.projectId), eq(schema.task.userId, userId)),
-      inArray(
-        schema.task.projectId,
-        this.db
-          .select({ projectId: schema.projectMember.projectId })
-          .from(schema.projectMember)
-          .where(eq(schema.projectMember.userId, userId)),
-      ),
-    )
+    return visibleTaskCondition(this.db, userId)
   }
 
   async listVisibleToUser(

@@ -21,6 +21,9 @@ export function AppHeader() {
           </Link>
           {session.data ? (
             <>
+              <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
+                {t('nav.dashboard')}
+              </Link>
               <Link to="/tasks" className="text-sm text-muted-foreground hover:text-foreground">
                 {t('nav.tasks')}
               </Link>

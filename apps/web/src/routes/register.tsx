@@ -9,7 +9,7 @@ export const Route = createFileRoute('/register')({
   beforeLoad: async ({ context }) => {
     const user = await context.queryClient.query(sessionQueryOptions)
     if (user) {
-      throw redirect({ to: '/tasks' })
+      throw redirect({ to: '/' })
     }
   },
   component: RegisterPage,

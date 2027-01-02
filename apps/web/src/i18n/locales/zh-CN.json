@@ -9,6 +9,7 @@
     "en-US": "English"
   },
   "nav": {
+    "dashboard": "仪表盘",
     "tasks": "任务",
     "projects": "项目",
     "ai": "AI 助手",
@@ -36,6 +37,63 @@
         "title": "掌控截止时间",
         "description": "设置截止时间，快速筛选、搜索与排序。"
       }
+    }
+  },
+  "dashboard": {
+    "title": "仪表盘",
+    "description": "查看你的任务概况与近期进度",
+    "loadError": "加载仪表盘失败",
+    "refresh": "刷新",
+    "newTask": "新建任务",
+    "empty": {
+      "title": "还没有任务",
+      "description": "创建第一个任务，开始跟踪进度与截止时间。",
+      "action": "新建任务"
+    },
+    "summary": {
+      "totalTasks": "全部任务",
+      "inProgress": "进行中",
+      "overdue": "已逾期",
+      "dueNext7Days": "7 天内到期",
+      "completionRate": "完成率 {{rate}}%",
+      "todoCount": "待办 {{n}} 项",
+      "dueToday": "今日到期 {{n}} 项",
+      "assignedToMe": "分配给我 {{n}} 项"
+    },
+    "charts": {
+      "trend": {
+        "title": "任务趋势",
+        "description": "每日新建与完成的任务数",
+        "created": "新建",
+        "completed": "完成",
+        "days": "{{n}} 天",
+        "empty": "所选时间范围内暂无数据"
+      },
+      "status": {
+        "title": "任务状态分布",
+        "description": "全部可见任务按状态统计",
+        "total": "总计"
+      },
+      "priority": {
+        "title": "待处理优先级",
+        "description": "未完成任务按优先级统计"
+      },
+      "projects": {
+        "title": "项目任务分布",
+        "description": "参与 {{total}} 个项目，{{active}} 个进行中",
+        "open": "未完成",
+        "empty": "暂无进行中的项目任务"
+      }
+    },
+    "upcoming": {
+      "title": "即将到期",
+      "description": "按截止时间排序的未完成任务",
+      "empty": "暂无带截止时间的待处理任务",
+      "overdue": "已逾期 {{days}} 天",
+      "overdueToday": "今天已逾期",
+      "today": "今天到期",
+      "inDays": "{{days}} 天后到期",
+      "noProject": "个人任务"
     }
   },
   "auth": {

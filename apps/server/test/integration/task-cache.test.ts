@@ -257,6 +257,7 @@ describe('任务缓存写路径一致性集成', () => {
       dueAt: null,
       createdAt: '2026-12-19T10:00:00.000Z',
       updatedAt: '2026-12-19T10:00:00.000Z',
+      completedAt: null,
     }
     const freshDto: TaskDto = { ...staleDto, title: '新数据' }
     let releaseLoader!: (value: TaskDto) => void

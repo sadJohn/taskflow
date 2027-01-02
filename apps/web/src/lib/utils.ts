@@ -8,7 +8,8 @@ export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs))
 }
 
-const DEFAULT_REDIRECT_PATH = '/tasks'
+// 默认跳转首页：已登录首页为仪表盘，未登录回退到登录 / 首页由路由守卫处理
+const DEFAULT_REDIRECT_PATH = '/'
 
 export function getAvatarInitials(name: string): string {
   const trimmed = name.trim()

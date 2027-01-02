@@ -26,6 +26,8 @@ export const task = pgTable(
     priority: taskPriorityEnum('priority').default('medium').notNull(),
     // 业务表时间统一 timestamptz，避免跨时区存储歧义；API 层统一输出 UTC ISO 字符串
     dueAt: timestamp('due_at', { withTimezone: true }),
+    // 最近一次进入已完成状态的时间，未完成时为 null；仪表盘完成趋势与完成耗时统计依赖该字段
+    completedAt: timestamp('completed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -35,6 +37,8 @@ export const task = pgTable(
     index('task_user_id_status_idx').on(table.userId, table.status),
     index('task_user_id_priority_idx').on(table.userId, table.priority),
     index('task_project_id_created_at_idx').on(table.projectId, table.createdAt),
+    // 完成趋势按完成时间区间聚合，范围索引避免全表扫描
+    index('task_completed_at_idx').on(table.completedAt),
     // 关键词模糊搜索 ILIKE '%q%' 无法走 B-tree，改用 pg_trgm GIN 索引加速子串匹配
     index('task_title_trgm_idx').using('gin', table.title.op('gin_trgm_ops')),
     index('task_description_trgm_idx').using('gin', table.description.op('gin_trgm_ops')),

@@ -15,6 +15,7 @@ import { AiModelModule } from './modules/ai/ai-model.module.js'
 import { KnowledgeQueueModule } from './modules/ai/knowledge/queue/knowledge-queue.module.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { CommentModule } from './modules/comments/comment.module.js'
+import { DashboardModule } from './modules/dashboard/dashboard.module.js'
 import { DatabaseModule } from './modules/database/database.module.js'
 import { JobsModule } from './modules/jobs/jobs.module.js'
 import { MeModule } from './modules/me/me.module.js'
@@ -41,6 +42,7 @@ import { TaskModule } from './modules/tasks/task.module.js'
     AiModelModule,
     AiModule,
     AuthModule,
+    DashboardModule,
     TaskModule,
     ProjectModule,
     CommentModule,

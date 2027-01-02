@@ -37,6 +37,7 @@
     "react-hook-form": "^7.94.0",
     "react-i18next": "^18.0.3",
     "react-markdown": "^10.1.0",
+    "recharts": "^3.11.3",
     "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
     "sonner": "^2.0.8",

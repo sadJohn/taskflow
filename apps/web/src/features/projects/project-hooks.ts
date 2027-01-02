@@ -5,6 +5,7 @@ import type {
   UpdateProjectInput,
 } from '@repo/shared'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { dashboardKeys } from '@/features/dashboard/dashboard-hooks'
 import { taskKeys } from '@/features/tasks/task-hooks'
 import {
   addProjectMember,
@@ -51,7 +52,11 @@ export function useCreateProject() {
       input: CreateProjectPayload
       idempotencyKey: string
     }) => createProject(input, idempotencyKey),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      ]),
   })
 }
 
@@ -62,7 +67,10 @@ export function useUpdateProject() {
       updateProject(id, input),
     onSuccess: (updated, { id }) => {
       queryClient.setQueryData(projectKeys.detail(id), updated)
-      queryClient.invalidateQueries({ queryKey: projectKeys.lists() })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      ])
     },
   })
 }
@@ -73,7 +81,10 @@ export function useDeleteProject() {
     mutationFn: (id: string) => removeProject(id),
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: projectKeys.detail(id) })
-      return queryClient.invalidateQueries({ queryKey: projectKeys.lists() })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      ])
     },
   })
 }
@@ -94,6 +105,8 @@ export function useAddProjectMember(projectId: string) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) }),
         queryClient.invalidateQueries({ queryKey: projectKeys.detail(projectId) }),
+        // 成员变更会改变项目可见性与项目统计
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       ]),
   })
 }
@@ -107,6 +120,7 @@ export function useRemoveProjectMember(projectId: string) {
         queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) }),
         // 移除成员会将其在项目内负责的任务负责人置空，任务列表需重新拉取
         queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       ]),
   })
 }

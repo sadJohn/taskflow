@@ -141,7 +141,8 @@ describe('PostgreSQL 基础能力', () => {
     expect(migrationNames).toContain('20270101020128_clammy_silver_sable')
     expect(migrationNames).toContain('20270101024655_activity_cursor_index')
     expect(migrationNames).toContain('20270101131328_faithful_johnny_storm')
-    expect(migrationNames).toHaveLength(17)
+    expect(migrationNames).toContain('20270102044919_task_completed_at')
+    expect(migrationNames).toHaveLength(18)
   })
 
   it('重复执行迁移幂等且保留已有数据', async () => {

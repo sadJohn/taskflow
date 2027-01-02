@@ -1,6 +1,7 @@
 import type { CreateTaskPayload, TaskListQuery, UpdateTaskInput } from '@repo/shared'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { activityKeys } from '@/features/activities/activity-hooks'
+import { dashboardKeys } from '@/features/dashboard/dashboard-hooks'
 import { createTask, getTask, listTasks, removeTask, updateTask } from './task-api'
 
 export const taskKeys = {
@@ -30,6 +31,8 @@ export function useCreateTask() {
         queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
         // 创建任务会写入 task_created 活动，刷新任务与项目活动流
         queryClient.invalidateQueries({ queryKey: activityKeys.all }),
+        // 任务统计变化，刷新首页仪表盘
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       ]),
   })
 }
@@ -44,6 +47,7 @@ export function useUpdateTask() {
         queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
         // 更新任务会写入 task_updated 活动（含负责人变更），刷新任务与项目活动流
         queryClient.invalidateQueries({ queryKey: activityKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       ])
     },
   })
@@ -66,6 +70,7 @@ export function useDeleteTask() {
         queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
         // 删除任务会写入 task_deleted 活动，刷新项目活动流
         queryClient.invalidateQueries({ queryKey: activityKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       ])
     },
   })

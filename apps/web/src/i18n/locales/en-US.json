@@ -9,6 +9,7 @@
     "en-US": "English"
   },
   "nav": {
+    "dashboard": "Dashboard",
     "tasks": "Tasks",
     "projects": "Projects",
     "ai": "AI Assistant",
@@ -36,6 +37,63 @@
         "title": "Meet deadlines",
         "description": "Set due dates and filter, search, or sort quickly."
       }
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "description": "Your task overview and recent progress",
+    "loadError": "Failed to load dashboard",
+    "refresh": "Refresh",
+    "newTask": "New task",
+    "empty": {
+      "title": "No tasks yet",
+      "description": "Create your first task to start tracking progress and due dates.",
+      "action": "New task"
+    },
+    "summary": {
+      "totalTasks": "All tasks",
+      "inProgress": "In progress",
+      "overdue": "Overdue",
+      "dueNext7Days": "Due within 7 days",
+      "completionRate": "{{rate}}% completed",
+      "todoCount": "{{n}} to do",
+      "dueToday": "{{n}} due today",
+      "assignedToMe": "{{n}} assigned to me"
+    },
+    "charts": {
+      "trend": {
+        "title": "Task trend",
+        "description": "Tasks created and completed per day",
+        "created": "Created",
+        "completed": "Completed",
+        "days": "{{n}}d",
+        "empty": "No data in the selected range"
+      },
+      "status": {
+        "title": "Status breakdown",
+        "description": "All visible tasks by status",
+        "total": "Total"
+      },
+      "priority": {
+        "title": "Open tasks by priority",
+        "description": "Unfinished tasks grouped by priority"
+      },
+      "projects": {
+        "title": "Tasks by project",
+        "description": "{{total}} projects · {{active}} active",
+        "open": "Open",
+        "empty": "No open project tasks"
+      }
+    },
+    "upcoming": {
+      "title": "Upcoming",
+      "description": "Open tasks ordered by due date",
+      "empty": "No open tasks with due dates",
+      "overdue": "Overdue {{days}}d",
+      "overdueToday": "Overdue today",
+      "today": "Due today",
+      "inDays": "Due in {{days}}d",
+      "noProject": "Personal task"
     }
   },
   "auth": {

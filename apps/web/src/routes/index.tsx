@@ -7,17 +7,35 @@ import { buttonVariants } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@/features/auth/auth-hooks'
+import { DashboardPage } from '@/features/dashboard/dashboard-page'
 
 export const Route = createFileRoute('/')({
-  component: WelcomePage,
+  component: HomePage,
 })
 
-function WelcomePage() {
-  const { t } = useTranslation()
+function HomePage() {
   const session = useSession()
 
   return (
     <AppShell>
+      {session.isPending ? (
+        <div className="flex justify-center py-16">
+          <Skeleton className="h-8 w-40" />
+        </div>
+      ) : session.data ? (
+        <DashboardPage />
+      ) : (
+        <WelcomePage />
+      )}
+    </AppShell>
+  )
+}
+
+function WelcomePage() {
+  const { t } = useTranslation()
+
+  return (
+    <>
       <section className="flex flex-col items-center gap-6 py-10 text-center sm:py-16">
         <h1 className="max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">
           {t('welcome.title')}
@@ -26,25 +44,15 @@ function WelcomePage() {
           {t('welcome.subtitle')}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
-          {session.isPending ? (
-            <Skeleton className="h-11 w-32" />
-          ) : session.data ? (
-            <Link to="/tasks" className={buttonVariants({ size: 'lg' })}>
-              {t('welcome.cta.tasks')}
-            </Link>
-          ) : (
-            <>
-              <Link to="/register" className={buttonVariants({ size: 'lg' })}>
-                {t('welcome.cta.register')}
-              </Link>
-              <Link to="/login" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-                {t('welcome.cta.login')}
-              </Link>
-              <Link to="/support" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-                {t('welcome.cta.support')}
-              </Link>
-            </>
-          )}
+          <Link to="/register" className={buttonVariants({ size: 'lg' })}>
+            {t('welcome.cta.register')}
+          </Link>
+          <Link to="/login" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+            {t('welcome.cta.login')}
+          </Link>
+          <Link to="/support" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+            {t('welcome.cta.support')}
+          </Link>
         </div>
       </section>
       <section className="grid gap-4 sm:grid-cols-3">
@@ -64,7 +72,7 @@ function WelcomePage() {
           description={t('welcome.features.deadline.description')}
         />
       </section>
-    </AppShell>
+    </>
   )
 }
 

@@ -70,6 +70,7 @@ describe('task 表约束、索引与级联', () => {
     )
     const names = rowsOf<{ indexname: string }>(indexes).map((row) => row.indexname)
     expect(names).toEqual([
+      'task_completed_at_idx',
       'task_description_trgm_idx',
       'task_pkey',
       'task_project_id_created_at_idx',
@@ -78,6 +79,22 @@ describe('task 表约束、索引与级联', () => {
       'task_user_id_priority_idx',
       'task_user_id_status_idx',
     ])
+  })
+
+  it('completedAt 可写入与读取，未提供时默认 null', async () => {
+    await seedUser()
+    const completedAt = new Date('2027-01-02T04:00:00.000Z')
+    const [completed] = await db
+      .insert(task)
+      .values({ id: 't1', userId: 'u1', title: '已完成', status: 'completed', completedAt })
+      .returning()
+    expect(completed?.completedAt?.toISOString()).toBe('2027-01-02T04:00:00.000Z')
+
+    const [plain] = await db
+      .insert(task)
+      .values({ id: 't2', userId: 'u1', title: '待办' })
+      .returning()
+    expect(plain?.completedAt).toBeNull()
   })
 
   it('项目任务关联 project_id，外键拒绝不存在的项目', async () => {

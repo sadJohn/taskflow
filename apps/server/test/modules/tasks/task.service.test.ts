@@ -6,6 +6,7 @@ import {
   MessageKey,
   type TaskDto,
   type TaskListQuery,
+  type TaskStatus,
   type UpdateTaskInput,
 } from '@repo/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -146,6 +147,7 @@ const baseRow: TaskRow = {
   dueAt: null,
   createdAt: new Date('2026-12-19T10:00:00.000Z'),
   updatedAt: new Date('2026-12-19T10:00:00.000Z'),
+  completedAt: null,
 }
 
 describe('TaskService.create', () => {
@@ -192,6 +194,7 @@ describe('TaskService.create', () => {
       dueAt: '2026-12-19T12:00:00.000Z',
       createdAt: '2026-12-19T10:00:00.000Z',
       updatedAt: '2026-12-19T10:00:00.000Z',
+      completedAt: null,
     })
     expect(assertMemberMock).not.toHaveBeenCalled()
     expect(activityCreateMock).toHaveBeenCalledWith(
@@ -205,6 +208,26 @@ describe('TaskService.create', () => {
       tx,
     )
     expect(activityCreateMock.mock.calls[0]?.[0]).not.toHaveProperty('id')
+  })
+
+  it('直接以已完成状态创建时记录 completedAt 并在 DTO 中返回', async () => {
+    createMock.mockImplementation(async (record: CreateTaskRecord) => ({
+      ...baseRow,
+      ...record,
+    }))
+    const input: CreateTaskInput = {
+      title: '已完成任务',
+      status: 'completed',
+      priority: 'medium',
+    }
+
+    const dto = await service.create('u1', input)
+
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ completedAt: expect.any(Date) }),
+      tx,
+    )
+    expect(dto.completedAt).not.toBeNull()
   })
 
   it('省略可空字段时传 null，DTO 可空字段返回 null', async () => {
@@ -375,6 +398,7 @@ describe('TaskService.list', () => {
           dueAt: null,
           createdAt: '2026-12-19T10:00:00.000Z',
           updatedAt: '2026-12-19T10:00:00.000Z',
+          completedAt: null,
         },
         {
           id: 't1',
@@ -388,6 +412,7 @@ describe('TaskService.list', () => {
           dueAt: '2026-12-20T00:00:00.000Z',
           createdAt: '2026-12-19T10:00:00.000Z',
           updatedAt: '2026-12-19T10:00:00.000Z',
+          completedAt: null,
         },
       ],
       total: 3,
@@ -483,6 +508,7 @@ describe('TaskService.get', () => {
       dueAt: null,
       createdAt: '2026-12-19T10:00:00.000Z',
       updatedAt: '2026-12-19T10:00:00.000Z',
+      completedAt: null,
     }
     readDetailMock.mockResolvedValueOnce(cachedDto)
 
@@ -622,25 +648,57 @@ describe('TaskService.update', () => {
     )
   })
 
-  it.each([
-    ['todo', 'in_progress'],
-    ['todo', 'completed'],
-    ['in_progress', 'completed'],
-    ['completed', 'in_progress'],
-  ] as const)('允许状态流转 %s -> %s 并调用更新', async (from, to) => {
-    findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, status: from })
+  const statusTransitions: Array<[TaskStatus, TaskStatus, Record<string, unknown>]> = [
+    ['todo', 'in_progress', {}],
+    ['todo', 'completed', { completedAt: expect.any(Date) }],
+    ['in_progress', 'completed', { completedAt: expect.any(Date) }],
+    ['completed', 'in_progress', { completedAt: null }],
+  ]
+
+  it.each(statusTransitions)(
+    '允许状态流转 %s -> %s 并维护完成时间',
+    async (from, to, extraPatch) => {
+      findAccessibleByIdForUpdateMock.mockResolvedValue({ ...baseRow, status: from })
+      updateAccessibleMock.mockImplementation(
+        async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
+          ...baseRow,
+          ...patch,
+        }),
+      )
+
+      const dto = await service.update('u1', 't1', { status: to })
+
+      expect(findAccessibleByIdForUpdateMock).toHaveBeenCalledWith('t1', 'u1', tx)
+      expect(updateAccessibleMock).toHaveBeenCalledWith(
+        't1',
+        'u1',
+        { status: to, ...extraPatch },
+        tx,
+      )
+      expect(dto.status).toBe(to)
+    },
+  )
+
+  it('更新已完成任务的其它字段且状态不变时不会重写 completedAt', async () => {
+    const completedAt = new Date('2026-12-18T08:00:00.000Z')
+    findAccessibleByIdForUpdateMock.mockResolvedValue({
+      ...baseRow,
+      status: 'completed',
+      completedAt,
+    })
     updateAccessibleMock.mockImplementation(
       async (_id: string, _userId: string, patch: UpdateTaskRecord) => ({
         ...baseRow,
+        status: 'completed',
+        completedAt,
         ...patch,
       }),
     )
 
-    const dto = await service.update('u1', 't1', { status: to })
+    const dto = await service.update('u1', 't1', { title: '改标题' })
 
-    expect(findAccessibleByIdForUpdateMock).toHaveBeenCalledWith('t1', 'u1', tx)
-    expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', { status: to }, tx)
-    expect(dto.status).toBe(to)
+    expect(updateAccessibleMock).toHaveBeenCalledWith('t1', 'u1', { title: '改标题' }, tx)
+    expect(dto.completedAt).toBe('2026-12-18T08:00:00.000Z')
   })
 
   it.each([

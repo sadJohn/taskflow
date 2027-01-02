@@ -47,6 +47,7 @@ describe('getMigrationStatus', () => {
       '20270101020128_clammy_silver_sable',
       '20270101024655_activity_cursor_index',
       '20270101131328_faithful_johnny_storm',
+      '20270102044919_task_completed_at',
     ]
     expect(status.local.map((item) => item.name)).toEqual(migrationNames)
     expect(status.applied.map((item) => item.name)).toEqual(migrationNames)

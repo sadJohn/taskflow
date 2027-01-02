@@ -45,6 +45,7 @@ function toTaskDto(row: TaskRow): TaskDto {
     assigneeId: row.assigneeId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    completedAt: row.completedAt ? row.completedAt.toISOString() : null,
   }
 }
 
@@ -165,6 +166,8 @@ export class TaskService {
           status: input.status,
           priority: input.priority,
           dueAt: input.dueAt ? new Date(input.dueAt) : null,
+          // 直接以已完成状态创建时记录完成时间，供仪表盘完成趋势统计
+          completedAt: input.status === 'completed' ? new Date() : null,
         },
         tx,
       )
@@ -275,6 +278,14 @@ export class TaskService {
         )
       }
       const patch = toUpdateRecord(input)
+      // 仅在状态实际发生变化时维护完成时间：完成时记录当前时间，重新打开时清空
+      if (input.status !== undefined && input.status !== current.status) {
+        if (input.status === 'completed') {
+          patch.completedAt = new Date()
+        } else if (current.status === 'completed') {
+          patch.completedAt = null
+        }
+      }
       if (nextAssigneeId !== current.assigneeId) {
         patch.assigneeId = nextAssigneeId
       }
