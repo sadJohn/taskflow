@@ -20,6 +20,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   PRIORITY_CHART_COLORS,
+  PRIORITY_DISPLAY_ORDER,
   PRIORITY_LABEL_KEYS,
   STATUS_CHART_COLORS,
   STATUS_LABEL_KEYS,
@@ -99,6 +100,11 @@ export function DashboardPriorityCard({
   breakdown: DashboardPriorityBreakdownItem[]
 }) {
   const { t } = useTranslation()
+  // 展示时紧急排在最上方，与接口返回的 TASK_PRIORITIES 顺序解耦
+  const sortedBreakdown = [...breakdown].sort(
+    (a, b) =>
+      PRIORITY_DISPLAY_ORDER.indexOf(a.priority) - PRIORITY_DISPLAY_ORDER.indexOf(b.priority),
+  )
 
   return (
     <Card>
@@ -110,7 +116,7 @@ export function DashboardPriorityCard({
         <div className="h-48 w-full" role="img" aria-label={t('dashboard.charts.priority.title')}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={breakdown}
+              data={sortedBreakdown}
               layout="vertical"
               margin={{ top: 4, right: 28, left: 0, bottom: 0 }}
             >
@@ -147,7 +153,7 @@ export function DashboardPriorityCard({
                 }}
               />
               <Bar dataKey="count" radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false}>
-                {breakdown.map((item) => (
+                {sortedBreakdown.map((item) => (
                   <Cell key={item.priority} fill={PRIORITY_CHART_COLORS[item.priority]} />
                 ))}
                 <LabelList

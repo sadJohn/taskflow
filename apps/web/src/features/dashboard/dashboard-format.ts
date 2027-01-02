@@ -14,6 +14,9 @@ export const PRIORITY_LABEL_KEYS: Record<TaskPriority, TranslationKey> = {
   urgent: 'tasks.priority.urgent',
 }
 
+/** 仪表盘优先级图表展示顺序：紧急在前，其余按紧急程度递减 */
+export const PRIORITY_DISPLAY_ORDER: readonly TaskPriority[] = ['urgent', 'high', 'medium', 'low']
+
 /** 图表系列颜色统一取自 CSS 变量，随浅色 / 深色主题自动切换 */
 export const STATUS_CHART_COLORS: Record<TaskStatus, string> = {
   todo: 'var(--chart-1)',

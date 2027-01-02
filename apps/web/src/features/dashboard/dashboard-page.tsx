@@ -6,7 +6,6 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 import {
@@ -14,6 +13,14 @@ import {
   DashboardProjectsCard,
   DashboardStatusCard,
 } from './components/dashboard-breakdown-cards'
+import {
+  DashboardPrioritySkeleton,
+  DashboardProjectsSkeleton,
+  DashboardStatsSkeleton,
+  DashboardStatusSkeleton,
+  DashboardTrendSkeleton,
+  DashboardUpcomingSkeleton,
+} from './components/dashboard-skeletons'
 import { DashboardStats } from './components/dashboard-stats'
 import { DashboardTrendCard } from './components/dashboard-trend-card'
 import { DashboardUpcomingCard } from './components/dashboard-upcoming-card'
@@ -25,16 +32,6 @@ import {
   useDashboardTrends,
   useDashboardUpcoming,
 } from './dashboard-hooks'
-
-function DashboardStatsSkeleton() {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true">
-      {[0, 1, 2, 3].map((index) => (
-        <Skeleton key={index} className="h-28 w-full" />
-      ))}
-    </div>
-  )
-}
 
 function DashboardSectionError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { t } = useTranslation()
@@ -128,7 +125,7 @@ export function DashboardPage() {
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="flex lg:col-span-2">
               {trendQuery.isPending ? (
-                <Skeleton className="h-full min-h-80 w-full" />
+                <DashboardTrendSkeleton />
               ) : trendQuery.isError ? (
                 <DashboardSectionError
                   error={trendQuery.error}
@@ -146,7 +143,7 @@ export function DashboardPage() {
               )}
             </div>
             {summaryQuery.isPending ? (
-              <Skeleton className="h-full min-h-80 w-full" />
+              <DashboardStatusSkeleton />
             ) : summaryQuery.isError ? (
               <DashboardSectionError
                 error={summaryQuery.error}
@@ -161,7 +158,7 @@ export function DashboardPage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             {summaryQuery.isPending ? (
-              <Skeleton className="h-full min-h-64 w-full" />
+              <DashboardPrioritySkeleton />
             ) : summaryQuery.isError ? (
               <DashboardSectionError
                 error={summaryQuery.error}
@@ -173,7 +170,7 @@ export function DashboardPage() {
               <DashboardPriorityCard breakdown={summaryQuery.data.priorityBreakdown} />
             )}
             {projectsQuery.isPending ? (
-              <Skeleton className="h-full min-h-64 w-full" />
+              <DashboardProjectsSkeleton />
             ) : projectsQuery.isError ? (
               <DashboardSectionError
                 error={projectsQuery.error}
@@ -187,7 +184,7 @@ export function DashboardPage() {
           </div>
 
           {upcomingQuery.isPending ? (
-            <Skeleton className="min-h-40 w-full" />
+            <DashboardUpcomingSkeleton />
           ) : upcomingQuery.isError ? (
             <DashboardSectionError
               error={upcomingQuery.error}

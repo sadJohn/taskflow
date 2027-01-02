@@ -1,11 +1,10 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, Navigate } from '@tanstack/react-router'
 import { CalendarClock, ListTodo, Workflow } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppShell } from '@/components/layout/app-shell'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@/features/auth/auth-hooks'
 import { DashboardPage } from '@/features/dashboard/dashboard-page'
 
@@ -15,20 +14,25 @@ export const Route = createFileRoute('/')({
 
 function HomePage() {
   const session = useSession()
+  // 记录本次会话中是否登录过：退出登录/会话失效时直接跳登录页，避免先闪现未登录欢迎页
+  const hasShownDashboardRef = useRef(Boolean(session.data))
+  if (session.data) {
+    hasShownDashboardRef.current = true
+  }
 
-  return (
-    <AppShell>
-      {session.isPending ? (
-        <div className="flex justify-center py-16">
-          <Skeleton className="h-8 w-40" />
-        </div>
-      ) : session.data ? (
-        <DashboardPage />
-      ) : (
-        <WelcomePage />
-      )}
-    </AppShell>
-  )
+  const isLeavingAuthenticatedView = !session.data && hasShownDashboardRef.current
+
+  // 退出登录/会话失效：直接跳登录页，不渲染任何占位内容，避免闪现骨架或欢迎页
+  if (isLeavingAuthenticatedView) {
+    return <Navigate to="/login" replace />
+  }
+
+  // 首次进入、会话确认期间留白，避免误闪欢迎页或占位骨架
+  if (session.isPending) {
+    return null
+  }
+
+  return <AppShell>{session.data ? <DashboardPage /> : <WelcomePage />}</AppShell>
 }
 
 function WelcomePage() {
